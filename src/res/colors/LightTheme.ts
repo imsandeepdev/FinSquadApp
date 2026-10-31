@@ -31,10 +31,12 @@ export const LightTheme = {
 // appColor: "#EA580C",      // Deep premium orange
 
 appLightColor: "#FFF7ED", // Soft, premium light orange tint
-appColor: "#F97316",      // Primary orange
+appColor: "#FF775C",      // Primary orange
 
-    secAppColor: "#A855F7",       // Your original Purple
-    secLightAppColor: "#F3E8FF",  // Soft, clean light purple tint
+secAppColor: "#751400",       // Your original Purple
+    secLightAppColor: "#F3E8FF", 
+    // secAppColor: "#A855F7",       // Your original Purple
+    // secLightAppColor: "#F3E8FF",  // Soft, clean light purple tint
 
     // text system (clean hierarchy)
     primaryText: "#1F2937",

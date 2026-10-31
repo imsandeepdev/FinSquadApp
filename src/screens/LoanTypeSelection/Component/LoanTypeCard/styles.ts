@@ -5,76 +5,102 @@ import { ThemeColorType } from "../../../../res/colors/theme.types";
 export const getStyles = (themeColor: ThemeColorType) =>
   StyleSheet.create({
     card: {
+      flexDirection: "row",
       backgroundColor: themeColor.cardColor,
-      borderRadius: responsiveSize(16),
-      borderWidth: 1,
-      borderColor: themeColor.borderColor,
-      padding: responsiveSize(14),
-      marginBottom: responsiveSize(14),
+      borderRadius: responsiveSize(14),
+      marginBottom: responsiveSize(10),
+      overflow: "hidden",
 
+      // Proper elevated card — shadow does the definition, no flat border.
+      elevation: 3,
       shadowColor: themeColor.black,
-      shadowOpacity: 0.05,
-      shadowRadius: 8,
+      shadowOpacity: 0.08,
+      shadowRadius: responsiveSize(8),
       shadowOffset: {
         width: responsiveSize(0),
         height: responsiveSize(3),
       },
-      elevation: 2,
+    },
+
+    // Slim brand-colored strip on the left — a small, consistent identity
+    // marker instead of tinting the whole card a different hue per type.
+    accentBar: {
+      width: responsiveSize(4),
+    },
+
+    body: {
+      flex: 1,
+      paddingVertical: responsiveSize(11),
+      paddingHorizontal: responsiveSize(12),
     },
 
     headerRow: {
       flexDirection: "row",
       alignItems: "center",
-      marginBottom: responsiveSize(10),
     },
 
     iconChip: {
-      width: responsiveSize(38),
-      height: responsiveSize(38),
+      width: responsiveSize(34),
+      height: responsiveSize(34),
       borderRadius: responsiveSize(10),
       alignItems: "center",
       justifyContent: "center",
-      marginRight: responsiveSize(12),
+      marginRight: responsiveSize(10),
+    },
+
+    nameWrap: {
+      flex: 1,
+      minWidth: 0,
     },
 
     name: {
-      flex: 1,
-      fontSize: appSize.font_Medium,
+      fontSize: appSize.font_Small,
       fontWeight: "700",
       color: themeColor.appTextColor,
     },
 
-    chevron: {
+    amountText: {
+      fontSize: responsiveSize(12),
+      fontWeight: "600",
+      color: themeColor.placeHolder,
+      marginTop: responsiveSize(1),
+    },
+
+    chevronWrap: {
+      width: responsiveSize(24),
+      height: responsiveSize(24),
+      borderRadius: responsiveSize(12),
+      backgroundColor: themeColor.surface,
+      alignItems: "center",
+      justifyContent: "center",
       marginLeft: responsiveSize(6),
     },
 
-    amountText: {
-      fontSize: appSize.font_Regular,
-      fontWeight: "600",
-      color: themeColor.appTextColor,
-      marginBottom: responsiveSize(4),
+    footerRow: {
+      marginTop: responsiveSize(8),
     },
 
     rateText: {
-      fontSize: appSize.font_Small,
+      fontSize: responsiveSize(11),
       color: themeColor.placeHolder,
-      marginBottom: responsiveSize(8),
+      marginBottom: responsiveSize(6),
     },
 
     badge: {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "flex-start",
-      paddingHorizontal: responsiveSize(10),
-      paddingVertical: responsiveSize(5),
+      paddingHorizontal: responsiveSize(9),
+      paddingVertical: responsiveSize(4),
       borderRadius: responsiveSize(20),
-      borderWidth: 1,
+      maxWidth: "100%",
     },
 
     badgeText: {
-      fontSize: responsiveSize(11),
-      fontWeight: "600",
-      marginLeft: responsiveSize(5),
+      fontSize: responsiveSize(10.5),
+      fontWeight: "700",
+      marginLeft: responsiveSize(4),
+      flexShrink: 1,
     },
   });
 

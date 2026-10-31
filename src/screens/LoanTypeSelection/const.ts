@@ -1,13 +1,9 @@
-import { LoanTypeAccent, LoanTypeOption } from "./types";
+import { LoanTypeOption } from "./types";
 
-const PURPLE: LoanTypeAccent = { bg: "#EEEDFE", text: "#26215C", border: "#AFA9EC" };
-const TEAL: LoanTypeAccent = { bg: "#E1F5EE", text: "#04342C", border: "#5DCAA5" };
-const AMBER: LoanTypeAccent = { bg: "#FDF2D8", text: "#6B4E00", border: "#E8C165" };
-const MAROON: LoanTypeAccent = { bg: "#FBEAF0", text: "#4B1528", border: "#ED93B1" };
-const BROWN: LoanTypeAccent = { bg: "#FAECE7", text: "#4A1B0C", border: "#F0997B" };
-const BLUE: LoanTypeAccent = { bg: "#E3EEFB", text: "#14315C", border: "#8FB4E8" };
-const GREEN: LoanTypeAccent = { bg: "#E7F6E9", text: "#1C4A24", border: "#7FCB8E" };
-
+// Card accent color used to be a different, unrelated hex per loan type
+// (purple/teal/amber/maroon/brown/blue/green) — replaced with a brand
+// palette derived from the theme directly inside LoanTypeCard, so this
+// data file only holds actual loan data now.
 export const LOAN_TYPES: LoanTypeOption[] = [
   {
     id: "C01",
@@ -18,7 +14,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 14% · Up to 60 months",
     badgeIcon: "flash-outline",
     badgeText: "Disbursed in 24 hours",
-    accent: PURPLE,
     isMicrofinance: false,
   },
   {
@@ -30,7 +25,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 16% · Up to 84 months",
     badgeIcon: "flash-outline",
     badgeText: "Disbursed in 48 hours",
-    accent: TEAL,
     isMicrofinance: false,
   },
   {
@@ -42,7 +36,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 9% · Up to 12 months",
     badgeIcon: "location-outline",
     badgeText: "Branch only",
-    accent: AMBER,
     isMicrofinance: false,
   },
   {
@@ -54,7 +47,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 12% · Up to 36 months",
     badgeIcon: "flash-outline",
     badgeText: "Disbursed in 24 hours",
-    accent: BROWN,
     isMicrofinance: false,
   },
   {
@@ -66,7 +58,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 20% · Up to 24 months",
     badgeIcon: "people-outline",
     badgeText: "Centre meeting required",
-    accent: MAROON,
     isMicrofinance: true,
   },
   {
@@ -78,7 +69,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 8.5% · Up to 240 months",
     badgeIcon: "document-text-outline",
     badgeText: "Property documents required",
-    accent: BLUE,
     isMicrofinance: false,
   },
   {
@@ -90,7 +80,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 10% · Up to 96 months",
     badgeIcon: "school-outline",
     badgeText: "Admission proof required",
-    accent: GREEN,
     isMicrofinance: false,
   },
   {
@@ -102,7 +91,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 11% · Up to 180 months",
     badgeIcon: "document-text-outline",
     badgeText: "Property documents required",
-    accent: PURPLE,
     isMicrofinance: false,
   },
   {
@@ -114,7 +102,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 7% · Up to 60 months",
     badgeIcon: "leaf-outline",
     badgeText: "Kisan Credit Card linked",
-    accent: TEAL,
     isMicrofinance: false,
   },
   {
@@ -126,7 +113,6 @@ export const LOAN_TYPES: LoanTypeOption[] = [
     rateTenure: "From 10% · Up to 84 months",
     badgeIcon: "flash-outline",
     badgeText: "Disbursed in 48 hours",
-    accent: AMBER,
     isMicrofinance: false,
   },
 ];

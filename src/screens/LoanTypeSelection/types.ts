@@ -1,9 +1,3 @@
-export interface LoanTypeAccent {
-  bg: string;
-  text: string;
-  border: string;
-}
-
 export interface LoanTypeOption {
   id: string;
   code: string;
@@ -13,7 +7,6 @@ export interface LoanTypeOption {
   rateTenure?: string;
   badgeIcon?: string;
   badgeText?: string;
-  accent: LoanTypeAccent;
   /**
    * Drives the branching in the Customer Onboarding assessment phase:
    * true  -> GRT & Centre Formation -> GRT approval

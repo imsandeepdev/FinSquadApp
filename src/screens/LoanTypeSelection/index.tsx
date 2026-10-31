@@ -55,14 +55,6 @@ const LoanTypeSelectionScreen = () => {
 
       <View style={styles.container}>
 
-        <View style={styles.searchWrap}>
-          <AppTextInput
-            placeholder="Search..."
-            leftIcon="search"
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
 
         <FlatList
           data={filteredLoanTypes}
@@ -70,9 +62,10 @@ const LoanTypeSelectionScreen = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={EmptyComponent}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <LoanTypeCard
               item={item}
+              index={index}
               onPress={() => onSelectLoanType(item)}
             />
           )}

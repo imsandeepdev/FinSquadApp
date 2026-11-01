@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect } from 'react';
+import React, { ReactNode, useEffect, useState } from 'react';
 import {
   StatusBar,
   KeyboardAvoidingView,
@@ -13,6 +13,7 @@ import { showNavigationBar } from 'react-native-navigation-bar-color';
 import { getStyles } from './styles';
 import { AppLoader } from '../AppLoader';
 import { useTheme } from '../../utils/provider/themeProvider';
+import { useKeyboard } from '../../utils/provider/keyboardProvider';
 
 interface StoryScreenProps {
   children?: ReactNode;
@@ -36,6 +37,15 @@ export const StoryScreen: React.FC<StoryScreenProps> = ({
   const insets = useSafeAreaInsets();
   const { theme: { themeColor } } = useTheme();
   const Styles = getStyles(themeColor);
+  const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
+
+  // Android: `adjustResize` shrinks the window on most phones, but not when the OS draws
+  // edge-to-edge (Android 15+). Compare the content height with and without the keyboard and
+  // pad by hand only if it did not shrink, so the two never add up.
+  const [fullHeight, setFullHeight] = useState(0);
+  const [shownHeight, setShownHeight] = useState(0);
+  const manualPad =
+    Platform.OS === 'android' && keyboardUp && fullHeight > 0 && shownHeight >= fullHeight - 8 ? keyboardHeight : 0;
 
   useEffect(() => {
     showNavigationBar();
@@ -76,7 +86,17 @@ export const StoryScreen: React.FC<StoryScreenProps> = ({
             {children}
           </KeyboardAvoidingView>
         ) : (
-          <View style={Styles.root}>{children}</View>
+          <View
+            style={[Styles.root, manualPad ? { paddingBottom: manualPad } : null]}
+            onLayout={e => {
+              const h = e.nativeEvent.layout.height;
+              setShownHeight(h);
+              if (!keyboardUp) {
+                setFullHeight(h);
+              }
+            }}>
+            {children}
+          </View>
         )}
       </SafeAreaView>
 

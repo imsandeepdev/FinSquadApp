@@ -1,0 +1,66 @@
+import React from 'react';
+import { View } from 'react-native';
+import { AppIcon, AppText } from '../../../../components';
+import { useTheme } from '../../../../utils/provider/themeProvider';
+import { ONBOARDING_STEPS } from '../const';
+import { getStyles } from './styles';
+
+interface Props {
+  /** 0-based index of the current step; 6 = every step done. */
+  current: number;
+  /** The current step failed (credit check not eligible). */
+  failed?: boolean;
+}
+
+const last = ONBOARDING_STEPS.length - 1;
+
+/** The 6-step numbered stepper under the header of every stage-1 screen: graphite = done, crimson = now. */
+const OnboardingSteps: React.FC<Props> = ({ current, failed }) => {
+  const { theme: { themeColor: c } } = useTheme();
+  const s = getStyles(c);
+  const shown = Math.min(current, last);
+  return (
+    <View
+      style={s.row}
+      accessible
+      accessibilityLabel={`Onboarding step ${shown + 1} of ${ONBOARDING_STEPS.length}: ${ONBOARDING_STEPS[shown]}`}>
+      {ONBOARDING_STEPS.map((label, i) => {
+        const done = i < current;
+        const now = i === current;
+        const bad = now && failed;
+        return (
+          <View key={label} style={s.step}>
+            <View style={s.track}>
+              <View style={[s.line, i === 0 ? s.lineHidden : i <= current && s.lineOn]} />
+              <View style={[s.halo, now && (bad ? s.haloFailed : s.haloNow)]}>
+                <View style={[s.node, done && s.nodeDone, now && (bad ? s.nodeFailed : s.nodeNow)]}>
+                  {done ? (
+                    <AppIcon name="check" size={16} color={c.white} strokeWidth={3} />
+                  ) : bad ? (
+                    <AppIcon name="x" size={16} color={c.tone.danger.fg} strokeWidth={3} />
+                  ) : (
+                    <AppText variant="sm" bold num tone={now ? 'brand' : 'muted'}>{i + 1}</AppText>
+                  )}
+                </View>
+              </View>
+              <View style={[s.line, i === last ? s.lineHidden : i < current && s.lineOn]} />
+            </View>
+            <AppText
+              variant="caption"
+              align="center"
+              bold={now}
+              tone={done || now ? 'default' : 'muted'}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={s.label}>
+              {label}
+            </AppText>
+          </View>
+        );
+      })}
+    </View>
+  );
+};
+
+export default OnboardingSteps;

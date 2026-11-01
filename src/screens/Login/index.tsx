@@ -1,292 +1,252 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, TextInput, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import {
-  View,
-  Text,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-} from "react-native";
-
-import Ionicons from "react-native-vector-icons/Ionicons";
-import { AppButton, AppTextInput, StoryScreen } from "../../components";
+  ActionBar, AppIcon, AppText, AppTextInput, Callout, Card, Eyebrow, Reveal, ScreenLayout,
+} from '../../components';
+import { BrandTile, Wordmark } from '../../components/BrandMark';
+import { useRole, UserRole } from '../../utils/provider/roleProvider';
+import { useTheme } from '../../utils/provider/themeProvider';
+import { responsiveSize as rs } from '../../res';
+import { useDevice } from '../../utils/device';
+import { useKeyboard } from '../../utils/provider/keyboardProvider';
+import {
+  EMAIL_LOOKS_VALID, LOCK_SECONDS, LOGIN_DELAY_MS, MAX_ATTEMPTS, MIN_PASSWORD, ROLE_OPTIONS, TRUST_CHIPS, WRONG_PASSWORD, formatClock,
+} from './const';
 import { getStyles } from './styles';
-import { useTheme } from "../../utils/provider/themeProvider";
-import { useRole, UserRole } from "../../utils/provider/roleProvider";
-import {useNavigation} from '@react-navigation/native';
 
-const ROLE_OPTIONS: { id: UserRole; label: string; icon: string }[] = [
-  { id: "FIELD_OFFICER", label: "Field Officer", icon: "walk-outline" },
-  { id: "CREDIT_OFFICER", label: "Credit Officer", icon: "shield-checkmark-outline" },
-  { id: "BRANCH_MANAGER", label: "Branch Manager", icon: "business-outline" },
-];
-
+/**
+ * Login, shared by every loan product. Demo rules (no server): an email-looking value and a
+ * password of 6+ characters get in; the password "wrong" plays the 401; the 3rd miss locks
+ * the button for 15 minutes.
+ */
 const Login = () => {
   const navigation = useNavigation<any>();
-  const { theme: { themeColor } } = useTheme();
-  const styles = getStyles(themeColor);
+  const { theme: { themeColor: c } } = useTheme();
+  const styles = getStyles(c);
+  const device = useDevice();
+  const { visible: keyboardUp } = useKeyboard();
   const { setRole } = useRole();
-  const usernameRef = useRef<TextInput | null>(null);
   const passwordRef = useRef<TextInput | null>(null);
+  const loginTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const [selectedRole, setSelectedRole] = useState<UserRole>("FIELD_OFFICER");
-
-  // FORM STATE
-  const [form, setForm] = useState({
-    username: "",
-    password: "",
-  });
-
-  // ERROR STATE
-  const [errors, setErrors] = useState({
-    username: "",
-    password: "",
-  });
-
-  const [loading, setLoading] = useState(false);
+  const [role, setPickedRole] = useState<UserRole>('FIELD_OFFICER');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [emailError, setEmailError] = useState('');
+  const [rejected, setRejected] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-  // HANDLE INPUT CHANGE
-  const handleChange = (key: string, value: string) => {
-    setForm(prev => ({
-      ...prev,
-      [key]: value,
-    }));
+  useEffect(
+    () => () => {
+      if (loginTimer.current) {
+        clearTimeout(loginTimer.current);
+      }
+    },
+    [],
+  );
 
-    setErrors(prev => ({
-      ...prev,
-      [key]: "",
-    }));
+  // Wall-clock based, so the countdown stays right after the app was in the background.
+  useEffect(() => {
+    if (lockedUntil === null) {
+      return;
+    }
+    const tick = () => {
+      const left = Math.ceil((lockedUntil - Date.now()) / 1000);
+      if (left > 0) {
+        setSecondsLeft(left);
+      } else {
+        setLockedUntil(null);
+        setAttempts(0);
+        setRejected(false);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [lockedUntil]);
+
+  const locked = lockedUntil !== null;
+  const canSubmit = !!email.trim() && !!password && !loading && !locked;
+
+  const onEmail = (v: string) => {
+    setEmail(v);
+    setEmailError('');
+    setRejected(false);
+  };
+  const onPassword = (v: string) => {
+    setPassword(v);
+    setRejected(false);
   };
 
-  // VALIDATION (FINTECH LEVEL)
-  const validate = () => {
-    let valid = true;
-    let newErrors = { username: "", password: "" };
-
-    const userValid = /^[0-9]{10}$/;
-
-    if (!form.username.trim()) {
-      newErrors.username = "Username is required";
-      valid = false;
-    } else if (
-      !userValid.test(form.username)
-    ) {
-      newErrors.username =
-        "Enter valid username / mobile number";
-      valid = false;
+  const submit = () => {
+    if (!canSubmit) {
+      return;
     }
-
-    if (!form.password) {
-      newErrors.password = "Password is required";
-      valid = false;
-    } else if (form.password.length < 6) {
-      newErrors.password = "Minimum 6 characters required";
-      valid = false;
+    if (!EMAIL_LOOKS_VALID.test(email.trim())) {
+      setEmailError('Enter the full email your branch gave you.');
+      return;
     }
-
-    setErrors(newErrors);
-    return valid;
-  };
-
-  // LOGIN HANDLER
-  const handleLogin = async () => {
-    if (!validate()) return;
-
-    try {
-      setLoading(true);
-
-      console.log("Login Request:", form);
-
-      // simulate API call
-      setTimeout(() => {
+    Keyboard.dismiss();
+    setLoading(true);
+    loginTimer.current = setTimeout(() => {
+      if (password === WRONG_PASSWORD || password.length < MIN_PASSWORD) {
+        const next = attempts + 1;
         setLoading(false);
-        console.log("Login Success");
-        setRole(selectedRole);
-         navigation.replace('MainApp');
-
-        // TODO:
-        // store token
-      }, 1500);
-
-    } catch (error) {
-      setLoading(false);
-      console.log("Login failed");
-    }
+        setPassword('');
+        setRejected(true);
+        setAttempts(next);
+        if (next >= MAX_ATTEMPTS) {
+          setSecondsLeft(LOCK_SECONDS);
+          setLockedUntil(Date.now() + LOCK_SECONDS * 1000);
+        } else {
+          passwordRef.current?.focus();
+        }
+        return;
+      }
+      setRole(role);
+      navigation.replace('MainApp');
+    }, LOGIN_DELAY_MS);
   };
 
-  return (
-    <StoryScreen>
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.bodyContainer}>
-            {/* HEADER */}
-            <View style={styles.cardViewTopContainer}>
-              <View style={styles.brandBadge}>
-                <Ionicons
-                  name="shield-checkmark"
-                  size={28}
-                  color={themeColor.lightWhite}
-                />
-              </View>
-
-              <Text style={styles.cardViewTopTitleText}>
-                Welcome Back
-              </Text>
-              <Text style={styles.cardViewTopSubTitleText}>
-                Secure Banking Login
-              </Text>
-            </View>
-
-            {/* LOGIN CARD */}
-            <View style={styles.cardView}>
-              <Text style={styles.title}>Sign in</Text>
-              <Text style={styles.subtitle}>
-                Enter your credentials to continue
-              </Text>
-
-              {/* USERNAME */}
-              <AppTextInput
-                ref={usernameRef}
-                title="Username / Mobile No"
-                value={form.username}
-                onChangeText={(text: string) =>
-                  handleChange("username", text)
-                }
-                leftIcon="person-circle-outline"
-                returnKeyType="next"
-                onSubmitEditing={() => {
-                  passwordRef.current?.focus();
-                }}
-                isError={!!errors.username}
-                errorMessage={errors.username}
-              />
-
-              {/* PASSWORD */}
-              <AppTextInput
-                ref={passwordRef}
-                title="Password"
-                value={form.password}
-                onChangeText={(text: string) =>
-                  handleChange("password", text)
-                }
-                secureTextEntry={!showPassword}
-                leftIcon="lock-closed-outline"
-                rightIcon={showPassword ? "eye" : "eye-off"}
-                rightOnPress={() =>
-                  setShowPassword(!showPassword)
-                }
-                returnKeyType="done"
-                isError={!!errors.password}
-                errorMessage={errors.password}
-              />
-
-              {/* REMEMBER ME + FORGOT PASSWORD */}
-              <View style={styles.rememberMeRow}>
-                <Pressable
-                  style={styles.rememberMePressable}
-                  onPress={() => setRememberMe(!rememberMe)}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      rememberMe && styles.checkboxChecked,
-                    ]}
-                  >
-                    {rememberMe && (
-                      <Ionicons name="checkmark" size={12} color={themeColor.lightWhite} />
-                    )}
-                  </View>
-                  <Text style={styles.rememberMeText}>
-                    Remember Me
-                  </Text>
-                </Pressable>
-
-                <Pressable onPress={() => console.log("Reset password")}>
-                  <Text style={styles.forgotPasswordText}>
-                    Forgot Password?
-                  </Text>
-                </Pressable>
-              </View>
-
-              {/* ROLE SELECTION */}
-              <Text style={styles.roleLabel}>
-                Sign in as
-              </Text>
-
-              <View style={styles.roleRow}>
-                {ROLE_OPTIONS.map((option, index) => {
-                  const active = option.id === selectedRole;
-                  const isLast = index === ROLE_OPTIONS.length - 1;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      style={[
-                        styles.roleCard,
-                        active && styles.roleCardActive,
-                        isLast && styles.roleCardLast,
-                      ]}
-                      onPress={() => setSelectedRole(option.id)}
-                    >
-                      <View style={styles.roleCardIconWrap}>
-                        <Ionicons
-                          name={option.icon}
-                          size={16}
-                          color={active ? themeColor.appColor : themeColor.placeHolder}
-                        />
-                      </View>
-
-                      <Text
-                        style={[styles.roleCardText, active && styles.roleCardTextActive]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                      >
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* LOGIN BUTTON */}
-              <View style={styles.loginButtonContainer}>
-                <AppButton
-                  onPress={handleLogin}
-                  title={
-                    loading ? "Signing in..." : "Sign in"
-                  }
-                  disabled={loading}
-                  containerStyle={[
-                    styles.loginButton,
-                    { opacity: loading ? 0.6 : 1 },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.registerRowView}>
-                <Text style={styles.registerText}>
-                  {"Don't have an Account?"}
-                </Text>
-
-                <Pressable onPress={()=>{ navigation.replace('Register')}} style={styles.registerButton}>
-                  <Text style={styles.registerButtonText}>
-                    {'Sign Up'}
-                  </Text>
-                </Pressable>
-              </View>
+  const header = (
+    <View style={[styles.hero, keyboardUp && styles.heroSlim]}>
+      <View pointerEvents="none" style={styles.orbBig} />
+      <View pointerEvents="none" style={styles.orbSmall} />
+      <Reveal>
+        <View style={styles.brand}>
+          <BrandTile size={40} />
+          <View style={styles.brandText}>
+            <Wordmark size={19} inverse />
+            <View style={styles.agentRow}>
+              <View style={styles.dash} />
+              <AppText variant="caps" style={{ color: c.inkMuted }}>Agent app</AppText>
             </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-   </StoryScreen>
+        </View>
+      </Reveal>
+      {keyboardUp ? null : (
+        <>
+          <Reveal index={1}>
+            <View style={styles.welcome}>
+              <AppText variant="title" style={{ color: c.white }}>Welcome back</AppText>
+              <AppText variant="sm" style={{ color: c.inkMuted }}>Sign in to your LoanSetu agent account.</AppText>
+            </View>
+          </Reveal>
+          <Reveal index={2}>
+            <View style={styles.chips}>
+              {TRUST_CHIPS.map(t => (
+                <View key={t.label} style={styles.chip}>
+                  <AppIcon name={t.icon} size={12} color={c.inkMuted} />
+                  <AppText variant="caption" bold style={{ color: c.white, fontSize: rs(11), lineHeight: rs(14) }}>{t.label}</AppText>
+                </View>
+              ))}
+            </View>
+          </Reveal>
+        </>
+      )}
+    </View>
+  );
+
+  return (
+    <ScreenLayout
+      header={header}
+      inkStatusBar
+      contentStyle={{ paddingTop: rs(12), gap: rs(10) }}
+      footer={
+        <ActionBar
+          hint={`v${device.appVersion} (${device.build}) · LoanSetu Finance Ltd · RBI-registered NBFC`}
+          actions={[{ label: 'Log in', onPress: submit, disabled: !canSubmit && !loading, loading }]}
+        />
+      }>
+      <Card padded={12} style={styles.formCard}>
+        <AppTextInput
+          title="Email"
+          placeholder="name@loansetu.in"
+          value={email}
+          onChangeText={onEmail}
+          leftIcon="mail-outline"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          isError={!!emailError}
+          errorMessage={emailError}
+          restInputTextProps={{ autoCorrect: false, autoComplete: 'email', textContentType: 'username', submitBehavior: 'submit' }}
+        />
+        <AppTextInput
+          ref={passwordRef}
+          title="Password"
+          placeholder="Password"
+          value={password}
+          onChangeText={onPassword}
+          secureTextEntry={!showPassword}
+          leftIcon="lock-closed-outline"
+          rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
+          rightOnPress={() => setShowPassword(s => !s)}
+          autoCapitalize="none"
+          returnKeyType="go"
+          onSubmitEditing={submit}
+          restInputTextProps={{ autoCorrect: false, autoComplete: 'password', textContentType: 'password' }}
+        />
+      </Card>
+
+      {locked ? (
+        <Callout key="status" tone="warning" icon="hourglass" title="Too many login attempts" description="Try again in 15 minutes.">
+          <AppText num style={styles.countdown}>{formatClock(secondsLeft)}</AppText>
+        </Callout>
+      ) : rejected ? (
+        <Callout key="status" tone="danger" icon="xCircle" title="Email or password is incorrect." description="Check them and try again." />
+      ) : null}
+
+      <View style={styles.forgot}>
+        <AppIcon name="help" size={14} color={c.textSubtle} />
+        <AppText variant="caption" tone="subtle" numberOfLines={1} adjustsFontSizeToFit style={styles.flex}>
+          Forgot password? Ask your branch manager to reset it.
+        </AppText>
+      </View>
+
+      <View style={styles.demo}>
+        <Eyebrow>Demo · sign in as</Eyebrow>
+        <View style={styles.roleRow}>
+          {ROLE_OPTIONS.map(o => {
+            const on = o.id === role;
+            return (
+              <View key={o.id} style={styles.roleSlot}>
+                <Card variant={on ? 'selected' : 'default'} padded={false} onPress={() => setPickedRole(o.id)} style={styles.roleCard}>
+                  <View style={[styles.roleTile, on && styles.roleTileOn]}>
+                    <AppIcon name={o.icon} size={16} color={on ? c.white : c.primaryLightText} />
+                  </View>
+                  <View style={styles.roleLabel}>
+                    <AppText variant="caption" bold align="center" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{o.label}</AppText>
+                  </View>
+                  {on ? <View style={styles.roleTick}><AppIcon name="checkCircle" size={14} color={c.primaryText} /></View> : null}
+                </Card>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <Card padded={10}>
+        <View style={styles.session}>
+          <View style={styles.sessionTile}>
+            <AppIcon name="smartphone" size={18} color={c.primaryLightText} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="sm" bold numberOfLines={1}>This phone gets its own session</AppText>
+            <AppText variant="caption" tone="muted" numberOfLines={1}>
+              {`${device.name} · ${device.os} · App ${device.appVersion} · valid 30 days`}
+            </AppText>
+          </View>
+          <AppIcon name="shieldCheck" size={18} color={c.tone.success.solid} />
+        </View>
+      </Card>
+    </ScreenLayout>
   );
 };
 

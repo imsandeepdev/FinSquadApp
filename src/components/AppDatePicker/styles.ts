@@ -19,11 +19,11 @@ export const getStyles = (themeColor: ThemeColorType) =>
     mainView: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: themeColor.appLightColor,
+      backgroundColor: themeColor.cardColor,
       height: responsiveSize(48),
-      borderRadius: responsiveSize(4),
+      borderRadius: responsiveSize(10),
       borderWidth: 1,
-      borderColor: themeColor.placeHolder,
+      borderColor: themeColor.borderInput,
       paddingHorizontal: responsiveSize(8),
     },
 
@@ -35,9 +35,8 @@ export const getStyles = (themeColor: ThemeColorType) =>
     valueText: {
       flex: 1,
       fontSize: appSize.font_Medium,
-      letterSpacing: 1,
       fontWeight: "500",
-      color: themeColor.primaryLightText,
+      color: themeColor.primaryText,
       marginHorizontal: responsiveSize(8),
     },
 

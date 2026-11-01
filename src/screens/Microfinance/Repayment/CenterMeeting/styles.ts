@@ -1,0 +1,18 @@
+import { StyleSheet } from 'react-native';
+import { responsiveSize as rs } from '../../../../res';
+import { ThemeColorType } from '../../../../res/colors/theme.types';
+
+export const getStyles = (c: ThemeColorType) =>
+  StyleSheet.create({
+    summary: { paddingHorizontal: rs(14), paddingTop: rs(12), paddingBottom: rs(8), gap: rs(10) },
+    top: { flexDirection: 'row', alignItems: 'center', gap: rs(12) },
+    topText: { flex: 1, gap: rs(2) },
+    baseline: { flexDirection: 'row', alignItems: 'baseline', gap: rs(8), flexWrap: 'wrap' },
+    grow: { flex: 1 },
+    clip: { overflow: 'hidden' },
+    groupDivider: { borderTopWidth: 1, borderTopColor: c.borderSubtle },
+    searchRow: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
+    groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: rs(8), paddingHorizontal: rs(14), paddingVertical: rs(11), backgroundColor: c.surface2 },
+    amountCol: { alignItems: 'flex-end', gap: rs(3) },
+    rowRight: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
+  });

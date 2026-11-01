@@ -1,3 +1,9 @@
 module.exports = {
   preset: 'react-native',
+  testPathIgnorePatterns: ['/node_modules/', '/helpers/'],
+  setupFiles: ['<rootDir>/jest.setup.js'],
+  // react-navigation 7 and the RN community libs ship ES modules.
+  transformIgnorePatterns: [
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-navigation|react-native-.*|gifted-charts-core)/)',
+  ],
 };

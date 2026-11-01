@@ -23,7 +23,6 @@ export interface AppTextInputProps {
   onSubmitEditing?: () => void;
 
   // Right side button
-  buttonText?: string;
   rightOnPress?: () => void;
   restInputTextProps?: any;
   isError?: boolean;
@@ -34,5 +33,23 @@ export interface AppTextInputProps {
   titleMessage?: string;
   returnKeyType?: any;
   autoCapitalize?: string;
+
+  // --- design-kit additions (all optional; older screens are unaffected) ---
+  /** Static text box before the input, e.g. "+91" or "₹". */
+  prefix?: string;
+  /** Text after the value inside the box, e.g. "yrs", "/ month". */
+  suffix?: string;
+  /** Muted (or toned) hint under the field. Hidden while isError. */
+  helperText?: string;
+  helperTone?: 'default' | 'success' | 'danger';
+  /** Read-only, greyed, lock icon: identity fields after consent / eKYC. */
+  locked?: boolean;
+  /** Red asterisk after the label. */
+  required?: boolean;
+  /** Muted "Optional" after the label. */
+  optional?: boolean;
+  /** Green tick on the right (verified / valid format). */
+  verified?: boolean;
+  multiline?: boolean;
 };
 

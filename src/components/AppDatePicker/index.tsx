@@ -17,6 +17,8 @@ export interface AppDatePickerProps {
   isError?: boolean;
   errorMessage?: string;
   disabled?: boolean;
+  /** Red asterisk after the title. */
+  required?: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -43,6 +45,7 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
   isError = false,
   errorMessage = "",
   disabled = false,
+  required = false,
 }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
@@ -52,11 +55,16 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
 
   return (
     <View style={[styles.topView, disabled && { opacity: 0.5 }]}>
-      {title ? <Text style={styles.headerTitle}>{title}</Text> : null}
+      {title ? (
+        <Text style={styles.headerTitle}>
+          {title}
+          {required ? <Text style={{ color: themeColor.appColor, fontWeight: "700" }}> *</Text> : null}
+        </Text>
+      ) : null}
 
       <Pressable
         onPress={() => !disabled && setVisible(true)}
-        style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.placeHolder }]}
+        style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.borderInput }]}
       >
         <View style={styles.leftIconView}>
           <Ionicons name="calendar-outline" size={20} color={themeColor.placeHolder} />

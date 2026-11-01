@@ -2,12 +2,10 @@ import React, {
   createContext,
   useContext,
   useCallback,
-  useEffect,
   useMemo,
   useState,
   ReactNode,
 } from 'react';
-import { Appearance, ColorSchemeName } from 'react-native';
 import { DarkTheme } from '../../res/colors/DarkTheme';
 import { LightTheme } from '../../res/colors/LightTheme';
 import { AppThemeTypes } from '../../res/colors/theme.types';
@@ -25,23 +23,9 @@ interface ThemeProviderProps {
 }
 
 export const ThemeProvider = ({ children }: ThemeProviderProps) => {
-  const systemTheme: ColorSchemeName = Appearance.getColorScheme() ?? 'light';
-
-  const getInitialTheme = (): AppThemeTypes =>
-    systemTheme !== 'dark' ? LightTheme : DarkTheme;
-
-  const [theme, setTheme] = useState<AppThemeTypes>(getInitialTheme);
-
-  // Listen to system theme changes
-  useEffect(() => {
-    const listener = Appearance.addChangeListener(({ colorScheme }) => {
-      if (colorScheme) {
-        setTheme(colorScheme !== 'dark' ? LightTheme : DarkTheme);
-      }
-    });
-
-    return () => listener.remove();
-  }, []);
+  // Light is the default; the system appearance is intentionally ignored.
+  // Users switch with toggleTheme() (e.g. Profile & settings > Dark mode).
+  const [theme, setTheme] = useState<AppThemeTypes>(LightTheme);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev: AppThemeTypes) =>

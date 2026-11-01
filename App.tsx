@@ -6,37 +6,31 @@
  * @format
  */
 
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-
-// @ts-ignore
 import { ThemeProvider } from './src/utils/provider/themeProvider';
 import { RoleProvider } from './src/utils/provider/roleProvider';
-import { LanguageProvider } from './src/utils/provider/languageProvider';
-import { MeetingProvider } from './src/utils/provider/meetingProvider';
-import { Login } from './src/screens';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-// @ts-ignore
-
-import Dashboard from './src/screens/Dashboard';
+import { ToastProvider } from './src/utils/provider/toastProvider';
+import { DialogProvider } from './src/utils/provider/dialogProvider';
+import { KeyboardProvider } from './src/utils/provider/keyboardProvider';
 import AppNavigator from './src/appNavigator';
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-  
-  
 
+function App() {
   return (
     <SafeAreaProvider>
-    <ThemeProvider>
-      <LanguageProvider>
+      <ThemeProvider>
         <RoleProvider>
-          <MeetingProvider>
-            <AppNavigator/>
-          </MeetingProvider>
+          <ToastProvider>
+            <DialogProvider>
+              <KeyboardProvider>
+                <AppNavigator />
+              </KeyboardProvider>
+            </DialogProvider>
+          </ToastProvider>
         </RoleProvider>
-      </LanguageProvider>
-    </ThemeProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
+
 export default App;

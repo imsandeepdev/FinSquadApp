@@ -1,0 +1,69 @@
+/**
+ * Smoke test: every microfinance screen (and tab) renders without throwing,
+ * in both themes, with no route params.
+ */
+import React from 'react';
+import { View } from 'react-native';
+import ReactTestRenderer from 'react-test-renderer';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+
+import { ThemeProvider, useTheme } from '../src/utils/provider/themeProvider';
+import { RoleProvider } from '../src/utils/provider/roleProvider';
+import { MFI_SCREENS } from '../src/appNavigator/microfinanceRoutes';
+import BottomTabs from '../src/components/BottomTabs';
+import Splash from '../src/screens/Splash';
+import Login from '../src/screens/Login';
+
+const Stack = createStackNavigator();
+
+/** Splash replaces itself with Login; the stand-in keeps that hand-over from logging "not handled". */
+const NextScreen = () => <View />;
+
+let toggle: () => void = () => {};
+const ThemeSpy = () => {
+  toggle = useTheme().toggleTheme;
+  return null;
+};
+
+const render = async (name: string, Component: React.ComponentType<any>) => {
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <ThemeProvider>
+        <ThemeSpy />
+        
+          <RoleProvider>
+            <NavigationContainer>
+              <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
+                <Stack.Screen name={name} component={Component} />
+                {name === 'Splash' ? <Stack.Screen name="Login" component={NextScreen} /> : null}
+              </Stack.Navigator>
+            </NavigationContainer>
+          </RoleProvider>
+        
+      </ThemeProvider>,
+    );
+  });
+  return tree;
+};
+
+describe('microfinance screens', () => {
+  test.each([...MFI_SCREENS.map(s => [s.name, s.component] as const), ['Splash', Splash] as const, ['Login', Login] as const])('%s renders (light + dark)', async (name, Component) => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const tree = await render(name, Component);
+    expect(tree.toJSON()).not.toBeNull();
+    await ReactTestRenderer.act(async () => toggle());
+    expect(tree.toJSON()).not.toBeNull();
+    await ReactTestRenderer.act(async () => tree.unmount());
+    // React warnings (duplicate keys, bad props, setState on unmounted...) are bugs.
+    expect(errors.mock.calls.map(c => String(c[0]).slice(0, 200))).toEqual([]);
+    errors.mockRestore();
+  });
+
+  test('tab shell renders', async () => {
+    const tree = await render('MainApp', BottomTabs);
+    expect(tree.toJSON()).not.toBeNull();
+    await ReactTestRenderer.act(async () => tree.unmount());
+  });
+});

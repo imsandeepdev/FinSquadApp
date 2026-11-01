@@ -9,12 +9,6 @@ import React, {
 
 export type UserRole = "FIELD_OFFICER" | "CREDIT_OFFICER" | "BRANCH_MANAGER";
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  FIELD_OFFICER: "Field Officer",
-  CREDIT_OFFICER: "Credit Officer",
-  BRANCH_MANAGER: "Branch Manager",
-};
-
 interface RoleContextProps {
   role: UserRole | null;
   setRole: (role: UserRole) => void;

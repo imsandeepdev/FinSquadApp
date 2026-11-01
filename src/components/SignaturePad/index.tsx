@@ -1,0 +1,79 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Ellipse, Path } from 'react-native-svg';
+import AppText from '../AppText';
+import { useTheme } from '../../utils/provider/themeProvider';
+import { responsiveSize as rs } from '../../res';
+
+interface Props {
+  mode: 'sign' | 'thumb';
+  /** Called when ink appears (true) or the pad is cleared (false). */
+  onChange?: (hasInk: boolean) => void;
+  /** Change this number to clear the pad. */
+  resetKey?: number;
+  height?: number;
+}
+
+/** Draw-to-sign pad, or a tap-to-stamp thumb pad (the stamp is a mock fingerprint). */
+const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 200 }) => {
+  const { theme: { themeColor: c } } = useTheme();
+  const [path, setPath] = useState('');
+  const [stamped, setStamped] = useState(false);
+  const cb = useRef(onChange);
+  cb.current = onChange;
+
+  useEffect(() => {
+    setPath('');
+    setStamped(false);
+  }, [resetKey, mode]);
+  useEffect(() => cb.current?.(mode === 'sign' ? path.length > 0 : stamped), [path, stamped, mode]);
+
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: e => setPath(p => `${p}M${e.nativeEvent.locationX.toFixed(1)} ${e.nativeEvent.locationY.toFixed(1)} `),
+        onPanResponderMove: e => setPath(p => `${p}L${e.nativeEvent.locationX.toFixed(1)} ${e.nativeEvent.locationY.toFixed(1)} `),
+      }),
+    [],
+  );
+
+  const ink = '#3B6FD4';
+  return (
+    <View style={[styles.pad, { height: rs(height), borderColor: c.borderStrong, backgroundColor: c.surface2 }]}>
+      {mode === 'sign' ? (
+        <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
+          <Svg width="100%" height="100%">
+            <Path d={path} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+          {!path ? (
+            <View style={styles.hint} pointerEvents="none">
+              <AppText variant="sm" tone="subtle">Sign here with a finger</AppText>
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <Pressable style={styles.thumb} onPress={() => setStamped(s => !s)}>
+          <Svg width={rs(120)} height={rs(150)} viewBox="0 0 120 150" opacity={stamped ? 1 : 0.25}>
+            {[56, 46, 36, 26, 16, 7].map(rx => (
+              <Ellipse key={rx} cx={60} cy={75} rx={rx} ry={rx * 1.28} stroke={ink} strokeWidth={5} fill="none" />
+            ))}
+          </Svg>
+          <AppText variant="xs" tone="muted">
+            {stamped ? 'Thumb captured' : 'Customer presses the thumb on the pad'}
+          </AppText>
+        </Pressable>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  pad: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: rs(12), overflow: 'hidden' },
+  hint: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  thumb: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: rs(6) },
+});
+
+export default SignaturePad;

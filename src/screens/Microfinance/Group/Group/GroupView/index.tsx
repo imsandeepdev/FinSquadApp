@@ -9,7 +9,7 @@ import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../../utils/provider/toastProvider';
 import { useDialog } from '../../../../../utils/provider/dialogProvider';
 import { formatINR } from '../../../../../utils/format';
-import { stageProps } from '../../../const';
+import { stageProps, STEP } from '../../../const';
 import AddMembers from '../../AddMembers';
 import { Candidate } from '../../AddMembers/types';
 import AssignCenter from '../../AssignCenter';
@@ -30,7 +30,7 @@ type Step = { label: string; icon: IconName; next: string; hint?: string; go: ()
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
- * The Group screen (stage 4), for a demo group or one made on the phone. The primary button is always the next of the
+ * The Group screen (stage 5), for a demo group or one made on the phone. The primary button is always the next of the
  * 8 setup steps (name, members, verify, roles, pledge, training, Branch Manager test, center); the NextStepCard names the same
  * step, `GroupSetupSteps` shows all 8, and every open line of the requirements list takes you to its fix.
  */
@@ -101,13 +101,13 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
   const grtTap = () => (grtGate ? info(grtGate) : g.grt === 'none' || g.grt === 'failed' ? requestGrt() : info(`GRT is with the Branch Manager · ${g.grtSlot}`));
 
   const withBm = g.grt === 'requested' || g.grt === 'passed';
-  const assess: Step = {
-    label: 'Assess income',
-    icon: 'trending',
-    next: 'Step 5 of 10 · Income assessment',
+  const confirmLoan: Step = {
+    label: 'Confirm loan',
+    icon: 'pen',
+    next: `Step ${STEP.confirm} of 10 · Loan confirmation`,
     hint: withBm && !g.approved ? (g.grt === 'passed' ? 'Waiting for the Branch Manager’s approval' : `GRT is with the Branch Manager · ${g.grtSlot}`) : undefined,
-    go: () => navigation.navigate(MFI_ROUTES.INCOME_ASSESSMENT),
-    card: { state: 'now', title: 'Assess household income', description: `${g.name} is active${g.center ? ` in ${g.center}` : ''}. Record the household income next.` },
+    go: () => navigation.navigate(MFI_ROUTES.KFS),
+    card: { state: 'now', title: 'Confirm the loan with the customer', description: `${g.name} is active${g.center ? ` in ${g.center}` : ''}. Read the Key Fact Statement with the customer next.` },
   };
 
   // The one required step right now.
@@ -181,12 +181,17 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
                 }
               : now === 'test'
                 ? {
-                    ...assess,
+                    // Nothing for the officer to do until the Branch Manager approves: back to the application.
+                    label: 'Back to application',
+                    icon: 'file',
+                    next: 'Loan confirmation unlocks after the approval',
+                    hint: confirmLoan.hint,
+                    go: () => navigation.navigate(MFI_ROUTES.APPLICATION_HUB, { progress: 'later' }, { pop: true, merge: true }),
                     card: {
                       state: 'waiting',
                       who: 'Branch Manager',
                       title: g.grt === 'passed' ? 'Waiting · Branch Manager approves the group' : 'Waiting · Branch Manager confirms the GRT slot',
-                      description: `GRT slot: ${g.grtSlot}. You can assess income while you wait.`,
+                      description: `GRT slot: ${g.grtSlot}. The loan is confirmed once the Branch Manager approves the group.`,
                     },
                   }
                 : now === 'center'
@@ -201,7 +206,7 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
                         description: `${g.approved?.name} approved the group. Pick the village center where it will meet.`,
                       },
                     }
-                  : assess;
+                  : confirmLoan;
 
   const status =
     now === 'members' || now === 'name' || now === 'roles'
@@ -283,7 +288,7 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
     <ScreenLayout
       title="Group formation"
       subtitle={stepLine(g.context)}
-      stage={stageProps(4)}
+      stage={stageProps(STEP.group)}
       headerRight={[{ icon: 'more', onPress: () => toast.show('More options coming soon', { tone: 'info' }) }]}
       footer={
         <ActionBar

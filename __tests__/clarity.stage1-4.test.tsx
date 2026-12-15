@@ -167,14 +167,15 @@ describe('application hub · mission control', () => {
     await app.press('Credit → Operations → Finance → Repayment');
     for (const t of ['Credit approval', 'Pre-disbursement', 'Disbursement', 'Repayment']) expect(app.see(t)).toBe(true);
     await app.press('Credit approval');
-    expect(app.see('Locked · finish stage 2 (Loan application) first')).toBe(true);
+    expect(app.see('Locked · finish stage 2 (Income assessment) first')).toBe(true);
     await app.unmount();
   });
 
   test('the card and the single primary follow the progress', async () => {
     for (const [progress, title, primary] of [
+      ['income', 'Check household income', 'Assess income'],
       ['apply', 'Fill the loan application', 'Fill loan application'],
-      ['later', 'Check household income', 'Assess income'],
+      ['later', 'Form the group', 'Open group'],
       ['ready', 'Confirm the loan with the customer', 'Confirm loan'],
     ]) {
       const app = await launch(R.APPLICATION_HUB, { progress });

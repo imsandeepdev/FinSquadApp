@@ -1,7 +1,7 @@
 import { IconName } from '../../../../components';
 import { ToneName } from '../../../../res/colors/theme.types';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { TABS } from '../../const';
+import { TABS, STEP } from '../../const';
 import { CENTERS, OFFICER, TODAY } from '../../mock';
 import { memberNames } from '../../Center/Centers/const';
 
@@ -44,10 +44,10 @@ export const NEXT_MEETING = {
 /** Where each lifecycle icon (stage 1..10) goes. Centers / Collect are bottom tabs. */
 export const STAGE_TARGETS: Target[] = [
   { route: MFI_ROUTES.NEW_CUSTOMER },
+  { route: MFI_ROUTES.INCOME_ASSESSMENT },
   { route: MFI_ROUTES.LOAN_APPLICATION },
   { tab: TABS.CENTERS },
   { route: MFI_ROUTES.GROUP },
-  { route: MFI_ROUTES.INCOME_ASSESSMENT },
   { route: MFI_ROUTES.KFS },
   { route: MFI_ROUTES.WORKLIST, params: { stage: 'awaiting_credit' } },
   { route: MFI_ROUTES.PRE_DISBURSEMENT },
@@ -56,7 +56,12 @@ export const STAGE_TARGETS: Target[] = [
 ];
 
 /** Badge on the lifecycle icon, by stage number. */
-export const STAGE_COUNTS: Record<number, number> = { 1: PENDING.kyc, 4: PENDING.grt, 7: PENDING.credit, 9: PENDING.disburse };
+export const STAGE_COUNTS: Record<number, number> = {
+  [STEP.onboard]: PENDING.kyc,
+  [STEP.group]: PENDING.grt,
+  [STEP.approval]: PENDING.credit,
+  [STEP.disburse]: PENDING.disburse,
+};
 
 export const FOLLOW_UPS = { today: 3, overdue: 1, next: '17:00' };
 

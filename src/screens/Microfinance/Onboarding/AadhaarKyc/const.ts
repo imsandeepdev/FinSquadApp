@@ -1,17 +1,3 @@
-import { CUSTOMER } from '../const';
-
-/** A checksum-valid demo number ending 4821; it is never stored, only the last 4 digits are. */
-export const DEMO_AADHAAR = '234764294821';
-
-export const AADHAAR_CONSENT = { version: 'aadhaar-ekyc-v1' };
-
-/** What UIDAI returns for the demo customer. */
-export const AADHAAR_RESULT = {
-  name: CUSTOMER.name,
-  line: `${CUSTOMER.dobLabel} · ${CUSTOMER.gender}`,
-  address: `Ward 6, House 112, ${CUSTOMER.village}, Kothi, Lucknow ${CUSTOMER.pin}`,
-};
-
 // Verhoeff checksum tables (the last Aadhaar digit is a check digit).
 const D = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],

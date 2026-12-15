@@ -1,5 +1,5 @@
 /**
- * Flow tests for group setup (stage 4). The group comes first and the center last: name, members, verification, roles, pledge,
+ * Flow tests for group setup (stage 5). The group comes first and the center last: name, members, verification, roles, pledge,
  * training, Branch Manager test + approval, then "assign to a center" (only for an approved group).
  * Covers the three parts of Create group, the member verification sheet, the full lifecycle (create -> verify -> pledge -> CGT 1-3
  * -> GRT request -> Branch Manager passes and approves -> assign -> ACTIVE in Center detail), add / remove members and the back stack.
@@ -74,7 +74,7 @@ describe('Create group · part 1, the name (no center to choose)', () => {
   test('has no center step, suggests free names, and blocks an empty or used name', async () => {
     const app = await launch(R.CREATE_GROUP);
     expect(app.see('Create a group')).toBe(true);
-    expect(app.see('Step 4 of 10 · New group')).toBe(true);
+    expect(app.see('Step 5 of 10 · New group')).toBe(true);
     expect(app.see('No center yet')).toBe(true);
     expect(app.see('it will join a center only after the Branch Manager approves it')).toBe(true);
     expect(app.see('Do this now')).toBe(true);
@@ -278,7 +278,7 @@ describe('Create group · done', () => {
 
     center.expectRoute(R.GROUP);
     expect(center.see('Group created · Laxmi JLG-5')).toBe(true); // the toast
-    expect(center.see('Step 4 of 10 · Not in a center yet')).toBe(true);
+    expect(center.see('Step 5 of 10 · Not in a center yet')).toBe(true);
     expect(center.see('Forming')).toBe(false); // 4 members: it is at the verification step
     expect(center.see('Group setup · step 3 of 8')).toBe(true);
     expect(center.see('Verify every member')).toBe(true); // Munni has no house photo yet
@@ -458,7 +458,7 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
     expect(app.see('Laxmi JLG-5 is now active in Rampur Center 04')).toBe(true);
     expect(getCreatedGroups()[0]).toEqual(expect.objectContaining({ centerCode: 'RMP-C04', status: 'Active' }));
     expect(app.see('Laxmi JLG-5 meets in Rampur Center 04.')).toBe(true);
-    expect(app.see('Assess household income')).toBe(true);
+    expect(app.see('Confirm the loan with the customer')).toBe(true); // income was assessed before the application
     await app.unmount();
 
     // the group is ACTIVE in the center and counted there
@@ -544,7 +544,7 @@ describe('Add and remove members of a group made on the phone', () => {
     expect(app.see('4 members added')).toBe(true);
     expect(getCreatedGroups()[0].members).toHaveLength(6);
     expect(app.see('Verify members (3 left)')).toBe(true); // Munni, Phulmati and Babli miss checks
-    expect(app.see('Step 4 of 10 · Not in a center yet')).toBe(true);
+    expect(app.see('Step 5 of 10 · Not in a center yet')).toBe(true);
 
     expect(count(app, 'Remove Savitri Verma')).toBe(0);
     expect(count(app, 'Remove Radha Maurya')).toBe(0);

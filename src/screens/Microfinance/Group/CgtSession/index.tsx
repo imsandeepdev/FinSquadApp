@@ -7,7 +7,7 @@ import {
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { stageProps } from '../../const';
+import { stageProps, STEP } from '../../const';
 import { CGT_SESSIONS, DURGA, stepLine } from '../const';
 import { completeCgt, getCreatedGroup } from '../groupStore';
 import { ATTENDEES, NOTE, SESSION, TOPICS, TOPICS_COVERED, clock } from './const';
@@ -61,7 +61,7 @@ const CgtSessionScreen = () => {
     <ScreenLayout
       title={`CGT ${no} of ${CGT_SESSIONS}`}
       subtitle={stepLine(groupName)}
-      stage={stageProps(4)}
+      stage={stageProps(STEP.group)}
       footer={
         <ActionBar
           next={`Back to ${groupName}`}

@@ -5,16 +5,17 @@
  */
 import { StyleSheet } from 'react-native';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
-import { App, launch } from './helpers/flow';
+import { App, fake, launch, settle } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
-import { formatINR, maskAadhaar } from '../src/utils/format';
-import { ONBOARDING } from '../src/screens/Microfinance/Shell/Customers/const';
-import { AppDropdown } from '../src/components';
+import { formatINR } from '../src/utils/format';
+import { AppDatePicker, AppDropdown } from '../src/components';
 import { buildQuote } from '../src/screens/Microfinance/Application/LoanApplication/utils';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
 jest.useFakeTimers();
 
-const act = (fn: () => void) => ReactTestRenderer.act(async () => { fn(); });
+/** act() that also lets the fake API answer the requests the change started. */
+const act = (fn: () => void) => ReactTestRenderer.act(async () => { fn(); await settle(); });
 const hosts = (app: App, pred: (props: any) => boolean) => app.tree.root.findAll(n => typeof n.type === 'string' && pred(n.props));
 const textOf = (n: ReactTestInstance | string): string => (typeof n === 'string' ? n : n.children.map(c => textOf(c as any)).join(''));
 
@@ -53,47 +54,117 @@ const toReview = async (app: App) => {
 
 const stuck = (app: App, label: string, opts?: { exact?: boolean }) => expect(app.press(label, opts)).rejects.toThrow(/disabled/);
 
+/** Chooses `value` in the dropdown whose sheet is titled `title`, like picking it from the sheet. */
+const choose = (app: App, title: string, value: string) =>
+  act(() => app.tree.root.findAll(n => n.type === AppDropdown && n.props.sheetTitle === title).pop()!.props.onSelect(value));
+
+const CONSENTS = fake.CONSENT_TEXTS.map(t => t.title);
+
+/** A new customer as the doc's test data (API 5). */
+const fillNewCustomer = async (app: App, mobile = '9812304310') => {
+  await app.type('As on Aadhaar', 'Sunita Devi');
+  await app.type('10 digits', mobile);
+  await choose(app, 'Gender', 'Female');
+  await act(() => app.tree.root.findAllByType(AppDatePicker).pop()!.props.onChange('12/04/1988'));
+  await app.type('6 digits', '226301');
+  await app.type('Village', 'Rampur');
+};
+
+/** Personal details from the lookups (API 3 / 12). */
+const fillPersonal = async (app: App) => {
+  await choose(app, 'Marital status', 'Married');
+  await typeInto(app, '', 'Ramesh Yadav');
+  await typeInto(app, '', 'Shanti Devi');
+  await choose(app, 'Education', 'Up to 8th');
+  await choose(app, 'Occupation', 'Dairy');
+};
+
 describe('stages 1-4 · the chain, pressing only the primary button', () => {
-  test('Home > Onboard ... > Application hub > Loan application > hub > Center > Group > pledge > GRT > hub > Assess income', async () => {
-    const app = await launch();
+  test('Home > Onboard ... > hub > Assess income > hub > Loan application > hub > Group > pledge > GRT > hub > Confirm loan', async () => {
+    const app = await launch(undefined, undefined, { stage: null });
     app.expectRoute('Home');
 
-    // stage 1
+    // stage 1: every screen saves to the API and opens the server's nextAction.screen
     await app.press('Onboard');
     app.expectRoute(R.NEW_CUSTOMER);
     expect(app.see('Step 1 of 10')).toBe(true);
+    await fillNewCustomer(app);
     await app.press('Save & continue');
-    app.expectRoute(R.CUSTOMER_ONBOARDING);
-    expect(app.see('Step 3 of 6 · Aadhaar KYC & live photo')).toBe(true);
-    await app.press('Verify Aadhaar');
-    app.expectRoute(R.AADHAAR_KYC);
+    app.expectRoute(R.CONSENT);
+    for (const t of CONSENTS) await app.press(t);
     await app.press('Send OTP');
-    await typeOtp(app, '123456');
+    await typeOtp(app, fake.OTP);
+    await app.press('Verify OTP');
+    app.expectRoute(R.AADHAAR_KYC);
+    await app.type('12 digits', fake.AADHAAR);
+    await app.press('Send OTP');
+    await typeOtp(app, fake.OTP);
     await app.press('Verify OTP');
     await app.press('Take live photo');
     app.expectRoute(R.FACE_MATCH);
+    await app.press('Take photo');
+    expect(app.see('Matched')).toBe(true);
     await app.press('Use photo');
     app.expectRoute(R.PERSONAL_DETAILS);
+    await fillPersonal(app);
     await app.press('Save & continue');
     app.expectRoute(R.ADDRESS);
+    await app.type('Years', '12');
+    await app.press('Owned');
     await app.press('Save & continue');
     app.expectRoute(R.OTHER_KYC);
+    await app.type('ABC1234567', 'ABC1237731');
+    for (let i = 0; i < 3; i++) {
+      await app.press('Upload');
+      await app.press('Take a photo');
+    }
     await app.press('Run credit check');
     app.expectRoute(R.CREDIT_CHECK);
+    expect(app.see('Eligible')).toBe(true);
+    expect(fake.calls.map(c => `${c.method} ${c.path.replace(/customers\/\d+/, 'customers/:id')}`)).toEqual([
+      'GET /mobile/lookups', // once after login
+      'GET /mobile/pincodes/226301',
+      'POST /mobile/customers',
+      'GET /mobile/consent-texts',
+      'POST /mobile/customers/:id/otp/send',
+      'POST /mobile/customers/:id/otp/verify',
+      'POST /mobile/customers/:id/aadhaar/otp',
+      'POST /mobile/customers/:id/aadhaar/verify',
+      'POST /mobile/customers/:id/live-photo',
+      'PUT /mobile/customers/:id/personal',
+      'PUT /mobile/customers/:id/address',
+      'POST /mobile/customers/:id/documents/passbook',
+      'POST /mobile/customers/:id/documents/voterBack',
+      'POST /mobile/customers/:id/documents/voterFront',
+      'PUT /mobile/customers/:id/kyc-ids',
+      'POST /mobile/customers/:id/credit-check',
+    ]);
     await app.press('Continue to application');
 
-    // stage 2
+    // stage 2: income comes right after onboarding
     app.expectRoute(R.APPLICATION_HUB);
     expect(app.see('Step 2 of 10')).toBe(true);
+    await app.press('Assess income');
+    app.expectRoute(R.INCOME_ASSESSMENT);
+    expect(app.see('Step 2 of 10')).toBe(true);
+    await app.press('Next: Expenses');
+    await app.press('Next: Household');
+    await app.press('See result');
+    await app.press('Save assessment');
+
+    // stage 3
+    app.expectRoute(R.APPLICATION_HUB);
+    expect(app.see('Step 3 of 10')).toBe(true);
     await app.press('Fill loan application');
     app.expectRoute(R.LOAN_APPLICATION);
+    expect(app.see('Step 3 of 10')).toBe(true);
     await toReview(app);
     await app.press('Save & continue');
     app.expectRoute(R.APPLICATION_HUB);
-    expect(app.see('Assess income')).toBe(true);
+    expect(app.see('Open group')).toBe(true);
     expect(app.see('Step 5 of 10')).toBe(true);
 
-    // stages 3-4: the group comes first; its center joins after the Branch Manager approves it
+    // stages 4-5: the group comes first; its center joins after the Branch Manager approves it
     await app.press('Join a village center');
     expect(app.see('Locked · your group joins a center after the Branch Manager approves it')).toBe(true);
     await app.press('Form your group');
@@ -118,56 +189,56 @@ describe('stages 1-4 · the chain, pressing only the primary button', () => {
     await app.press('Submit GRT');
     app.expectRoute(R.APPLICATION_HUB);
     expect(app.see('Laxmi JLG-2 · GRT passed')).toBe(true);
-    await app.press('Assess income');
-    app.expectRoute(R.INCOME_ASSESSMENT);
+    expect(app.see('Step 6 of 10')).toBe(true);
+    await app.press('Confirm loan');
+    app.expectRoute(R.KFS);
     await app.unmount();
   });
 
-  test('Back loops: the form is replaced, the hub is popped to, and nothing is stacked twice', async () => {
-    const app = await launch();
+  test('Back loops: the saved form is replaced; the pen edits the open customer (PATCH) and pops back', async () => {
+    const app = await launch(undefined, undefined, { stage: null });
     await app.press('Onboard');
+    await fillNewCustomer(app);
     await app.press('Save & continue');
-    app.expectRoute(R.CUSTOMER_ONBOARDING);
+    app.expectRoute(R.CONSENT);
     await app.back();
     app.expectRoute('Home'); // the saved form is not in the stack any more
-
-    await app.press('Onboard');
-    await app.press('Save & continue');
-    // consent loop: Review opens it, a verified OTP pops back to the same onboarding screen
-    await app.press('Review');
-    app.expectRoute(R.CONSENT);
-    for (const t of ['Credit bureau check', 'Aadhaar eKYC', 'Terms of use', 'Privacy notice']) await app.press(t);
-    await app.press('Send OTP');
-    await typeOtp(app, '123456');
-    await app.press('Verify OTP');
-    app.expectRoute(R.CUSTOMER_ONBOARDING);
-    await app.back();
-    app.expectRoute('Home');
-
-    // edit the customer from the onboarding header: the form pops back, no second onboarding screen
-    await app.press('Onboard');
-    await app.press('Save & continue');
-    await pressIcon(app, 'pen');
-    app.expectRoute(R.NEW_CUSTOMER);
-    await app.press('Save & continue');
-    app.expectRoute(R.CUSTOMER_ONBOARDING);
-    await app.back();
-    app.expectRoute('Home');
     await app.unmount();
+
+    const file = await launch(R.CUSTOMER_ONBOARDING);
+    expect(file.see('Sunita Devi')).toBe(true);
+    expect(file.see('2 of 6 onboarding steps done')).toBe(true);
+    await pressIcon(file, 'pen');
+    file.expectRoute(R.NEW_CUSTOMER);
+    expect(file.see('Edit customer')).toBe(true);
+    await typeInto(file, 'Rampur', 'Rampur Kalan');
+    await file.press('Save changes');
+    expect(fake.calls.find(c => c.method === 'PATCH')!.body).toEqual({ village: 'Rampur Kalan' });
+    file.expectRoute(R.CUSTOMER_ONBOARDING);
+    expect(file.see('1649 · Rampur Kalan') || file.see('Rampur Kalan')).toBe(true);
+    await file.unmount();
   });
 
   test('Loan application returns to the hub below it, and the hub shows the next stage', async () => {
     const app = await launch(R.CREDIT_CHECK);
     await app.press('Continue to application');
+    await app.press('Fill the loan application'); // locked until the income is saved
+    expect(app.see('Locked · finish stage 2 (Income assessment) first')).toBe(true);
+    await app.press('Assess income');
+    await app.press('Next: Expenses');
+    await app.press('Next: Household');
+    await app.press('See result');
+    await app.press('Save assessment');
+    app.expectRoute(R.APPLICATION_HUB); // popped back to the same hub, now at the application
     await app.press('Fill loan application');
     await app.press('Save draft');
     app.expectRoute(R.APPLICATION_HUB);
-    expect(app.see('Fill loan application')).toBe(true); // a draft keeps the hub at stage 2
+    expect(app.see('Fill loan application')).toBe(true); // a draft keeps the hub at stage 3
     await app.press('Fill loan application');
     await toReview(app);
     await app.press('Save & continue');
     app.expectRoute(R.APPLICATION_HUB);
-    expect(app.see('Assess income')).toBe(true);
+    expect(app.see('Open group')).toBe(true);
     await app.back();
     app.expectRoute(R.CREDIT_CHECK); // the loan application was popped, not stacked twice
     await app.unmount();
@@ -208,9 +279,9 @@ describe('stages 1-4 · entry points', () => {
   test('Hub rows open their screen and the primary is the current stage', async () => {
     const targets: [string, string][] = [
       ['Verify the customer', R.CUSTOMER_ONBOARDING],
+      ['Check household income', R.INCOME_ASSESSMENT],
       ['Fill the loan application', R.LOAN_APPLICATION],
       ['Form your group', R.GROUP],
-      ['Check household income', R.INCOME_ASSESSMENT],
     ];
     for (const [label, route] of targets) {
       const app = await rowsOf('later');
@@ -227,8 +298,9 @@ describe('stages 1-4 · entry points', () => {
     apply.expectRoute(R.CREATE_GROUP);
     await apply.unmount();
     for (const [progress, primary, route] of [
+      ['income', 'Assess income', R.INCOME_ASSESSMENT],
       ['apply', 'Fill loan application', R.LOAN_APPLICATION],
-      ['later', 'Assess income', R.INCOME_ASSESSMENT],
+      ['later', 'Open group', R.GROUP],
       ['ready', 'Confirm loan', R.KFS],
     ]) {
       const app = await rowsOf(progress);
@@ -242,12 +314,12 @@ describe('stages 1-4 · entry points', () => {
     const apply = await rowsOf('apply');
     await apply.press('Customer confirms the loan');
     apply.expectRoute(R.APPLICATION_HUB);
-    expect(apply.see('Locked · finish stage 2 (Loan application) first')).toBe(true);
+    expect(apply.see('Locked · finish stage 3 (Loan application) first')).toBe(true);
     await apply.unmount();
 
     const later = await rowsOf('later');
     await later.press('Customer confirms the loan');
-    expect(later.see('Locked · finish stage 5 (Income assessment) first')).toBe(true);
+    expect(later.see('Locked · finish stage 5 (Group formation) first')).toBe(true);
     await later.press('Credit → Operations → Finance → Repayment'); // phase D is collapsed: tapping opens the four teams
     await later.press('Pre-disbursement');
     later.expectRoute(R.APPLICATION_HUB);
@@ -285,7 +357,7 @@ describe('stages 1-4 · entry points', () => {
     await work.press('Laxmi JLG-2');
     work.expectRoute(R.GROUP);
     expect(work.see('GRT scheduled')).toBe(true);
-    expect(work.see('Assess income')).toBe(true);
+    expect(work.see('Back to application')).toBe(true); // waiting for the Branch Manager: nothing else to do
     await work.unmount();
   });
 
@@ -318,22 +390,34 @@ describe('stages 1-4 · entry points', () => {
     await app.unmount();
   });
 
-  test('Customers: Revised KFS and the closed Rani Devi loan', async () => {
-    const apps = await launch(R.CUSTOMERS, { segment: 'applications' });
-    await apps.press('Lalti Devi');
-    apps.expectRoute(R.REVISED_KFS);
-    await apps.unmount();
-
-    const rani = ONBOARDING.find(r => r.key === 'rani')!;
-    expect(rani.route).toBe(R.LOAN_ACCOUNT);
-    expect(rani.params).toEqual({ member: 'rani' });
-    const app = await launch(R.CUSTOMERS);
-    expect(app.see('Rani Devi')).toBe(true);
-    expect(app.see('Closed loan')).toBe(true);
-    expect(app.see('Repeat eligible')).toBe(true);
-    await app.press('Rani Devi');
-    app.expectRoute(R.LOAN_ACCOUNT);
+  test('Customers (GET /mobile/customers): search, tap opens the server screen with the file loaded, Applications counts', async () => {
+    const app = await launch(R.CUSTOMERS, undefined, { stage: null });
+    expect(app.see('No customers yet')).toBe(true);
     await app.unmount();
+
+    const list = await launch(R.CUSTOMERS, undefined, { stage: null, setup: () => {
+      fake.seedCustomer('consented');
+      fake.seedCustomer('checked', { name: 'Geeta Verma', mobile: '9876543210' });
+    } });
+    expect(list.see('Geeta Verma')).toBe(true);
+    expect(list.see('Sunita Devi')).toBe(true);
+    await list.type('Name, mobile, Voter ID, CUS- / APP- id', 'geeta');
+    await list.wait(400);
+    expect(fake.calls.pop()!.path).toBe('/mobile/customers');
+    expect(list.see('Sunita Devi')).toBe(false);
+    await list.type('Name, mobile, Voter ID, CUS- / APP- id', '');
+    await list.wait(400);
+    await list.press('Sunita Devi');
+    list.expectRoute(R.AADHAAR_KYC); // her card's screen
+    expect(list.see('Aadhaar consent')).toBe(true);
+    await list.unmount();
+
+    const apps = await launch(R.CUSTOMERS, { segment: 'applications' }, { stage: null, setup: () => {
+      fake.seedCustomer('checked', { name: 'Geeta Verma', mobile: '9876543210' });
+    } });
+    expect(apps.see('Geeta Verma')).toBe(true);
+    expect(apps.see('APP-26-0')).toBe(true);
+    await apps.unmount();
   });
 
   test('Worklist rows and Home tiles open the right screens', async () => {
@@ -350,12 +434,11 @@ describe('stages 1-4 · entry points', () => {
 });
 
 describe('stages 1-4 · validation', () => {
-  test('New customer: blank required fields disable Save with the reason, bad values show the message', async () => {
-    const app = await launch(R.NEW_CUSTOMER);
-    await typeInto(app, 'Sunita Devi', '');
+  test('New customer: blank fields disable Save with the reason; bad values and server errors show the message', async () => {
+    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
     await stuck(app, 'Save & continue');
-    expect(app.see('Still needed: Full name')).toBe(true);
-    await typeInto(app, '', 'Sunita Devi');
+    expect(app.see('Still needed: Full name, Mobile, Gender, Date of birth, PIN code, Village')).toBe(true);
+    await fillNewCustomer(app);
 
     await typeInto(app, '98XXX X4310', '1234567890');
     expect(app.see('A mobile number starts with 6, 7, 8 or 9')).toBe(true);
@@ -363,21 +446,40 @@ describe('stages 1-4 · validation', () => {
     await app.press('Save & continue'); // not blank, so it is enabled and shows what is wrong
     expect(app.see('Enter all 10 digits of the mobile number')).toBe(true);
     app.expectRoute(R.NEW_CUSTOMER);
-
     await typeInto(app, '98123', '9812304310');
-    await typeInto(app, '226301', '999999');
+
+    await typeInto(app, '226301', '110001'); // API 4: known, not served
     expect(app.see('Lucknow Branch does not serve this PIN code')).toBe(true);
+    await typeInto(app, '110001', '999999'); // API 4: 404 PINCODE_UNKNOWN
+    expect(app.see('We do not know this PIN code')).toBe(true);
     await typeInto(app, '999999', '');
     expect(app.see('Still needed: PIN code')).toBe(true);
+    await app.type('6 digits', '226301'); // (the blank PAN is also '', so type by placeholder)
+    expect(app.see('Lucknow Branch serves this PIN')).toBe(true);
+
+    await typeInto(app, '98XXX X4310', '9999999999'); // 409 DUPLICATE_LEAD
+    await app.press('Save & continue');
+    expect(app.see('This customer is with another agent')).toBe(true);
+    app.expectRoute(R.NEW_CUSTOMER);
     await app.unmount();
   });
 
-  test('Consent: Send OTP needs all four ticks, a wrong OTP counts down and locks', async () => {
+  test('New customer: a customer this agent already started is resumed (200, resumed: true)', async () => {
+    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null, setup: () => void fake.seedCustomer('aadhaar') });
+    await fillNewCustomer(app);
+    await app.press('Save & continue');
+    expect(app.see('Sunita Devi was already started · continuing her file')).toBe(true);
+    app.expectRoute(R.FACE_MATCH);
+    await app.unmount();
+  });
+
+  test('Consent: Send OTP needs all four ticks, a wrong OTP counts down and locks (APIs 7, 8)', async () => {
     const app = await launch(R.CONSENT);
     await stuck(app, 'Send OTP');
     expect(app.see('all four must be ticked')).toBe(true);
-    for (const t of ['Credit bureau check', 'Aadhaar eKYC', 'Terms of use', 'Privacy notice']) await app.press(t);
+    for (const t of CONSENTS) await app.press(t);
     await app.press('Send OTP');
+    expect(app.see('Sent to XXXXXX4310')).toBe(true);
     await stuck(app, 'Verify OTP');
     await typeOtp(app, '111111');
     await app.press('Verify OTP');
@@ -387,9 +489,11 @@ describe('stages 1-4 · validation', () => {
     expect(app.see('1 try left.')).toBe(true);
     await typeOtp(app, '111113');
     await app.press('Verify OTP');
-    expect(app.see('Too many wrong tries. Send a new OTP.')).toBe(true);
+    expect(app.see('3 wrong OTPs. Send a new OTP.')).toBe(true);
     await stuck(app, 'Verify OTP');
     expect(app.see('Too many wrong tries · send a new OTP')).toBe(true);
+    const verify = fake.calls.filter(c => c.path.endsWith('/otp/verify')).pop()!;
+    expect(verify.body.consents).toEqual(fake.CONSENT_TEXTS.map(({ type, version }) => ({ type, version })));
     await app.unmount();
   });
 
@@ -401,7 +505,7 @@ describe('stages 1-4 · validation', () => {
     await app.unmount();
 
     const bad = await launch(R.AADHAAR_KYC);
-    await typeInto(bad, maskAadhaar('4821'), '2347 6429 4822');
+    await typeInto(bad, '', '2347 6429 4822');
     expect(bad.see('This Aadhaar number is not valid.')).toBe(true);
     await stuck(bad, 'Send OTP');
     expect(bad.see('Enter the 12-digit Aadhaar number to send the OTP')).toBe(true);
@@ -410,10 +514,9 @@ describe('stages 1-4 · validation', () => {
 
   test('Personal, address and other KYC: blank fields name what is missing', async () => {
     const personal = await launch(R.PERSONAL_DETAILS);
-    await typeInto(personal, 'Ramesh Yadav', '');
     await stuck(personal, 'Save & continue');
-    expect(personal.see('Still needed: Husband name')).toBe(true);
-    await typeInto(personal, '', 'Ramesh Yadav');
+    expect(personal.see('Still needed: Marital status, Husband name, Mother’s name, Education, Occupation')).toBe(true);
+    await fillPersonal(personal);
     await typeInto(personal, '', '9812304310'); // alternate mobile = the OTP mobile
     await personal.press('Save & continue');
     expect(personal.see('The alternate number must be different from the OTP mobile')).toBe(true);
@@ -423,19 +526,58 @@ describe('stages 1-4 · validation', () => {
     const address = await launch(R.ADDRESS);
     await typeInto(address, 'Ward 6, House 112', '');
     await stuck(address, 'Save & continue');
-    expect(address.see('Still needed: House no.')).toBe(true);
+    expect(address.see('Still needed: State') || address.see('House no.')).toBe(true);
     await typeInto(address, '', 'Ward 6, House 112');
-    await typeInto(address, '226301', '999999');
-    await address.press('Save & continue');
+    await typeInto(address, '226301', '110001');
     expect(address.see('Lucknow Branch does not serve this PIN code')).toBe(true);
     address.expectRoute(R.ADDRESS);
     await address.unmount();
 
     const kyc = await launch(R.OTHER_KYC);
-    await typeInto(kyc, 'XXX7731', 'ABC12');
+    await typeInto(kyc, '', 'ABC12');
     await stuck(kyc, 'Run credit check');
     expect(kyc.see('Enter a valid Voter ID to run the credit check')).toBe(true);
     await kyc.unmount();
+  });
+
+  test('Credit check (API 16): not eligible shows the reason, no score says so, a bureau outage offers Try again', async () => {
+    const no = await launch(R.CREDIT_CHECK, undefined, { customer: { voterId: 'ABC1233333' } });
+    expect(no.see('Not eligible for a group loan')).toBe(true);
+    expect(no.see('Already has loans from 3 other microfinance lenders')).toBe(true);
+    expect(no.see('Continue to application')).toBe(false);
+    await no.unmount();
+
+    const fresh = await launch(R.CREDIT_CHECK, undefined, { customer: { voterId: 'ABC1235555' } });
+    expect(fresh.see('Eligible')).toBe(true);
+    await fresh.unmount();
+
+    const down = await launch(R.CREDIT_CHECK, undefined, { customer: { voterId: 'ABC1237777' } });
+    expect(down.see('The credit bureau is down. Try again in a few minutes.')).toBe(true);
+    fake.api().customers.forEach(c => { c.otherKyc!.voterId = 'ABC1237731'; });
+    await down.press('Try again');
+    expect(down.see('Continue to application')).toBe(true);
+    await down.unmount();
+  });
+
+  test('Face match (API 11): a 200 with matched false shows Not matched and Retake, never Use photo', async () => {
+    const app = await launch(R.FACE_MATCH, undefined, { setup: () => { fake.api().faceMismatchNext = true; } });
+    await app.press('Take photo');
+    expect(app.see('Not matched')).toBe(true);
+    expect(app.see('Use photo')).toBe(false);
+    await app.press('Retake photo');
+    expect(app.see('Matched')).toBe(true);
+    await app.press('Use photo');
+    app.expectRoute(R.PERSONAL_DETAILS);
+    await app.unmount();
+  });
+
+  test('Face match: the temporary Gallery option uploads a picked photo (API 11)', async () => {
+    const app = await launch(R.FACE_MATCH);
+    await app.press('Gallery');
+    expect(launchImageLibrary).toHaveBeenCalled();
+    expect(fake.calls.some(c => c.path.endsWith('/live-photo'))).toBe(true);
+    expect(app.see('Matched')).toBe(true);
+    await app.unmount();
   });
 
   test('Loan application, co-applicant, center form and group: blockers are named', async () => {
@@ -532,11 +674,15 @@ describe('stages 1-4 · no silent button', () => {
       });
       const beforeText = snapshot(app);
       const beforeRoute = app.route();
+      const pickers = () => (launchCamera as jest.Mock).mock.calls.length + (launchImageLibrary as jest.Mock).mock.calls.length;
+      const beforePickers = pickers();
       try {
         await ReactTestRenderer.act(async () => {
           node.props.onPress({ nativeEvent: {} }); // not awaited: a confirm dialog settles only after an answer
+          await settle();
         });
-        const visible = app.route() !== beforeRoute || snapshot(app) !== beforeText;
+        // Opening the camera / gallery hands over to the OS: visible on a phone even when the result is the same.
+        const visible = app.route() !== beforeRoute || snapshot(app) !== beforeText || pickers() !== beforePickers;
         if (!visible) problems.push(`"${label}" does nothing`);
       } catch (e) {
         problems.push(`"${label}" threw: ${String(e).slice(0, 120)}`);

@@ -2,7 +2,7 @@ import React from 'react';
 import { Keyboard } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { KeyboardProvider, useKeyboard } from '../src/utils/provider/keyboardProvider';
-import { launch } from './helpers/flow';
+import { fake, launch } from './helpers/flow';
 
 jest.useFakeTimers();
 
@@ -70,7 +70,7 @@ describe('Login with the keyboard', () => {
     expect(app.see('Welcome back')).toBe(false);
     expect(app.see('Device-bound')).toBe(false);
     expect(app.see('LOANSETU') || app.see('Agent app')).toBe(true); // brand stays
-    await app.type('name@loansetu.in', 'a@b.in'); // the form is still there and usable
+    await app.type('10-digit mobile', '98100'); // the form is still there and usable
 
     await hide();
     expect(app.see('Welcome back')).toBe(true);
@@ -81,11 +81,10 @@ describe('Login with the keyboard', () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
     const app = await launch('Login');
     await show();
-    await app.type('name@loansetu.in', 'simran@loansetu.in');
-    await app.type('Password', 'secret1');
+    await app.type('10-digit mobile', fake.AGENT.mobile);
+    await app.type('Password', fake.AGENT.password);
     await app.press('Log in', { exact: true });
     expect(dismiss).toHaveBeenCalled();
-    await app.wait(800);
     app.expectRoute('Home');
     dismiss.mockRestore();
     await app.unmount();

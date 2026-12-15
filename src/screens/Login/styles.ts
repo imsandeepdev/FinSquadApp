@@ -2,9 +2,6 @@ import { StyleSheet } from 'react-native';
 import { responsiveSize as rs } from '../../res';
 import { ThemeColorType } from '../../res/colors/theme.types';
 
-/** Same height for every role card, whatever its label (one line is always reserved). */
-export const ROLE_CARD_HEIGHT = rs(76);
-
 export const getStyles = (c: ThemeColorType) =>
   StyleSheet.create({
     hero: {
@@ -31,14 +28,6 @@ export const getStyles = (c: ThemeColorType) =>
     countdown: { fontSize: rs(22), lineHeight: rs(28), fontWeight: '700' },
     forgot: { flexDirection: 'row', alignItems: 'center', gap: rs(6), paddingHorizontal: rs(2) },
     flex: { flex: 1 },
-    demo: { gap: rs(8) },
-    roleRow: { flexDirection: 'row', gap: rs(8) },
-    roleSlot: { flex: 1 },
-    roleCard: { height: ROLE_CARD_HEIGHT, alignItems: 'center', justifyContent: 'flex-start', gap: rs(6), paddingTop: rs(10), paddingHorizontal: rs(4) },
-    roleLabel: { height: rs(16), alignSelf: 'stretch', justifyContent: 'center' },
-    roleTile: { width: rs(30), height: rs(30), borderRadius: rs(9), alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface3 },
-    roleTileOn: { backgroundColor: c.ink },
-    roleTick: { position: 'absolute', top: rs(5), right: rs(5) },
     session: { flexDirection: 'row', alignItems: 'center', gap: rs(10) },
     sessionTile: { width: rs(34), height: rs(34), borderRadius: rs(10), alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface3 },
   });

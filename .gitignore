@@ -76,3 +76,6 @@ yarn-error.log
 
 # Android release signing secrets
 android/keystore.properties
+
+# Built APKs copied out for sharing
+/*.apk

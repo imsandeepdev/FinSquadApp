@@ -33,18 +33,26 @@ export interface StageDef {
   blurb: string;
 }
 
-export const STAGES: StageDef[] = [
-  { step: 1, key: 'onboard', label: 'Onboard', title: 'Customer onboarding', icon: 'userPlus', actor: ACTORS.fieldOfficer, blurb: 'Capture the customer, verify Aadhaar and photo, run the credit check.' },
-  { step: 2, key: 'apply', label: 'Apply', title: 'Loan application', icon: 'file', actor: ACTORS.customer, blurb: 'Pick the scheme and amount, add a co-applicant and a nominee.' },
-  { step: 3, key: 'center', label: 'Center', title: 'Center formation', icon: 'mapPin', actor: ACTORS.fieldOfficer, blurb: 'Join a village center (or create one) where meetings happen.' },
-  { step: 4, key: 'group', label: 'Group', title: 'Group formation', icon: 'users', actor: ACTORS.group, blurb: 'Form a group of 4–10, sign the pledge, finish training and the GRT.' },
-  { step: 5, key: 'income', label: 'Income', title: 'Income assessment', icon: 'trending', actor: ACTORS.fieldOfficer, blurb: 'Record household income and expenses to find the eligible loan.' },
-  { step: 6, key: 'confirm', label: 'Confirm', title: 'Loan confirmation', icon: 'pen', actor: ACTORS.customer, blurb: 'Read the key facts, take the OTP and signatures.' },
-  { step: 7, key: 'approval', label: 'Approval', title: 'Credit approval', icon: 'shieldCheck', actor: ACTORS.creditTeam, blurb: 'The credit team reviews and sanctions. Fix anything sent back.' },
-  { step: 8, key: 'predisb', label: 'Pre-disb.', title: 'Pre-disbursement', icon: 'clipboard', actor: ACTORS.operations, blurb: 'Sign the agreement, set up autopay, centre declaration, bank check.' },
-  { step: 9, key: 'disburse', label: 'Disburse', title: 'Disbursement', icon: 'banknote', actor: ACTORS.finance, blurb: 'The money goes to the customer\'s bank account.' },
-  { step: 10, key: 'repay', label: 'Repay', title: 'Repayment', icon: 'wallet', actor: ACTORS.fieldAndCustomer, blurb: 'Collect instalments at the center meeting and give receipts.' },
+/** The order IS the stage number: income is assessed right after onboarding, before the loan application. */
+const STAGE_LIST: Omit<StageDef, 'step'>[] = [
+  { key: 'onboard', label: 'Onboard', title: 'Customer onboarding', icon: 'userPlus', actor: ACTORS.fieldOfficer, blurb: 'Capture the customer, verify Aadhaar and photo, run the credit check.' },
+  { key: 'income', label: 'Income', title: 'Income assessment', icon: 'trending', actor: ACTORS.fieldOfficer, blurb: 'Record household income and expenses to find the eligible loan.' },
+  { key: 'apply', label: 'Apply', title: 'Loan application', icon: 'file', actor: ACTORS.customer, blurb: 'Pick the scheme and amount, add a co-applicant and a nominee.' },
+  { key: 'center', label: 'Center', title: 'Center formation', icon: 'mapPin', actor: ACTORS.fieldOfficer, blurb: 'Join a village center (or create one) where meetings happen.' },
+  { key: 'group', label: 'Group', title: 'Group formation', icon: 'users', actor: ACTORS.group, blurb: 'Form a group of 4–10, sign the pledge, finish training and the GRT.' },
+  { key: 'confirm', label: 'Confirm', title: 'Loan confirmation', icon: 'pen', actor: ACTORS.customer, blurb: 'Read the key facts, take the OTP and signatures.' },
+  { key: 'approval', label: 'Approval', title: 'Credit approval', icon: 'shieldCheck', actor: ACTORS.creditTeam, blurb: 'The credit team reviews and sanctions. Fix anything sent back.' },
+  { key: 'predisb', label: 'Pre-disb.', title: 'Pre-disbursement', icon: 'clipboard', actor: ACTORS.operations, blurb: 'Sign the agreement, set up autopay, centre declaration, bank check.' },
+  { key: 'disburse', label: 'Disburse', title: 'Disbursement', icon: 'banknote', actor: ACTORS.finance, blurb: 'The money goes to the customer\'s bank account.' },
+  { key: 'repay', label: 'Repay', title: 'Repayment', icon: 'wallet', actor: ACTORS.fieldAndCustomer, blurb: 'Collect instalments at the center meeting and give receipts.' },
 ];
+
+export const STAGES: StageDef[] = STAGE_LIST.map((st, i) => ({ ...st, step: i + 1 }));
+
+export type StageKey = 'onboard' | 'income' | 'apply' | 'center' | 'group' | 'confirm' | 'approval' | 'predisb' | 'disburse' | 'repay';
+
+/** Stage number by key: `Step ${STEP.income} of 10`, stageProps(STEP.group). Reordering STAGE_LIST renumbers everything. */
+export const STEP = Object.fromEntries(STAGES.map(st => [st.key, st.step])) as Record<StageKey, number>;
 
 /** <ScreenLayout stage={stageProps(4)} /> */
 export const stageProps = (step: number) => ({

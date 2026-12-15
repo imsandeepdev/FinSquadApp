@@ -14,6 +14,9 @@ import { MFI_SCREENS } from '../src/appNavigator/microfinanceRoutes';
 import BottomTabs from '../src/components/BottomTabs';
 import Splash from '../src/screens/Splash';
 import Login from '../src/screens/Login';
+import { Provider } from 'react-redux';
+import { store } from '../src/reduxSaga/Store';
+import { fake, settle } from './helpers/flow';
 
 const Stack = createStackNavigator();
 
@@ -28,8 +31,11 @@ const ThemeSpy = () => {
 
 const render = async (name: string, Component: React.ComponentType<any>) => {
   let tree!: ReactTestRenderer.ReactTestRenderer;
+  fake.reset();
+  fake.install();
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(
+      <Provider store={store}>
       <ThemeProvider>
         <ThemeSpy />
         
@@ -38,12 +44,15 @@ const render = async (name: string, Component: React.ComponentType<any>) => {
               <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
                 <Stack.Screen name={name} component={Component} />
                 {name === 'Splash' ? <Stack.Screen name="Login" component={NextScreen} /> : null}
+                {name === 'Splash' ? <Stack.Screen name="MainApp" component={NextScreen} /> : null}
               </Stack.Navigator>
             </NavigationContainer>
           </RoleProvider>
         
-      </ThemeProvider>,
+      </ThemeProvider>
+      </Provider>,
     );
+    await settle();
   });
   return tree;
 };

@@ -8,7 +8,7 @@ import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useStepBack } from '../../../../utils/hooks/useStepBack';
 import { formatINR } from '../../../../utils/format';
-import { TOTAL_STAGES, stageProps } from '../../const';
+import { stageProps, STEP, TOTAL_STAGES } from '../../const';
 import { DEMO_LOAN } from '../../mock';
 import { CATEGORIES, INCOME_CAP, MAX_ACTIVITIES, NEXT_LABEL, PART_LABELS, SCENARIOS, SECTIONS, STEP_CARD } from './const';
 import { Activity, Category, DetailKey, Draft, Scenario, Section, Values } from './types';
@@ -91,9 +91,10 @@ const IncomeAssessmentScreen = () => {
   const stepBack = index > 0 ? () => go(SECTIONS[index - 1]) : undefined;
   useStepBack(stepBack);
 
+  // Income comes right after onboarding: the loan application (step 3) is next, on the hub.
   const save = () => {
     allowLeave();
-    navigation.navigate(MFI_ROUTES.KFS);
+    navigation.navigate(MFI_ROUTES.APPLICATION_HUB, { progress: 'apply' }, { pop: true, merge: true });
   };
   const recheck: ActionBarAction = { label: 'Re-check entries', onPress: () => go('activity') };
   let actions: ActionBarAction[];
@@ -150,8 +151,8 @@ const IncomeAssessmentScreen = () => {
     <ScreenLayout
       key={section}
       title={section === 'result' ? 'Assessment result' : 'Check household income'}
-      subtitle={`Step 5 of ${TOTAL_STAGES} · ${person.name} · ${person.appId}`}
-      stage={stageProps(5)}
+      subtitle={`Step ${STEP.income} of ${TOTAL_STAGES} · ${person.name} · ${person.appId}`}
+      stage={stageProps(STEP.income)}
       onBack={stepBack}
       footer={
         <>

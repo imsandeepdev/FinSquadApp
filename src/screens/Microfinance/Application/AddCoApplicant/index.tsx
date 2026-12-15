@@ -10,6 +10,7 @@ import { maskAadhaar } from '../../../../utils/format';
 import { useDirty } from '../../Onboarding/hooks';
 import { PEOPLE } from '../../mock';
 import { CO_APPLICANT, DEMO_TODAY, OCCUPATIONS } from '../const';
+import { STEP } from '../../const';
 import { ageOn } from '../LoanApplication/utils';
 import VerifiedMobile from './VerifiedMobile';
 import { MIN_AGE, PAN_FORMAT, RELATIONSHIPS } from './const';
@@ -51,12 +52,12 @@ const AddCoApplicantScreen = () => {
   return (
     <ScreenLayout
       title="Co-applicant"
-      subtitle={`Step 2 of 10 · ${PEOPLE.sunita.appId} · required, 1`}
+      subtitle={`Step ${STEP.apply} of 10 · ${PEOPLE.sunita.appId} · required, 1`}
       closeIcon
       footer={
         <ActionBar
           next="Back to the loan application"
-          hint={why ?? 'Credit check runs next · income is assessed in stage 5'}
+          hint={why ?? 'Credit check runs next'}
           actions={[{ label: 'Save co-applicant', disabled: !valid, onPress: save }]}
         />
       }>

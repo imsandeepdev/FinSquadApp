@@ -2,23 +2,27 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
-  ActionBar, AppIcon, AppText, AppTextInput, Callout, Card, Eyebrow, Reveal, ScreenLayout,
+  ActionBar, AppIcon, AppText, AppTextInput, Callout, Card, Reveal, ScreenLayout,
 } from '../../components';
 import { BrandTile, Wordmark } from '../../components/BrandMark';
-import { useRole, UserRole } from '../../utils/provider/roleProvider';
+import { useRole } from '../../utils/provider/roleProvider';
 import { useTheme } from '../../utils/provider/themeProvider';
 import { responsiveSize as rs } from '../../res';
 import { useDevice } from '../../utils/device';
 import { useKeyboard } from '../../utils/provider/keyboardProvider';
-import {
-  EMAIL_LOOKS_VALID, LOCK_SECONDS, LOGIN_DELAY_MS, MAX_ATTEMPTS, MIN_PASSWORD, ROLE_OPTIONS, TRUST_CHIPS, WRONG_PASSWORD, formatClock,
-} from './const';
+import { fieldError } from '../../reduxSaga/Helper/apiHelper';
+import { isLoginSuccess, loginErrorText, roleFromUser } from '../../reduxSaga/Helper/authHelper';
+import { callState } from '../../reduxSaga/Slice/apiStatus';
+import { authRequests } from '../../reduxSaga/Slice/authSlice';
+import { useAppDispatch, useAppSelector } from '../../reduxSaga/Store';
+import { ApiError } from '../../reduxSaga/TypeRequest';
+import { LoginResponse } from '../../reduxSaga/TypeRequest/authTypes';
+import { MIN_NEW_PASSWORD, MOBILE_RE, TRUST_CHIPS, formatClock } from './const';
 import { getStyles } from './styles';
 
 /**
- * Login, shared by every loan product. Demo rules (no server): an email-looking value and a
- * password of 6+ characters get in; the password "wrong" plays the 401; the 3rd miss locks
- * the button for 15 minutes.
+ * Login (API 1): agent mobile + password. The role comes from the server's user.
+ * A new agent's first login asks for a new password (change-password) before going in.
  */
 const Login = () => {
   const navigation = useNavigation<any>();
@@ -27,42 +31,32 @@ const Login = () => {
   const device = useDevice();
   const { visible: keyboardUp } = useKeyboard();
   const { setRole } = useRole();
+  const dispatch = useAppDispatch();
   const passwordRef = useRef<TextInput | null>(null);
-  const loginTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const [role, setPickedRole] = useState<UserRole>('FIELD_OFFICER');
-  const [email, setEmail] = useState('');
+  const auth = useAppSelector(s => s.auth);
+  const loggingIn = callState(auth.status, 'login').loading || callState(auth.status, 'changePassword').loading;
+  const mustChange = !!auth.changeToken;
+
+  const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [emailError, setEmailError] = useState('');
-  const [rejected, setRejected] = useState(false);
-  const [attempts, setAttempts] = useState(0);
+  const [mobileError, setMobileError] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [loading, setLoading] = useState(false);
 
-  useEffect(
-    () => () => {
-      if (loginTimer.current) {
-        clearTimeout(loginTimer.current);
-      }
-    },
-    [],
-  );
-
-  // Wall-clock based, so the countdown stays right after the app was in the background.
+  // Wall-clock based, so the server's lock countdown stays right after the app was in the background.
   useEffect(() => {
-    if (lockedUntil === null) {
-      return;
-    }
+    if (lockedUntil === null) return;
     const tick = () => {
       const left = Math.ceil((lockedUntil - Date.now()) / 1000);
       if (left > 0) {
         setSecondsLeft(left);
       } else {
         setLockedUntil(null);
-        setAttempts(0);
-        setRejected(false);
+        setError(null);
       }
     };
     tick();
@@ -71,46 +65,55 @@ const Login = () => {
   }, [lockedUntil]);
 
   const locked = lockedUntil !== null;
-  const canSubmit = !!email.trim() && !!password && !loading && !locked;
+  const newPasswordOk = newPassword.length >= MIN_NEW_PASSWORD && newPassword !== password;
+  const canSubmit = mustChange
+    ? newPasswordOk && !loggingIn
+    : mobile.length === 10 && !!password && !loggingIn && !locked;
 
-  const onEmail = (v: string) => {
-    setEmail(v);
-    setEmailError('');
-    setRejected(false);
+  const onMobile = (v: string) => {
+    setMobile(v.replace(/\D/g, '').slice(0, 10));
+    setMobileError('');
+    setError(null);
   };
   const onPassword = (v: string) => {
     setPassword(v);
-    setRejected(false);
+    setError(null);
+  };
+
+  const onLoggedIn = (res: LoginResponse) => {
+    if (!isLoginSuccess(res)) {
+      // First login: the server wants a new password; the form switches to it.
+      setNewPassword('');
+      return;
+    }
+    setRole(roleFromUser(res.user));
+    navigation.replace('MainApp');
+  };
+  const onFailed = (e: ApiError) => {
+    setError(e);
+    if (e.code === 'INVALID_CREDENTIALS') {
+      setPassword('');
+      passwordRef.current?.focus();
+    }
+    if (e.code === 'RATE_LIMITED' && e.retryAfterSec) {
+      setSecondsLeft(e.retryAfterSec);
+      setLockedUntil(Date.now() + e.retryAfterSec * 1000);
+    }
   };
 
   const submit = () => {
-    if (!canSubmit) {
-      return;
-    }
-    if (!EMAIL_LOOKS_VALID.test(email.trim())) {
-      setEmailError('Enter the full email your branch gave you.');
-      return;
-    }
+    if (!canSubmit) return;
     Keyboard.dismiss();
-    setLoading(true);
-    loginTimer.current = setTimeout(() => {
-      if (password === WRONG_PASSWORD || password.length < MIN_PASSWORD) {
-        const next = attempts + 1;
-        setLoading(false);
-        setPassword('');
-        setRejected(true);
-        setAttempts(next);
-        if (next >= MAX_ATTEMPTS) {
-          setSecondsLeft(LOCK_SECONDS);
-          setLockedUntil(Date.now() + LOCK_SECONDS * 1000);
-        } else {
-          passwordRef.current?.focus();
-        }
-        return;
-      }
-      setRole(role);
-      navigation.replace('MainApp');
-    }, LOGIN_DELAY_MS);
+    setError(null);
+    if (mustChange) {
+      dispatch(authRequests.changePassword({ oldPassword: password, newPassword }, { onSuccess: onLoggedIn, onError: onFailed }));
+      return;
+    }
+    if (!MOBILE_RE.test(mobile)) {
+      setMobileError('A mobile number starts with 6, 7, 8 or 9.');
+      return;
+    }
+    dispatch(authRequests.login({ mobile, password }, { onSuccess: onLoggedIn, onError: onFailed }));
   };
 
   const header = (
@@ -133,8 +136,10 @@ const Login = () => {
         <>
           <Reveal index={1}>
             <View style={styles.welcome}>
-              <AppText variant="title" style={{ color: c.white }}>Welcome back</AppText>
-              <AppText variant="sm" style={{ color: c.inkMuted }}>Sign in to your LoanSetu agent account.</AppText>
+              <AppText variant="title" style={{ color: c.white }}>{mustChange ? 'Set a new password' : 'Welcome back'}</AppText>
+              <AppText variant="sm" style={{ color: c.inkMuted }}>
+                {mustChange ? 'First login on LoanSetu: choose your own password.' : 'Sign in to your LoanSetu agent account.'}
+              </AppText>
             </View>
           </Reveal>
           <Reveal index={2}>
@@ -152,6 +157,11 @@ const Login = () => {
     </View>
   );
 
+  // Errors the server tied to a field go under it; the rest go in the callout.
+  const mobileFieldError = mobileError || fieldError(error, 'mobile') || '';
+  const passwordFieldError = fieldError(error, mustChange ? 'newPassword' : 'password') || '';
+  const showCallout = !!error && !locked && !mobileFieldError && !passwordFieldError;
+
   return (
     <ScreenLayout
       header={header}
@@ -160,47 +170,76 @@ const Login = () => {
       footer={
         <ActionBar
           hint={`v${device.appVersion} (${device.build}) · LoanSetu Finance Ltd · RBI-registered NBFC`}
-          actions={[{ label: 'Log in', onPress: submit, disabled: !canSubmit && !loading, loading }]}
+          actions={[{ label: mustChange ? 'Save password' : 'Log in', onPress: submit, disabled: !canSubmit && !loggingIn, loading: loggingIn }]}
         />
       }>
       <Card padded={12} style={styles.formCard}>
-        <AppTextInput
-          title="Email"
-          placeholder="name@loansetu.in"
-          value={email}
-          onChangeText={onEmail}
-          leftIcon="mail-outline"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          returnKeyType="next"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          isError={!!emailError}
-          errorMessage={emailError}
-          restInputTextProps={{ autoCorrect: false, autoComplete: 'email', textContentType: 'username', submitBehavior: 'submit' }}
-        />
-        <AppTextInput
-          ref={passwordRef}
-          title="Password"
-          placeholder="Password"
-          value={password}
-          onChangeText={onPassword}
-          secureTextEntry={!showPassword}
-          leftIcon="lock-closed-outline"
-          rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
-          rightOnPress={() => setShowPassword(s => !s)}
-          autoCapitalize="none"
-          returnKeyType="go"
-          onSubmitEditing={submit}
-          restInputTextProps={{ autoCorrect: false, autoComplete: 'password', textContentType: 'password' }}
-        />
+        {mustChange ? (
+          <AppTextInput
+            title="New password"
+            placeholder={`At least ${MIN_NEW_PASSWORD} characters`}
+            value={newPassword}
+            onChangeText={v => { setNewPassword(v); setError(null); }}
+            secureTextEntry={!showPassword}
+            leftIcon="lock-closed-outline"
+            rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
+            rightOnPress={() => setShowPassword(s => !s)}
+            autoCapitalize="none"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+            isError={!!passwordFieldError || (!!newPassword && newPassword === password)}
+            errorMessage={passwordFieldError || 'Use a password different from the one you were given.'}
+            restInputTextProps={{ autoCorrect: false, autoComplete: 'password-new', textContentType: 'newPassword' }}
+          />
+        ) : (
+          <>
+            <AppTextInput
+              title="Mobile number"
+              placeholder="10-digit mobile"
+              value={mobile}
+              onChangeText={onMobile}
+              leftIcon="call-outline"
+              keyboardType="number-pad"
+              maxLength={10}
+              returnKeyType="next"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              isError={!!mobileFieldError}
+              errorMessage={mobileFieldError}
+              restInputTextProps={{ autoComplete: 'tel', textContentType: 'telephoneNumber', submitBehavior: 'submit' }}
+            />
+            <AppTextInput
+              ref={passwordRef}
+              title="Password"
+              placeholder="Password"
+              value={password}
+              onChangeText={onPassword}
+              secureTextEntry={!showPassword}
+              leftIcon="lock-closed-outline"
+              rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
+              rightOnPress={() => setShowPassword(s => !s)}
+              autoCapitalize="none"
+              returnKeyType="go"
+              onSubmitEditing={submit}
+              isError={!!passwordFieldError}
+              errorMessage={passwordFieldError}
+              restInputTextProps={{ autoCorrect: false, autoComplete: 'password', textContentType: 'password' }}
+            />
+          </>
+        )}
       </Card>
 
       {locked ? (
-        <Callout key="status" tone="warning" icon="hourglass" title="Too many login attempts" description="Try again in 15 minutes.">
+        <Callout key="status" tone="warning" icon="hourglass" title="Too many login attempts" description={error?.message ?? 'Try again later.'}>
           <AppText num style={styles.countdown}>{formatClock(secondsLeft)}</AppText>
         </Callout>
-      ) : rejected ? (
-        <Callout key="status" tone="danger" icon="xCircle" title="Email or password is incorrect." description="Check them and try again." />
+      ) : showCallout ? (
+        <Callout
+          key="status"
+          tone={error!.status === 0 ? 'warning' : 'danger'}
+          icon={error!.status === 0 ? 'wifiOff' : 'xCircle'}
+          title={error!.status === 0 ? 'Could not reach LoanSetu' : 'Could not log in'}
+          description={loginErrorText(error!)}
+        />
       ) : null}
 
       <View style={styles.forgot}>
@@ -208,28 +247,6 @@ const Login = () => {
         <AppText variant="caption" tone="subtle" numberOfLines={1} adjustsFontSizeToFit style={styles.flex}>
           Forgot password? Ask your branch manager to reset it.
         </AppText>
-      </View>
-
-      <View style={styles.demo}>
-        <Eyebrow>Demo · sign in as</Eyebrow>
-        <View style={styles.roleRow}>
-          {ROLE_OPTIONS.map(o => {
-            const on = o.id === role;
-            return (
-              <View key={o.id} style={styles.roleSlot}>
-                <Card variant={on ? 'selected' : 'default'} padded={false} onPress={() => setPickedRole(o.id)} style={styles.roleCard}>
-                  <View style={[styles.roleTile, on && styles.roleTileOn]}>
-                    <AppIcon name={o.icon} size={16} color={on ? c.white : c.primaryLightText} />
-                  </View>
-                  <View style={styles.roleLabel}>
-                    <AppText variant="caption" bold align="center" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{o.label}</AppText>
-                  </View>
-                  {on ? <View style={styles.roleTick}><AppIcon name="checkCircle" size={14} color={c.primaryText} /></View> : null}
-                </Card>
-              </View>
-            );
-          })}
-        </View>
       </View>
 
       <Card padded={10}>

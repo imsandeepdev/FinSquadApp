@@ -12,7 +12,7 @@ import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR } from '../../../../utils/format';
-import { stageProps } from '../../const';
+import { stageProps, STEP, TOTAL_STAGES } from '../../const';
 import { inStack, missingHint, useDirty } from '../../Onboarding/hooks';
 import { DEMO_LOAN, PEOPLE } from '../../mock';
 import { OFFER } from '../../Repayment/RepeatLoan/const';
@@ -144,8 +144,8 @@ const LoanApplicationScreen = () => {
     <>
       <ScreenLayout
         title="Loan application"
-        subtitle={`Step 2 of 10 · ${repeat ? 'Cycle 2 · repeat loan' : PEOPLE.sunita.name}`}
-        stage={stageProps(2)}
+        subtitle={`Step ${STEP.apply} of ${TOTAL_STAGES} · ${repeat ? 'Cycle 2 · repeat loan' : PEOPLE.sunita.name}`}
+        stage={stageProps(STEP.apply)}
         onBack={stepBack}
         footer={
           part < lastPart ? (

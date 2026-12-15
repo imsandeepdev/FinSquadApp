@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -8,7 +8,8 @@ import { MFI_ROUTES, NAVIGATE_NAME } from '../../../../utils/const';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { useDialog } from '../../../../utils/provider/dialogProvider';
-import { OFFICER } from '../../mock';
+import { authRequests } from '../../../../reduxSaga/Slice/authSlice';
+import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { styles } from './styles';
 
 const ProfileScreen = () => {
@@ -16,6 +17,14 @@ const ProfileScreen = () => {
   const { theme: { mode, themeColor: c }, toggleTheme } = useTheme();
   const toast = useToast();
   const { confirm } = useDialog();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector(s => s.auth.user);
+  const loggingOut = useAppSelector(s => !!s.auth.status.logout?.loading);
+
+  // API 2: refresh the profile each time it opens.
+  useEffect(() => {
+    dispatch(authRequests.fetchMe());
+  }, [dispatch]);
 
   const switchTheme = () => {
     toggleTheme();
@@ -31,18 +40,21 @@ const ProfileScreen = () => {
       icon: 'logout',
     });
     if (ok) {
-      navigation.reset({ index: 0, routes: [{ name: NAVIGATE_NAME.LOGIN }] });
+      // The session ends on this phone even when the server call fails (offline).
+      dispatch(authRequests.logout(undefined, {
+        onSuccess: () => navigation.reset({ index: 0, routes: [{ name: NAVIGATE_NAME.LOGIN }] }),
+      }));
     }
   };
 
   return (
-    <ScreenLayout title="Profile & settings" subtitle={`${OFFICER.name} · ${OFFICER.empCode}`}>
+    <ScreenLayout title="Profile & settings" subtitle={user ? `${user.name} · ${user.empCode}` : undefined}>
       <Card style={styles.who}>
-        <Avatar name={OFFICER.name} size={48} />
+        <Avatar name={user?.name ?? ''} size={48} />
         <View style={styles.whoText}>
-          <AppText variant="h" numberOfLines={1}>{OFFICER.name}</AppText>
+          <AppText variant="h" numberOfLines={1}>{user?.name ?? ''}</AppText>
           <AppText variant="xs" tone="muted" numberOfLines={1}>
-            {OFFICER.role} · {OFFICER.branch} ({OFFICER.branchCode})
+            {user ? `${user.role} · ${user.branch} (${user.branchCode})` : ''}
           </AppText>
         </View>
       </Card>
@@ -50,15 +62,17 @@ const ProfileScreen = () => {
       <Card padded={false}>
         <Pressable onPress={() => navigation.navigate(MFI_ROUTES.NO_PRODUCT)}>
           <ListRow chevron icon="briefcase" title="Assigned product" subtitle="Set by your manager · decides your screens" />
-          <View style={styles.productChip}>
-            <StatusChip keepCase icon="users" label={`${OFFICER.product.code} · ${OFFICER.product.name}`} />
-          </View>
+          {user?.product ? (
+            <View style={styles.productChip}>
+              <StatusChip keepCase icon="users" label={`${user.product.code} · ${user.product.name}`} />
+            </View>
+          ) : null}
         </Pressable>
         <ListRow
           divider
           icon="smartphone"
           title="This phone"
-          subtitle={`${OFFICER.phoneModel} · app ${OFFICER.appVersion} · last login 08:02`}
+          subtitle={user ? `${user.phoneModel} · app ${user.appVersion} · last login ${new Date(user.lastLoginAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}
           right={<StatusChip size="sm" tone="success" icon="shieldCheck" label="Active" />}
         />
         <ListRow
@@ -92,7 +106,7 @@ const ProfileScreen = () => {
         />
       </Card>
 
-      <AppButton variant="secondary" icon="logout" title="Log out" onPress={confirmLogout} />
+      <AppButton variant="secondary" icon="logout" title="Log out" loading={loggingOut} onPress={confirmLogout} />
       <View style={styles.note}>
         <AppIcon name="lock" size={14} color={c.textMuted} />
         <AppText variant="caption" tone="muted">Log out is blocked while records wait to sync</AppText>

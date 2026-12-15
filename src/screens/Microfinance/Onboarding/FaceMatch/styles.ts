@@ -19,6 +19,7 @@ export const getStyles = (c: ThemeColorType) =>
       alignItems: 'center',
       justifyContent: 'flex-end',
     },
+    photo: { width: '100%', height: '100%' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: rs(8) },
     chipPending: {
       flexDirection: 'row',
@@ -48,4 +49,17 @@ export const getStyles = (c: ThemeColorType) =>
     captions: { flexDirection: 'row', justifyContent: 'space-between', gap: rs(8) },
     footer: { gap: rs(8), paddingHorizontal: rs(16), paddingTop: rs(12), backgroundColor: c.ink },
     retake: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: rs(6), paddingVertical: rs(6) },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: rs(10) },
+    primary: { flex: 1 },
+    gallery: {
+      width: rs(64),
+      height: rs(48),
+      borderRadius: rs(12),
+      borderWidth: 1,
+      borderColor: c.inkMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: rs(2),
+    },
+    galleryOff: { opacity: 0.5 },
   });

@@ -5,12 +5,13 @@
 import { Alert } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
-import { App, launch } from './helpers/flow';
+import { App, fake, launch, settle } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 
 jest.useFakeTimers();
 
-const act = (fn: () => void) => ReactTestRenderer.act(async () => { fn(); });
+/** act() that also lets the fake API answer the requests the change started. */
+const act = (fn: () => void) => ReactTestRenderer.act(async () => { fn(); await settle(); });
 const stuck = (app: App, label: string) => expect(app.press(label)).rejects.toThrow(/disabled/);
 const typeOtp = (app: App, value: string) =>
   act(() => app.tree.root.findAll(n => n.props.textContentType === 'oneTimeCode').pop()!.props.onChangeText(value));
@@ -18,69 +19,110 @@ const typeOtp = (app: App, value: string) =>
 const tap = (app: App, label: string) =>
   act(() => app.tree.root.findAll(n => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function').pop()!.props.onPress({ nativeEvent: {} }));
 
-describe('Aadhaar KYC is OTP only', () => {
+describe('Aadhaar KYC is OTP only (APIs 9 and 10)', () => {
   test('consent -> number -> Send OTP -> OTP with resend -> verified card -> Take live photo', async () => {
     const app = await launch(R.AADHAAR_KYC);
     for (const qr of ['Scan QR', 'Secure QR', 'Back to QR', 'Use OTP instead', 'offline']) expect(app.see(qr)).toBe(false);
     expect(app.see('Aadhaar consent')).toBe(true);
+    expect(app.see('aadhaar-ekyc-v1')).toBe(true); // version from API 6
     expect(app.see('UIDAI OTP')).toBe(false); // not asked before Send OTP
     expect(app.see('Take live photo')).toBe(false); // no photo step before the Aadhaar is verified
+    await stuck(app, 'Send OTP'); // 12 valid digits needed
+    await app.type('12 digits', fake.AADHAAR);
     await app.press('Send OTP');
+    const sent = fake.calls.find(c => c.path.endsWith('/aadhaar/otp'))!;
+    expect(sent.body).toEqual({ aadhaarNumber: fake.AADHAAR, consents: [{ type: 'aadhaar_ekyc', version: 'aadhaar-ekyc-v1' }] });
     expect(app.see('UIDAI OTP')).toBe(true);
     expect(app.see('resend 0:30')).toBe(true);
     await stuck(app, 'Verify OTP'); // 6 digits needed
 
     await typeOtp(app, '111111');
     await app.press('Verify OTP');
-    expect(app.see('That OTP is not correct.')).toBe(true);
+    expect(app.see('That OTP is not correct. 2 left.')).toBe(true); // OTP_INVALID with triesLeft
 
     for (let i = 0; i < 30; i++) await app.wait(1000);
     await app.press('Resend OTP');
     expect(app.see('resend 0:30')).toBe(true);
 
-    await typeOtp(app, '123456');
+    await typeOtp(app, fake.OTP);
     await app.press('Verify OTP');
-    for (const t of ['Sunita Devi', '12 Apr 1988', 'Female', 'Ward 6, House 112', 'XXXX XXXX 4821', 'Aadhaar OTP']) expect(app.see(t)).toBe(true);
+    expect(fake.calls.filter(c => c.path.endsWith('/aadhaar/verify')).pop()!.body).toEqual({ verificationId: 1163, otp: fake.OTP });
+    for (const t of ['SUNITA DEVI', '12 Apr 1988', 'Female', 'Ward 6, House 112', 'XXXX XXXX 4821', 'Aadhaar OTP', 'MOCK']) expect(app.see(t)).toBe(true);
     await app.press('Take live photo');
     app.expectRoute(R.FACE_MATCH);
     await app.unmount();
   });
+
+  test('an unknown Aadhaar number shows the server message', async () => {
+    const app = await launch(R.AADHAAR_KYC);
+    await app.type('12 digits', '499118665246'); // checksum-valid, not in the test data
+    await app.press('Send OTP');
+    expect(app.see('No Aadhaar found for this number. Check the 12 digits.')).toBe(true);
+    expect(app.see('UIDAI OTP')).toBe(false);
+    await app.unmount();
+  });
+
+  test('a name / DOB mismatch (409 AADHAAR_MISMATCH) opens the customer form to fix it', async () => {
+    const app = await launch(R.AADHAAR_KYC, undefined, { customer: { dob: '01/01/1990' } });
+    await app.type('12 digits', fake.AADHAAR);
+    await app.press('Send OTP');
+    await typeOtp(app, fake.OTP);
+    await app.press('Verify OTP');
+    expect(app.see('Name or date of birth does not match Aadhaar')).toBe(true);
+    app.expectRoute(R.NEW_CUSTOMER);
+    expect(app.see('Edit customer')).toBe(true);
+    await app.unmount();
+  });
 });
 
-describe('Address has no house photo', () => {
-  test('the section is gone and Save & continue only needs the address fields', async () => {
+describe('Address (API 13) has no house photo', () => {
+  test('pre-filled from Aadhaar; the section is gone and Save & continue only needs the address fields', async () => {
     const app = await launch(R.ADDRESS);
     for (const t of ['House photo', 'Retake', 'Take photo', 'm from']) expect(app.see(t)).toBe(false);
+    expect(app.see('From Aadhaar')).toBe(true);
+    expect(app.tree.root.findAll(n => n.props.value === 'Lucknow').length).toBeGreaterThan(0); // district from the file
     expect(app.see('Permanent address same as current')).toBe(true);
+    await stuck(app, 'Save & continue'); // years and residence are not in the Aadhaar address
+    await app.type('Years', '12');
+    await app.press('Owned');
     await app.press('Save & continue');
+    expect(fake.calls.find(c => c.method === 'PUT' && c.path.endsWith('/address'))!.body).toMatchObject({
+      house: 'Ward 6, House 112', village: 'Rampur', postOffice: 'Kothi', pin: '226301', years: 12, residence: 'Owned', sameAsCurrent: true, permanent: null,
+    });
     app.expectRoute(R.OTHER_KYC);
     await app.unmount();
   });
 });
 
-describe('Other KYC · upload sheet', () => {
-  test('no ration card; Upload -> Take a photo adds a thumbnail, Uploaded chip and bumps the counter', async () => {
+describe('Other KYC · Voter ID (API 14) and upload sheet (API 15)', () => {
+  test('no ration card; Upload -> Take a photo uploads each photo; Run credit check saves the IDs and opens the check', async () => {
     const app = await launch(R.OTHER_KYC);
     expect(app.see('Ration')).toBe(false);
-    expect(app.see('2 of 3 uploaded')).toBe(true);
+    expect(app.see('0 of 3 uploaded')).toBe(true);
     for (const t of ['Voter ID · front', 'Voter ID · back', 'Not needed', 'Bank passbook · first page']) expect(app.see(t)).toBe(true);
+    await app.type('ABC1234567', 'ABC1237731');
 
-    await app.press('Upload');
-    expect(app.see('Upload Bank passbook · first page')).toBe(true);
-    expect(app.see('Choose from gallery')).toBe(true);
-    await app.press('Take a photo');
-    expect(launchCamera).toHaveBeenCalledTimes(1);
-    expect(app.see('3 of 3 uploaded')).toBe(true);
-    expect(app.see('Bank passbook · first page uploaded')).toBe(true); // toast
+    for (const [done, name] of [[1, 'Voter ID · front'], [2, 'Voter ID · back'], [3, 'Bank passbook · first page']] as const) {
+      await app.press('Upload'); // the helper takes the last one: passbook first, then back, then front
+      expect(app.see('Choose from gallery')).toBe(true);
+      await app.press('Take a photo');
+      expect(app.see(`${done} of 3 uploaded`)).toBe(true);
+      void name;
+    }
+    expect(launchCamera).toHaveBeenCalledTimes(3);
+    expect(fake.calls.filter(c => c.method === 'POST' && /documents\/\w+$/.test(c.path)).map(c => c.path.split('/').pop())).toEqual(['passbook', 'voterBack', 'voterFront']);
     expect(app.tree.root.findAll(n => n.props.source?.uri === 'file:///mock/photo.jpg').length).toBeGreaterThan(0); // thumbnail
     await app.press('Run credit check');
+    expect(fake.calls.find(c => c.path.endsWith('/kyc-ids'))!.body).toEqual({ voterId: 'ABC1237731', pan: '' });
     app.expectRoute(R.CREDIT_CHECK);
     await app.unmount();
   });
 
   test('a removed required document gates the primary and says which one; Replace opens the sheet with Remove', async () => {
-    const app = await launch(R.OTHER_KYC);
+    const app = await launch(R.OTHER_KYC, undefined, { stage: 'kyc' }); // Voter ID and both photos on file
+    expect(app.see('2 of 3 uploaded')).toBe(true);
     await tap(app, 'Remove Voter ID · back');
+    expect(fake.calls.some(c => c.method === 'DELETE' && c.path.endsWith('/documents/voterBack'))).toBe(true);
     expect(app.see('1 of 3 uploaded')).toBe(true);
     await stuck(app, 'Run credit check');
     expect(app.see('Upload Voter ID · back to continue')).toBe(true);
@@ -101,6 +143,15 @@ describe('Other KYC · upload sheet', () => {
     expect(app.see('to continue')).toBe(false);
     await app.press('Run credit check');
     app.expectRoute(R.CREDIT_CHECK);
+    await app.unmount();
+  });
+
+  test('a Voter ID of another customer (409 DUPLICATE_VOTER_ID) is told and the screen stays', async () => {
+    const app = await launch(R.OTHER_KYC, undefined, { stage: 'kyc' });
+    await app.type('ABC1234567', 'ABC1111111');
+    await app.press('Run credit check');
+    expect(app.see('This Voter ID belongs to another customer')).toBe(true);
+    app.expectRoute(R.OTHER_KYC);
     await app.unmount();
   });
 

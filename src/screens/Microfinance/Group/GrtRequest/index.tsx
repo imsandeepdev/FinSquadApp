@@ -9,7 +9,7 @@ import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { BRANCH_MANAGER } from '../../mock';
-import { stageProps } from '../../const';
+import { stageProps, STEP } from '../../const';
 import { useDirty } from '../../Onboarding/hooks';
 import { CGT_SESSIONS, GRT_TIMES, GRT_WINDOW, GROUPS, groupKey, stepLine } from '../const';
 import { SetupFacts, notReadyReason } from '../GroupSetupSteps/const';
@@ -58,7 +58,7 @@ const GrtRequestScreen = () => {
     <ScreenLayout
       title="Request GRT"
       subtitle={stepLine(group.name)}
-      stage={stageProps(4)}
+      stage={stageProps(STEP.group)}
       footer={
         <ActionBar
           next="GRT requests · Branch Manager view"

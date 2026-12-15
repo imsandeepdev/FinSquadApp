@@ -1,0 +1,64 @@
+/** Auth helpers: device fields for login, role mapping, login error text. */
+import { Platform } from 'react-native';
+import type { UserRole } from '../../utils/provider/roleProvider';
+import { ApiError } from '../TypeRequest';
+import { AgentUser, DeviceFields, LoginResponse, LoginSuccess } from '../TypeRequest/authTypes';
+
+type Info = typeof import('react-native-device-info').default;
+
+const deviceInfo = (): Info | null => {
+  try {
+    return require('react-native-device-info').default as Info;
+  } catch {
+    return null;
+  }
+};
+
+/** deviceId, deviceName, platform, appVersion for the login body. deviceId must not change until reinstall. */
+export const getDeviceFields = async (): Promise<DeviceFields> => {
+  const info = deviceInfo();
+  const deviceId = info ? await info.getUniqueId() : 'unknown-device';
+  let deviceName = info?.getModel() || (Platform.OS === 'ios' ? 'iPhone' : 'Android phone');
+  try {
+    const named = await info?.getDeviceName();
+    if (named && !/^(iphone|ipad|android|unknown)$/i.test(named.trim())) deviceName = named.trim();
+  } catch {
+    // Model name is enough.
+  }
+  return {
+    deviceId,
+    deviceName,
+    platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    appVersion: info?.getVersion() || '1.0.0',
+  };
+};
+
+export const isLoginSuccess = (res: LoginResponse): res is LoginSuccess => 'token' in res && !!res.token;
+
+const ROLE_BY_LABEL: Record<string, UserRole> = {
+  'field officer': 'FIELD_OFFICER',
+  'credit officer': 'CREDIT_OFFICER',
+  'branch manager': 'BRANCH_MANAGER',
+};
+
+/** Server sends the role as a label ("Field Officer"); the app's RoleProvider uses UserRole. */
+export const roleFromUser = (user: Pick<AgentUser, 'role'> | null | undefined): UserRole =>
+  ROLE_BY_LABEL[user?.role.trim().toLowerCase() ?? ''] ?? 'FIELD_OFFICER';
+
+/** Text for the Login screen per the doc's login error table. */
+export const loginErrorText = (error: ApiError): string => {
+  switch (error.code) {
+    case 'INVALID_CREDENTIALS':
+      return error.attemptsLeft !== undefined
+        ? `${error.message} · ${error.attemptsLeft} attempt(s) left`
+        : error.message;
+    case 'KYC_PENDING':
+    case 'KYC_REJECTED':
+      return `${error.message} Please meet your branch manager.`;
+    case 'RATE_LIMITED':
+      return error.retryAfterSec !== undefined ? `${error.message} Try again in ${error.retryAfterSec}s.` : error.message;
+    default:
+      // AGENTS_ONLY and anything else: the server's text.
+      return error.message;
+  }
+};

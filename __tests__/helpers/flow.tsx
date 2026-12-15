@@ -16,6 +16,7 @@ import React from 'react';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
+import { Provider } from 'react-redux';
 
 import { ThemeProvider } from '../../src/utils/provider/themeProvider';
 import { RoleProvider } from '../../src/utils/provider/roleProvider';
@@ -26,6 +27,39 @@ import { MFI_SCREENS } from '../../src/appNavigator/microfinanceRoutes';
 import BottomTabs from '../../src/components/BottomTabs';
 import Splash from '../../src/screens/Splash';
 import Login from '../../src/screens/Login';
+import { MFI_ROUTES } from '../../src/utils/const';
+import { saveAuthToken } from '../../src/reduxSaga/Config';
+import { authActions, sessionCleared } from '../../src/reduxSaga/Slice/authSlice';
+import { masterActions } from '../../src/reduxSaga/Slice/masterSlice';
+import { onboardingActions } from '../../src/reduxSaga/Slice/onboardingSlice';
+import { store } from '../../src/reduxSaga/Store';
+import * as fake from './fakeApi';
+
+export { fake };
+
+/** Where the open customer is when a test starts on that screen (the step before it is done). */
+const STAGE_FOR: Record<string, fake.Stage> = {
+  [MFI_ROUTES.CONSENT]: 'captured',
+  [MFI_ROUTES.AADHAAR_KYC]: 'consented',
+  [MFI_ROUTES.FACE_MATCH]: 'aadhaar',
+  [MFI_ROUTES.PERSONAL_DETAILS]: 'photo',
+  [MFI_ROUTES.ADDRESS]: 'personal',
+  [MFI_ROUTES.OTHER_KYC]: 'address',
+  [MFI_ROUTES.CREDIT_CHECK]: 'kyc',
+};
+
+export interface LaunchOptions {
+  /** Logged in with a valid token (default: true except on Splash / Login). */
+  session?: boolean;
+  /** Only a valid token saved in the keychain from an earlier login (what Splash restores); the store starts empty. */
+  savedToken?: boolean;
+  /** Runs on the fresh fake server before the app mounts (e.g. fake.api().failNext.set(...)). */
+  setup?: () => void;
+  /** Stage of the open demo customer (Sunita Devi); null = no customer open. Default follows the screen. */
+  stage?: fake.Stage | null;
+  /** Fields of the seeded customer (e.g. a voterId for a credit check scenario). */
+  customer?: Parameters<typeof fake.seedCustomer>[1];
+}
 
 const Stack = createStackNavigator();
 
@@ -48,11 +82,38 @@ export interface App {
   unmount: () => Promise<void>;
 }
 
-export async function launch(initial: string = 'MainApp', params?: object): Promise<App> {
+/**
+ * Fresh fake server and store for each launch. A session puts a token in place like a restored login
+ * (with the lookups and consent texts loaded); a stage seeds Sunita Devi and opens her file.
+ */
+async function prepare(initial: string, opts: LaunchOptions) {
+  fake.reset();
+  fake.install();
+  opts.setup?.();
+  store.dispatch(sessionCleared());
+  const session = opts.session ?? (!opts.savedToken && !['Splash', 'Login'].includes(initial));
+  await saveAuthToken(session || opts.savedToken ? fake.issueToken() : null);
+  if (!session) return;
+  store.dispatch(authActions.loggedIn(fake.USER as any));
+  store.dispatch(masterActions.lookupsLoaded(fake.LOOKUPS as any));
+  store.dispatch(masterActions.consentTextsLoaded(fake.CONSENT_TEXTS as any));
+  const stage = opts.stage === undefined ? STAGE_FOR[initial] ?? 'consented' : opts.stage;
+  if (stage) store.dispatch(onboardingActions.fileLoaded(fake.fileOf(fake.seedCustomer(stage, opts.customer)) as any));
+}
+
+/** Lets pending promise chains (saga -> fetch -> response -> store) finish without moving fake timers. */
+export const settle = async () => {
+  for (let i = 0; i < 200; i++) await Promise.resolve();
+};
+
+export async function launch(initial: string = 'MainApp', params?: object, opts: LaunchOptions = {}): Promise<App> {
   const ref = createNavigationContainerRef<any>();
   let tree!: ReactTestRenderer.ReactTestRenderer;
+  // Inside act: apps from earlier launches in the same test may still be mounted and subscribed to the store.
+  await ReactTestRenderer.act(async () => prepare(initial, opts));
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(
+      <Provider store={store}>
       <ThemeProvider>
         
           <RoleProvider>
@@ -74,13 +135,16 @@ export async function launch(initial: string = 'MainApp', params?: object): Prom
             </ToastProvider>
           </RoleProvider>
         
-      </ThemeProvider>,
+      </ThemeProvider>
+      </Provider>,
     );
   });
 
   // The handler's own promise is NOT awaited: a handler that opens a confirm dialog only settles after the
-  // user answers, so awaiting it would deadlock the test. act() still flushes the resulting updates.
-  const act = (fn: () => unknown) => ReactTestRenderer.act(async () => { fn(); });
+  // user answers, so awaiting it would deadlock the test. act() still flushes the resulting updates,
+  // including the fake API's answers (promise chains, no timers) to the requests the tap started.
+  const act = (fn: () => unknown) => ReactTestRenderer.act(async () => { fn(); await settle(); });
+  await act(() => undefined); // requests the first screen made on mount
   const pressables = (label: string, exact?: boolean) =>
     tree.root
       .findAll(n => typeof n.props.onPress === 'function' && (exact ? textOf(n).trim() === label : textOf(n).includes(label)))
@@ -115,6 +179,7 @@ export async function launch(initial: string = 'MainApp', params?: object): Prom
     wait: async ms => {
       await ReactTestRenderer.act(async () => {
         jest.advanceTimersByTime(ms);
+        await settle();
       });
     },
     unmount: async () => act(() => tree.unmount()),

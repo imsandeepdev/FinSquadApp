@@ -4,7 +4,7 @@
  */
 import { Share } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
-import { App, launch } from './helpers/flow';
+import { App, launch, settle } from './helpers/flow';
 import { PartStepper } from '../src/components';
 import { MFI_ROUTES as R } from '../src/utils/const';
 
@@ -55,15 +55,22 @@ const typeInto = (app: App, currentValue: string, next: string) =>
 
 const stuck = (app: App, label: string, opts?: { exact?: boolean }) => expect(app.press(label, opts)).rejects.toThrow(/disabled/);
 
-describe('stage 5 · income assessment -> 6 KFS -> 7 status', () => {
-  test('four sections, Save assessment opens the KFS, a sent KFS is not shown again on Back', async () => {
-    const app = await launch(R.INCOME_ASSESSMENT);
-    expect(app.see('Step 5 of 10')).toBe(true);
-    await app.press('Next: Expenses');
-    await app.press('Next: Household');
-    await app.press('See result');
-    expect(app.see('Assessment result')).toBe(true);
-    await app.press('Save assessment');
+describe('stage 2 · income assessment, then 6 KFS -> 7 status', () => {
+  test('four sections, Save assessment opens the loan application step; the KFS sends and is not shown again on Back', async () => {
+    const income = await launch(R.INCOME_ASSESSMENT);
+    expect(income.see('Step 2 of 10')).toBe(true);
+    await income.press('Next: Expenses');
+    await income.press('Next: Household');
+    await income.press('See result');
+    expect(income.see('Assessment result')).toBe(true);
+    await income.press('Save assessment');
+    income.expectRoute(R.APPLICATION_HUB);
+    expect(income.see('Fill loan application')).toBe(true);
+    expect(income.see('Step 3 of 10')).toBe(true);
+    await income.unmount();
+
+    const app = await launch(R.APPLICATION_HUB, { progress: 'ready' }); // steps 1-5 done
+    await app.press('Confirm loan');
     app.expectRoute(R.KFS);
     expect(app.see('Step 6 of 10')).toBe(true);
 
@@ -88,7 +95,7 @@ describe('stage 5 · income assessment -> 6 KFS -> 7 status', () => {
 
     // The sent KFS is replaced by the status: Back returns to where the officer came from.
     await app.back();
-    app.expectRoute(R.INCOME_ASSESSMENT);
+    app.expectRoute(R.APPLICATION_HUB);
     await app.unmount();
   });
 
@@ -531,19 +538,6 @@ describe('loan account and repeat loan', () => {
     await app.unmount();
   });
 
-  test('revised KFS opened from the Customers list returns to it', async () => {
-    const app = await launch('MainApp');
-    await app.press('Customers', { exact: true });
-    app.expectRoute('Customers');
-    await app.wait(2000);
-    await app.press('Applications');
-    await app.press('Re-accept KFS');
-    app.expectRoute(R.REVISED_KFS);
-    await typeOtp(app, '123456');
-    await app.press('Accept revised KFS');
-    app.expectRoute('Customers');
-    await app.unmount();
-  });
 });
 
 describe('exits', () => {
@@ -676,6 +670,7 @@ describe.each(COVERED)('coverage · %s', (_name, route, params) => {
         shares.mockClear();
         await ReactTestRenderer.act(async () => {
           node.props.onPress({ nativeEvent: {} });
+          await settle();
         });
         const changed = [app.route(), snapshot(app)].join() !== before.join();
         const handedOver = OPENS_OS_SHEET.includes(key) && shares.mock.calls.length === 1;

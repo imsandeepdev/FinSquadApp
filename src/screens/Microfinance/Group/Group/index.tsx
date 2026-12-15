@@ -12,7 +12,7 @@ import GroupView from './GroupView';
 import { GroupModel, ViewMember } from './GroupView/types';
 
 /**
- * Group formation (stage 4). Route params, all optional:
+ * Group formation (stage 5). Route params, all optional:
  *  - `group`: 'laxmi' (default: CGT done, pledge 4 of 5) or 'durga' (training, CGT 2 of 3). Worklist group names work too.
  *    The id of a group made with "Create group" shows that group instead (see CreatedGroupView).
  *  - `cgtDone`, `pledge: 'done'`, `grt: 'requested' | 'passed'`: progress handed back by the screens that finish a step.

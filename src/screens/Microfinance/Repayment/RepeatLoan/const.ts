@@ -1,3 +1,4 @@
+import { STEP } from '../../const';
 import { formatINR } from '../../../../utils/format';
 
 export const CUSTOMER = { name: 'Rani Devi', group: 'Saraswati JLG-4', center: 'BTP-C01' };
@@ -13,12 +14,12 @@ export const PREVIOUS_CYCLE = [
 
 export const CHECKS = ['Fully repaid', 'Max days past due ≤ 30', 'Attendance ≥ 75%', 'KYC valid', 'Group active'];
 
-/** Stages (1-based) a repeat loan does not repeat; it starts at stage 2. */
-export const START_STAGE = 2;
+/** Stages a repeat loan does not repeat; it starts at the income assessment. */
+export const START_STAGE = STEP.income;
 export const SKIPPED = [
-  { stage: 1, label: 'Onboarding · skipped' },
-  { stage: 3, label: 'Center · skipped' },
-  { stage: 4, label: 'Group · skipped' },
+  { stage: STEP.onboard, label: 'Onboarding · skipped' },
+  { stage: STEP.center, label: 'Center · skipped' },
+  { stage: STEP.group, label: 'Group · skipped' },
 ];
 
 export const FRESH_NOTE = 'Fresh: consent OTP (older than 90 days), credit check, income assessment and Key Fact Statement (KFS).';

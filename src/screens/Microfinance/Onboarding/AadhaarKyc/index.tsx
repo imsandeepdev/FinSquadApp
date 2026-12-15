@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -6,90 +6,135 @@ import {
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { MFI_ROUTES } from '../../../../utils/const';
 import { maskAadhaar } from '../../../../utils/format';
-import { CUSTOMER, DEMO_OTP, RESEND_SECONDS, stepSubtitle } from '../const';
+import { hasCode } from '../../../../reduxSaga/Helper/apiHelper';
+import { AADHAAR_OTP_CONSENTS, consentsToSend } from '../../../../reduxSaga/Helper/masterHelper';
+import { isWrongOtp, nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
+import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import { RESEND_SECONDS, stepSubtitle } from '../const';
+import FileGate from '../FileGate';
 import { useCelebrate } from '../hooks';
 import { useCountdown } from '../useCountdown';
 import FacePhoto from '../FacePhoto';
 import MaskedInput from '../MaskedInput';
 import OnboardingSteps from '../OnboardingSteps';
-import { AADHAAR_CONSENT, AADHAAR_RESULT, DEMO_AADHAAR, groupAadhaar, isValidAadhaar } from './const';
+import { useApiError, useOnboarding } from '../useOnboarding';
+import { groupAadhaar, isValidAadhaar } from './const';
 import { styles } from './styles';
 
+/** AADHAAR_KYC: send the UIDAI OTP (API 9), verify it (10). The verified eKYC comes back in the customer file. */
 const AadhaarKycScreen = () => {
   const navigation = useNavigation<any>();
   const { theme: { themeColor: c } } = useTheme();
   const toast = useToast();
+  const onApiError = useApiError();
+  const { dispatch, file, call } = useOnboarding();
+  const texts = useAppSelector(s => s.master.consentTexts);
+  const sentOtp = useAppSelector(s => s.onboarding.aadhaarOtp);
+  const consentText = texts.find(t => t.type === 'aadhaar_ekyc');
 
   const [consent, setConsent] = useState(true);
-  const [aadhaar, setAadhaar] = useState(DEMO_AADHAAR);
+  const [aadhaar, setAadhaar] = useState('');
   const [revealed, setRevealed] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
-  const [wrongOtp, setWrongOtp] = useState(false);
-  const [verified, setVerified] = useState(false);
+  const [otpError, setOtpError] = useState<ApiError | null>(null);
   const resend = useCountdown(RESEND_SECONDS);
   const { celebrating, celebrate } = useCelebrate();
+  const [celebrated, setCelebrated] = useState(false);
 
+  // The Aadhaar consent version (API 6) is sent with the OTP request.
+  useEffect(() => {
+    if (!texts.length) dispatch(masterRequests.fetchConsentTexts());
+  }, [texts.length, dispatch]);
+
+  if (!file) return <FileGate title="Aadhaar KYC" />;
+
+  const ekyc = file.aadhaar;
+  // Already verified (resume), or the success moment has played.
+  const verified = !!ekyc && (!celebrating || celebrated);
   const aadhaarOk = isValidAadhaar(aadhaar);
   const aadhaarBad = aadhaar.length === 12 && !aadhaarOk;
+  const sending = call('sendAadhaarOtp').loading;
+  const verifying = call('verifyAadhaarOtp').loading;
 
   const changeAadhaar = (t: string) => {
     setAadhaar(t.replace(/\D/g, '').slice(0, 12));
     // A new number needs a new OTP.
     setOtpSent(false);
     setOtp('');
-    setWrongOtp(false);
+    setOtpError(null);
   };
   const sendOtp = () => {
     setOtp('');
-    setWrongOtp(false);
-    setOtpSent(true);
-    resend.restart();
-    toast.show('OTP sent to the mobile linked with Aadhaar');
+    setOtpError(null);
+    dispatch(onboardingRequests.sendAadhaarOtp(
+      { aadhaarNumber: aadhaar, consents: consentsToSend(texts, AADHAAR_OTP_CONSENTS) },
+      {
+        onSuccess: r => {
+          setOtpSent(true);
+          resend.restart(r.resendAfterSec);
+          toast.show(`OTP sent to the mobile linked with Aadhaar ${maskAadhaar(r.aadhaarLast4)}`);
+        },
+        onError: onApiError,
+      },
+    ));
   };
   const verifyOtp = () => {
-    if (otp === DEMO_OTP) celebrate(() => setVerified(true));
-    else setWrongOtp(true);
+    dispatch(onboardingRequests.verifyAadhaarOtp(otp, {
+      onSuccess: () => celebrate(() => setCelebrated(true)),
+      onError: e => {
+        if (isWrongOtp(e) || hasCode(e, 'OTP_LOCKED')) setOtpError(e);
+        else onApiError(e); // AADHAAR_MISMATCH opens the customer form to fix name / DOB
+      },
+    }));
   };
 
   const action: ActionBarAction = verified
-    ? { label: 'Take live photo', icon: 'scanFace', disabled: !consent, onPress: () => navigation.navigate(MFI_ROUTES.FACE_MATCH) }
+    ? { label: 'Take live photo', icon: 'scanFace', onPress: () => navigation.navigate(nextRoute(file)) }
     : otpSent
-      ? { label: 'Verify OTP', disabled: !consent || otp.length < 6 || celebrating, onPress: verifyOtp }
-      : { label: 'Send OTP', icon: 'send', disabled: !consent || !aadhaarOk, onPress: sendOtp };
-  const hint = !consent
-    ? 'Tick the Aadhaar consent to continue'
-    : verified
-      ? undefined
+      ? { label: 'Verify OTP', disabled: !consent || otp.length < 6 || celebrating || hasCode(otpError, 'OTP_LOCKED'), loading: verifying, onPress: verifyOtp }
+      : { label: 'Send OTP', icon: 'send', disabled: !consent || !aadhaarOk || !consentText, loading: sending, onPress: sendOtp };
+  const hint = verified
+    ? undefined
+    : !consent
+      ? 'Tick the Aadhaar consent to continue'
       : otpSent
         ? 'Needs internet · enter the 6-digit OTP'
         : aadhaarOk
           ? 'Needs internet · the OTP goes to the Aadhaar mobile'
           : 'Enter the 12-digit Aadhaar number to send the OTP';
+  const otpErrorText = otpError
+    ? otpError.triesLeft !== undefined ? `That OTP is not correct. ${otpError.triesLeft} left.` : otpError.message
+    : '';
 
   return (
     <ScreenLayout
       title="Aadhaar KYC"
-      subtitle={stepSubtitle(CUSTOMER.name)}
+      subtitle={stepSubtitle(file.customer.name)}
       banner={<OnboardingSteps current={2} />}
       footer={<ActionBar next={verified ? 'Face match · live photo' : undefined} hint={hint} actions={[action]} />}>
-      <Card padded={false} style={styles.consent}>
-        <Toggle
-          label="Aadhaar consent"
-          description="KYC for this loan only"
-          tag={AADHAAR_CONSENT.version}
-          value={consent}
-          onValueChange={setConsent}
-        />
-      </Card>
+      {verified ? null : (
+        <Card padded={false} style={styles.consent}>
+          <Toggle
+            label="Aadhaar consent"
+            description="KYC for this loan only"
+            tag={consentText?.version}
+            value={consent}
+            onValueChange={setConsent}
+          />
+        </Card>
+      )}
 
       {verified ? null : (
         <View style={styles.field}>
           <MaskedInput
             title="Aadhaar number"
             required
+            placeholder="12 digits"
             keyboardType="number-pad"
             maxLength={14}
             value={groupAadhaar(aadhaar)}
@@ -113,15 +158,15 @@ const AadhaarKycScreen = () => {
             {resend.left > 0 ? (
               <AppText variant="xs" tone="muted" num>{`To Aadhaar mobile · resend ${resend.label}`}</AppText>
             ) : (
-              <Pressable onPress={sendOtp} accessibilityRole="button">
+              <Pressable onPress={sendOtp} disabled={sending} accessibilityRole="button">
                 <AppText variant="sm" bold style={styles.link}>Resend OTP</AppText>
               </Pressable>
             )}
           </View>
           <OtpInput
             value={otp}
-            onChange={v => { setOtp(v); setWrongOtp(false); }}
-            state={celebrating ? 'success' : wrongOtp ? 'error' : 'default'}
+            onChange={v => { setOtp(v); setOtpError(null); }}
+            state={celebrating ? 'success' : otpError ? 'error' : 'default'}
           />
           {celebrating ? (
             <View style={styles.success}>
@@ -129,10 +174,10 @@ const AadhaarKycScreen = () => {
               <AppText variant="sm" bold tone="success">Aadhaar verified</AppText>
             </View>
           ) : null}
-          {wrongOtp ? (
+          {otpError ? (
             <View style={styles.error}>
               <AppIcon name="xCircle" size={16} color={c.tone.danger.fg} />
-              <AppText variant="xs" bold tone="danger" style={styles.errorText}>That OTP is not correct. Check the digits and try again.</AppText>
+              <AppText variant="xs" bold tone="danger" style={styles.errorText}>{otpErrorText}</AppText>
             </View>
           ) : null}
         </Card>
@@ -148,15 +193,15 @@ const AadhaarKycScreen = () => {
             <View style={styles.person}>
               <FacePhoto width={64} height={86} />
               <View style={styles.personText}>
-                <AppText variant="body" bold>{AADHAAR_RESULT.name}</AppText>
-                <AppText variant="xs" num>{AADHAAR_RESULT.line}</AppText>
-                <AppText variant="xs">{AADHAAR_RESULT.address}</AppText>
+                <AppText variant="body" bold>{ekyc!.name}</AppText>
+                <AppText variant="xs" num>{`${file.customer.dobLabel} · ${ekyc!.gender === 'F' ? 'Female' : ekyc!.gender === 'M' ? 'Male' : ekyc!.gender}`}</AppText>
+                <AppText variant="xs">{ekyc!.address}</AppText>
               </View>
             </View>
             <View style={styles.chips}>
-              <StatusChip label={maskAadhaar(CUSTOMER.aadhaarLast4)} icon="fingerprint" keepCase />
-              <StatusChip label="Aadhaar OTP" icon="smartphone" keepCase />
-              <StatusChip label="MOCK" icon="sparkle" dashed />
+              <StatusChip label={maskAadhaar(ekyc!.aadhaarLast4 ?? sentOtp?.aadhaarLast4 ?? '')} icon="fingerprint" keepCase />
+              <StatusChip label={`Aadhaar ${ekyc!.mode}`} icon="smartphone" keepCase />
+              {file.vendorMode === 'mock' ? <StatusChip label="MOCK" icon="sparkle" dashed /> : null}
             </View>
             <AppText variant="caption" tone="muted">The photo is used for the face match next</AppText>
           </SectionCard>

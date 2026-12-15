@@ -1,36 +1,67 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ActionBar, AppDropdown, AppTextInput, ChipGroup, ScreenLayout, SectionCard, StatusChip, Toggle } from '../../../../components';
-import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
-import { CUSTOMER, PIN_RE, SERVICEABLE_PINS, stepSubtitle } from '../const';
+import { fieldError, hasCode } from '../../../../reduxSaga/Helper/apiHelper';
+import { isFullPincode, toDropdownOptions } from '../../../../reduxSaga/Helper/masterHelper';
+import { nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
+import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import { AddressBody } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
+import { PIN_RE, stepSubtitle } from '../const';
+import FileGate from '../FileGate';
+import { useApiError, useOnboarding } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
-import { DEFAULTS, RESIDENCE, STATES } from './const';
+import { RESIDENCE, STATES } from './const';
 import { styles } from './styles';
 
+/** ADDRESS (API 13). Pre-filled from the file's address, which the server fills from Aadhaar. */
 const AddressScreen = () => {
   const navigation = useNavigation<any>();
+  const onApiError = useApiError();
+  const { dispatch, file, call } = useOnboarding();
+  const lookups = useAppSelector(s => s.master.lookups);
+  const pincode = useAppSelector(s => s.master.pincode);
+  const pinCall = useAppSelector(s => s.master.status.checkPincode);
+  const a = file?.address;
 
-  const [house, setHouse] = useState(DEFAULTS.house);
-  const [village, setVillage] = useState(DEFAULTS.village);
-  const [postOffice, setPostOffice] = useState(DEFAULTS.postOffice);
-  const [pin, setPin] = useState(CUSTOMER.pin);
-  const [state, setState] = useState(DEFAULTS.state);
-  const [years, setYears] = useState(DEFAULTS.years);
-  const [residence, setResidence] = useState(DEFAULTS.residence);
-  const [sameAsCurrent, setSameAsCurrent] = useState(true);
-  const [permanent, setPermanent] = useState('');
+  const [house, setHouse] = useState(a?.house ?? '');
+  const [village, setVillage] = useState(a?.village ?? file?.customer.village ?? '');
+  const [postOffice, setPostOffice] = useState(a?.postOffice ?? '');
+  const [pin, setPin] = useState(a?.pin ?? file?.customer.pin ?? '');
+  const [state, setState] = useState(a?.state ?? '');
+  const [years, setYears] = useState(a?.years ? String(a.years) : '');
+  const [residence, setResidence] = useState(a?.residence ?? '');
+  const [sameAsCurrent, setSameAsCurrent] = useState(a?.sameAsCurrent ?? true);
+  const [permanent, setPermanent] = useState(a?.permanent ?? '');
   const [tried, setTried] = useState(false);
+  const [serverError, setServerError] = useState<ApiError | null>(null);
   const { allowLeave } = useDiscardGuard(
     useDirty({ house, village, postOffice, pin, state, years, residence, sameAsCurrent, permanent }),
   );
 
-  const pinServed = pin in SERVICEABLE_PINS;
-  const pinError = pinServed ? '' : PIN_RE.test(pin)
-    ? 'Lucknow Branch does not serve this PIN code'
-    : tried ? 'Enter the 6-digit PIN code' : '';
+  // API 4 when the PIN changes to another full PIN; the file's own PIN needs no check.
+  useEffect(() => {
+    if (isFullPincode(pin) && pin !== a?.pin) dispatch(masterRequests.checkPincode(pin));
+  }, [pin, a?.pin, dispatch]);
+
+  if (!file) return <FileGate title="Address" />;
+
+  const states = lookups?.states.length ? toDropdownOptions(lookups.states) : STATES;
+  const residences = lookups?.residence.length ? toDropdownOptions(lookups.residence) : RESIDENCE;
+  const serverField = (f: keyof AddressBody) => fieldError(serverError, f) || '';
+  const pinChecked = pincode?.pincode === pin ? pincode : null;
+  const pinServed = pin === a?.pin || !!pinChecked?.servedByBranch;
+  const district = pin === a?.pin ? a?.district ?? '' : pinChecked?.district ?? '';
+  const pinError = serverField('pin') || (
+    !PIN_RE.test(pin) ? (tried ? 'Enter the 6-digit PIN code' : '')
+      : pinServed || pinCall?.loading ? ''
+        : hasCode(pinCall?.error, 'PINCODE_UNKNOWN') ? pinCall!.error!.message
+          : pinChecked?.message ?? '');
   const ok = {
     house: house.trim().length > 1,
     village: village.trim().length > 1,
@@ -40,6 +71,8 @@ const AddressScreen = () => {
   };
 
   const blank = missingHint([
+    ['State', state],
+    ['Residence', residence],
     ['House no.', house],
     ['Village', village],
     ['Post office', postOffice],
@@ -50,35 +83,46 @@ const AddressScreen = () => {
 
   const save = () => {
     setTried(true);
-    if (Object.values(ok).every(Boolean) && pinServed) {
-      allowLeave();
-      navigation.navigate(MFI_ROUTES.OTHER_KYC);
-    }
+    setServerError(null);
+    if (!(Object.values(ok).every(Boolean) && pinServed)) return;
+    dispatch(onboardingRequests.saveAddress(
+      {
+        house: house.trim(), village: village.trim(), postOffice: postOffice.trim(), pin, state,
+        years: Number(years), residence, sameAsCurrent, permanent: sameAsCurrent ? null : permanent.trim(),
+      },
+      {
+        onSuccess: next => {
+          allowLeave();
+          navigation.replace(nextRoute(next));
+        },
+        onError: e => (e.code === 'VALIDATION' && e.fields ? setServerError(e) : onApiError(e)),
+      },
+    ));
   };
 
   return (
     <ScreenLayout
       title="Address"
-      subtitle={stepSubtitle(CUSTOMER.name)}
+      subtitle={stepSubtitle(file.customer.name)}
       footer={
         <ActionBar
           next="Other KYC & documents"
           hint={blank}
-          actions={[{ label: 'Save & continue', disabled: !!blank, onPress: save }]}
+          actions={[{ label: 'Save & continue', disabled: !!blank, loading: call('saveAddress').loading, onPress: save }]}
         />
       }>
       <SectionCard
         title="Current address"
         icon="home2"
         bodyStyle={formBody}
-        meta={<StatusChip label="From Aadhaar" icon="shieldCheck" keepCase />}>
+        meta={a?.fromAadhaar ? <StatusChip label="From Aadhaar" icon="shieldCheck" keepCase /> : undefined}>
         <AppTextInput
           title="House no. / ward"
           required
           value={house}
           onChangeText={setHouse}
-          isError={tried && !ok.house}
-          errorMessage="Enter the house number or ward"
+          isError={!!serverField('house') || (tried && !ok.house)}
+          errorMessage={serverField('house') || 'Enter the house number or ward'}
         />
         <FormRow>
           <AppTextInput
@@ -87,8 +131,8 @@ const AddressScreen = () => {
             value={village}
             onChangeText={setVillage}
             autoCapitalize="words"
-            isError={tried && !ok.village}
-            errorMessage="Enter the village or town"
+            isError={!!serverField('village') || (tried && !ok.village)}
+            errorMessage={serverField('village') || 'Enter the village or town'}
           />
           <AppTextInput
             title="Post office"
@@ -96,12 +140,12 @@ const AddressScreen = () => {
             value={postOffice}
             onChangeText={setPostOffice}
             autoCapitalize="words"
-            isError={tried && !ok.postOffice}
-            errorMessage="Enter the post office"
+            isError={!!serverField('postOffice') || (tried && !ok.postOffice)}
+            errorMessage={serverField('postOffice') || 'Enter the post office'}
           />
         </FormRow>
         <FormRow>
-          <AppTextInput title="District" required locked placeholder="From PIN" value={SERVICEABLE_PINS[pin] ?? ''} />
+          <AppTextInput title="District" required locked placeholder="From PIN" value={district} />
           <AppTextInput
             title="PIN code"
             required
@@ -116,22 +160,23 @@ const AddressScreen = () => {
         </FormRow>
         <FormRow>
           <FormField label="State" required pullUp>
-            <AppDropdown value={state} options={STATES} onSelect={setState} sheetTitle="State" />
+            <AppDropdown value={state} options={states} onSelect={setState} sheetTitle="State" placeholder="Select" />
           </FormField>
           <AppTextInput
             title="Years at address"
             required
+            placeholder="Years"
             keyboardType="number-pad"
             maxLength={2}
             suffix="years"
             value={years}
             onChangeText={t => setYears(t.replace(/\D/g, ''))}
-            isError={tried && !ok.years}
-            errorMessage="Enter the number of years"
+            isError={!!serverField('years') || (tried && !ok.years)}
+            errorMessage={serverField('years') || 'Enter the number of years'}
           />
         </FormRow>
         <FormField label="Residence">
-          <ChipGroup options={RESIDENCE} value={residence} onChange={setResidence} />
+          <ChipGroup options={residences} value={residence} onChange={setResidence} />
         </FormField>
       </SectionCard>
 
@@ -146,8 +191,8 @@ const AddressScreen = () => {
             multiline
             value={permanent}
             onChangeText={setPermanent}
-            isError={tried && !ok.permanent}
-            errorMessage="Enter the permanent address"
+            isError={!!serverField('permanent') || (tried && !ok.permanent)}
+            errorMessage={serverField('permanent') || 'Enter the permanent address'}
           />
         </SectionCard>
       ) : null}

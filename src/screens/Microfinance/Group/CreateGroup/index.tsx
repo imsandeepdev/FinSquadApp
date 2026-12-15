@@ -8,7 +8,7 @@ import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useStepBack } from '../../../../utils/hooks/useStepBack';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { TABS, goToTab, stageProps } from '../../const';
+import { goToTab, stageProps, STEP, TABS } from '../../const';
 import { useCelebrate, useDirty } from '../../Onboarding/hooks';
 import { MAX_GROUP_SIZE, MIN_GROUP_SIZE, stepLine } from '../const';
 import { createGroup, useCreatedGroups } from '../groupStore';
@@ -19,7 +19,7 @@ import { PARTS, nameError, plannedCenterOf, readyCustomers, suggestNames, usedNa
 import { styles as s } from './styles';
 
 /**
- * Create a group (stage 4, step 1 of 8) in three parts: Name, Members, Roles (the last part ends with a review and "Create group").
+ * Create a group (stage 5, step 1 of 8) in three parts: Name, Members, Roles (the last part ends with a review and "Create group").
  * A group joins no center until the Branch Manager approves it, so there is no center to choose here; the optional route
  * param `centerCode` (from a center screen) only shows as a "planned center" hint. Header back and Android back step to the
  * previous part first; leaving a half-made group asks to discard. Creating hands the new group to `groupStore` and opens it.
@@ -132,7 +132,7 @@ const CreateGroupScreen = () => {
       key={part} // remount so each part starts at the top
       title="Create a group"
       subtitle={stepLine('New group')}
-      stage={stageProps(4)}
+      stage={stageProps(STEP.group)}
       closeIcon
       onBack={stepBack}
       footer={footer}>

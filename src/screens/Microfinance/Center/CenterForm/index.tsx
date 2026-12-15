@@ -10,7 +10,7 @@ import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { stageProps } from '../../const';
+import { stageProps, STEP } from '../../const';
 import { leaveForm, missingHint, useDirty } from '../../Onboarding/hooks';
 import { PEOPLE } from '../../mock';
 import MapPreview from '../MapPreview';
@@ -77,8 +77,8 @@ const CenterFormScreen = () => {
     <ScreenLayout
       key={step} // remount so each step starts at the top
       title="Center formation"
-      subtitle={`Step 3 of 10 · ${step === 'place' ? 'Village center' : form.name}`}
-      stage={stageProps(3)}
+      subtitle={`Step ${STEP.center} of 10 · ${step === 'place' ? 'Village center' : form.name}`}
+      stage={stageProps(STEP.center)}
       closeIcon
       footer={
         <ActionBar

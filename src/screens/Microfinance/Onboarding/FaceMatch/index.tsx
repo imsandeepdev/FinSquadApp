@@ -1,50 +1,74 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { launchCamera, launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { AnimatedNumber, AppButton, AppIcon, AppText, Reveal, ScreenLayout, StatusChip } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { motionEnabled } from '../../../../utils/motion';
+import { useToast } from '../../../../utils/provider/toastProvider';
 import { responsiveSize as rs } from '../../../../res';
-import { MFI_ROUTES } from '../../../../utils/const';
+import { livePhotoNeedsRetake, nextRoute, toUploadFile } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import FacePhoto from '../FacePhoto';
-import { CAPTURE, CHECK_MS, LIVENESS, MATCH } from './const';
+import FileGate from '../FileGate';
+import { useApiError, useOnboarding } from '../useOnboarding';
+import { CAMERA_OPTIONS, GALLERY_OPTIONS, LIVENESS } from './const';
 import { getStyles } from './styles';
 
+/**
+ * FACE_MATCH: take a live photo with the front camera and upload it (API 11, multipart).
+ * The server answers 200 even when the face does not match: livePhoto.matched decides Use photo vs Retake.
+ */
 const FaceMatchScreen = () => {
   const navigation = useNavigation<any>();
   const { theme: { themeColor: c } } = useTheme();
   const insets = useSafeAreaInsets();
   const s = getStyles(c);
+  const toast = useToast();
+  const onApiError = useApiError();
+  const { dispatch, file, call } = useOnboarding();
+  const [uri, setUri] = useState<string | null>(null);
+  const uploading = call('uploadLivePhoto').loading;
 
-  // Number of liveness checks passed. The scan plays on open and on Retake; with motion off it starts complete (the mockup).
-  const [passed, setPassed] = useState(motionEnabled() ? 0 : LIVENESS.length);
-  const [scan, setScan] = useState(0);
-  const pulse = useRef(new Animated.Value(1)).current;
-  const matched = passed >= LIVENESS.length;
+  if (!file) return <FileGate title="Live photo" />;
 
-  useEffect(() => {
-    if (matched) return;
-    const t = setTimeout(() => setPassed(n => n + 1), motionEnabled() ? CHECK_MS : 0);
-    return () => clearTimeout(t);
-  }, [matched, passed]);
+  const result = file.livePhoto;
+  const matched = !!result && !livePhotoNeedsRetake(file);
 
-  // The guide oval pulses once at the start of every scan.
-  useEffect(() => {
-    if (!motionEnabled()) return;
-    const pulseOnce = Animated.sequence([
-      Animated.timing(pulse, { toValue: 1.05, duration: 280, useNativeDriver: true }),
-      Animated.timing(pulse, { toValue: 1, duration: 320, useNativeDriver: true }),
-    ]);
-    pulseOnce.start();
-    return () => pulseOnce.stop();
-  }, [scan, pulse]);
-
-  const retake = () => {
-    setPassed(0);
-    setScan(n => n + 1);
+  const upload = (r: ImagePickerResponse) => {
+    const asset = r.assets?.[0];
+    if (!asset?.uri) {
+      if (r.errorCode) toast.show(r.errorMessage || "Couldn't open the camera. Check the camera permission in Settings.", { tone: 'danger' });
+      return;
+    }
+    setUri(asset.uri);
+    dispatch(onboardingRequests.uploadLivePhoto({ file: toUploadFile(asset, 'live.jpg') }, {
+      onSuccess: saved => {
+        if (livePhotoNeedsRetake(saved)) toast.show('The face did not match. Retake the photo in good light.', { tone: 'warning' });
+      },
+      onError: onApiError, // FILE_TOO_LARGE / FILE_TYPE_INVALID / KYC_ATTEMPT_LIMIT
+    }));
   };
+  const takePhoto = () => {
+    try {
+      launchCamera(CAMERA_OPTIONS, upload);
+    } catch {
+      toast.show('The camera is not available in this build.', { tone: 'warning' });
+    }
+  };
+  // shortcut: gallery upload for testing on devices only; remove it before go-live (the face match needs a live photo).
+  const pickFromGallery = () => {
+    try {
+      launchImageLibrary(GALLERY_OPTIONS, upload);
+    } catch {
+      toast.show('The gallery is not available in this build.', { tone: 'warning' });
+    }
+  };
+
+  const takenAt = result?.takenAt
+    ? new Date(result.takenAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    : null;
 
   return (
     <ScreenLayout
@@ -62,36 +86,64 @@ const FaceMatchScreen = () => {
       }
       footer={
         <View style={[s.footer, { paddingBottom: rs(12) + (Platform.OS === 'ios' ? insets.bottom : 0) }]}>
-          {matched ? null : <AppText variant="xs" align="center" style={s.muted}>Use photo unlocks when the face match passes</AppText>}
-          <AppButton
-            title="Use photo"
-            variant="primary"
-            disabled={!matched}
-            onPress={() => navigation.navigate(MFI_ROUTES.PERSONAL_DETAILS)}
-          />
-          <Pressable onPress={retake} hitSlop={8} accessibilityRole="button" style={s.retake}>
-            <AppIcon name="refresh" size={16} color={c.white} />
-            <AppText variant="sm" bold tone="inverse">Retake</AppText>
-          </Pressable>
+          {matched ? (
+            <>
+              <AppButton title="Use photo" variant="primary" onPress={() => navigation.replace(nextRoute(file))} />
+              <Pressable onPress={takePhoto} disabled={uploading} hitSlop={8} accessibilityRole="button" style={s.retake}>
+                <AppIcon name="refresh" size={16} color={c.white} />
+                <AppText variant="sm" bold tone="inverse">Retake</AppText>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <AppText variant="xs" align="center" style={s.muted}>
+                {uploading ? 'Checking the face against the Aadhaar photo…' : 'Ask the customer to look at the camera, then blink'}
+              </AppText>
+              <View style={s.actions}>
+                <View style={s.primary}>
+                  <AppButton
+                    title={result ? 'Retake photo' : 'Take photo'}
+                    icon="camera"
+                    variant="primary"
+                    loading={uploading}
+                    onPress={takePhoto}
+                  />
+                </View>
+                <Pressable
+                  onPress={pickFromGallery}
+                  disabled={uploading}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Upload from gallery"
+                  style={[s.gallery, uploading && s.galleryOff]}>
+                  <AppIcon name="image" size={18} color={c.white} />
+                  <AppText variant="caption" bold tone="inverse">Gallery</AppText>
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
       }>
-      <Animated.View style={[s.oval, { transform: [{ scale: pulse }] }]}>
-        {/* Placeholder camera feed (no real camera in the mock). */}
-        <Svg width="70%" height="75%" viewBox="0 0 140 190">
-          <Path d="M10 190c0-48 26-80 60-80s60 32 60 80z" fill="#4B3B52" />
-          <Circle cx="70" cy="66" r="42" fill="#7A6352" />
-        </Svg>
-      </Animated.View>
+      <View style={s.oval}>
+        {uri ? (
+          <Image source={{ uri }} style={s.photo} accessibilityLabel="Live photo" />
+        ) : (
+          <Svg width="70%" height="75%" viewBox="0 0 140 190">
+            <Path d="M10 190c0-48 26-80 60-80s60 32 60 80z" fill="#4B3B52" />
+            <Circle cx="70" cy="66" r="42" fill="#7A6352" />
+          </Svg>
+        )}
+      </View>
 
       <View style={s.chips}>
-        {LIVENESS.map((label, i) =>
-          i < passed ? (
+        {LIVENESS.map(label =>
+          result?.livenessPassed ? (
             <Reveal key={label} distance={6}>
               <StatusChip label={label} tone="success" icon="check" size="lg" solid keepCase />
             </Reveal>
           ) : (
             <View key={label} style={s.chipPending}>
-              <AppIcon name="clock" size={14} color={c.inkMuted} />
+              <AppIcon name={result ? 'x' : 'clock'} size={14} color={c.inkMuted} />
               <AppText variant="caption" bold style={s.muted}>{label}</AppText>
             </View>
           ),
@@ -103,25 +155,33 @@ const FaceMatchScreen = () => {
           <FacePhoto width={64} height={76} tone="warm" />
           <View style={s.score}>
             <AppText variant="caps" style={s.muted}>Face match</AppText>
-            {matched ? (
-              <AnimatedNumber variant="display" num value={MATCH.score} format={n => `${Math.round(n)}%`} style={[s.scoreValue, s.scoreOk]} />
+            {result && !uploading ? (
+              <AnimatedNumber variant="display" num value={result.score} format={n => `${Math.round(n)}%`} style={[s.scoreValue, matched && s.scoreOk]} />
             ) : (
               <AppText variant="display" num style={[s.scoreValue, s.muted]}>--</AppText>
             )}
-            {matched ? (
-              // index 8 = the longest Reveal delay, so "Matched" lands as the count finishes
+            {uploading ? (
+              <AppText variant="xs" style={s.muted}>Checking…</AppText>
+            ) : result ? (
               <Reveal index={8} distance={6}>
-                <StatusChip label="Matched" tone="success" icon="check" size="lg" solid keepCase />
+                <StatusChip
+                  label={matched ? 'Matched' : 'Not matched'}
+                  tone={matched ? 'success' : 'danger'}
+                  icon={matched ? 'check' : 'x'}
+                  size="lg"
+                  solid
+                  keepCase
+                />
               </Reveal>
             ) : (
-              <AppText variant="xs" style={s.muted}>Checking…</AppText>
+              <AppText variant="xs" style={s.muted}>No photo yet</AppText>
             )}
           </View>
           <FacePhoto width={64} height={76} tone="cool" />
         </View>
         <View style={s.captions}>
-          <AppText variant="caption" style={s.muted}>{`Live · ${CAPTURE.time} · ${CAPTURE.accuracy}`}</AppText>
-          <AppText variant="caption" style={s.muted}>{`pass at ${MATCH.pass}+`}</AppText>
+          <AppText variant="caption" style={s.muted}>{takenAt ? `Live · ${takenAt}` : 'Live'}</AppText>
+          <AppText variant="caption" style={s.muted}>{result ? `pass at ${result.pass}+` : ''}</AppText>
           <AppText variant="caption" style={s.muted}>Aadhaar photo</AppText>
         </View>
       </View>

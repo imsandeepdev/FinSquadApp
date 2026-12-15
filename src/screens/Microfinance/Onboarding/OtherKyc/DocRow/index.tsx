@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, ImageURISource, Pressable, View } from 'react-native';
 import { AppIcon, AppText, IconName } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { getStyles } from './styles';
@@ -10,6 +10,8 @@ interface Props {
   meta: string;
   /** Thumbnail of the uploaded photo; without it the document-type icon is shown. */
   uri?: string;
+  /** Thumbnail from the server (needs the token header), when there is no local uri. */
+  source?: ImageURISource;
   /** Status chip under the text. */
   chip?: React.ReactNode;
   /** Button on the right ("Upload"), for a document that is not there yet. */
@@ -21,13 +23,17 @@ interface Props {
 }
 
 /** Document line: thumbnail or type tile, name, detail, status chip with Replace / Remove, optional action. */
-const DocRow: React.FC<Props> = ({ icon, name, meta, uri, chip, action, onReplace, onRemove, divided }) => {
+const DocRow: React.FC<Props> = ({ icon, name, meta, uri, source, chip, action, onReplace, onRemove, divided }) => {
   const { theme: { themeColor: c } } = useTheme();
   const s = getStyles(c);
   return (
     <View style={[s.row, divided && s.divided]}>
       <View style={s.tile}>
-        {uri ? <Image source={{ uri }} style={s.thumb} accessibilityLabel={`${name} photo`} /> : <AppIcon name={icon} size={22} color={c.primaryLightText} />}
+        {uri || source ? (
+          <Image source={uri ? { uri } : source!} style={s.thumb} accessibilityLabel={`${name} photo`} />
+        ) : (
+          <AppIcon name={icon} size={22} color={c.primaryLightText} />
+        )}
       </View>
       <View style={s.text}>
         <AppText variant="sm" bold>{name}</AppText>

@@ -1,19 +1,19 @@
 import { MFI_ROUTES } from '../../../../utils/const';
-import { ACTORS, STAGES, TABS } from '../../const';
+import { ACTORS, STAGES, STEP, TABS } from '../../const';
 import { STAGE_COUNTS, Target } from '../Home/const';
 
 /** One plain sentence per stage: what happens, and what the officer does. */
 export const STAGE_BLURBS: Record<number, string> = {
-  1: 'Capture the customer, verify Aadhaar and photo, run the credit check.',
-  2: 'Fill in the amount, purpose and tenure with the customer and save the application.',
-  3: 'The last step of the group: once the Branch Manager approves it, assign it to a village center.',
-  4: 'Form a group of 4–10, verify every member, take the pledge, finish training and pass the group test (GRT).',
-  5: 'Visit the home and business, note income and expenses, and check what the family can repay.',
-  6: 'Show the loan terms (Key Fact Statement) to the customer and take their OTP and signature.',
-  7: 'The credit team reviews the file and approves, sends back or declines it. You follow the status.',
-  8: 'Operations sets up auto-debit and e-sign, and the group signs the center declaration.',
-  9: 'Finance pays the loan into the customer’s bank account. You confirm the money reached them.',
-  10: 'Collect each instalment at the center meeting, give a receipt and deposit the cash.',
+  [STEP.onboard]: 'Capture the customer, verify Aadhaar and photo, run the credit check.',
+  [STEP.income]: 'Visit the home and business, note income and expenses, and check what the family can repay.',
+  [STEP.apply]: 'Fill in the amount, purpose and tenure with the customer and save the application.',
+  [STEP.center]: 'The last step of the group: once the Branch Manager approves it, assign it to a village center.',
+  [STEP.group]: 'Form a group of 4–10, verify every member, take the pledge, finish training and pass the group test (GRT).',
+  [STEP.confirm]: 'Show the loan terms (Key Fact Statement) to the customer and take their OTP and signature.',
+  [STEP.approval]: 'The credit team reviews the file and approves, sends back or declines it. You follow the status.',
+  [STEP.predisb]: 'Operations sets up auto-debit and e-sign, and the group signs the center declaration.',
+  [STEP.disburse]: 'Finance pays the loan into the customer’s bank account. You confirm the money reached them.',
+  [STEP.repay]: 'Collect each instalment at the center meeting, give a receipt and deposit the cash.',
 };
 
 /** Who is who in the legend (Field + customer is only used by the last stage, so it is not listed). */

@@ -13,18 +13,17 @@ import { STAGES, TOTAL_STAGES, stageProps } from '../../const';
 import { PEOPLE } from '../../mock';
 import PhaseCard from './PhaseCard';
 import StepNode from './StepNode';
-import { AFTER_SEND, GROUP_PASSED, HUB, HubProgress, HubRow, NEXT, PHASES } from './const';
+import { AFTER_SEND, HUB, HubProgress, HubRow, NEXT, PHASES } from './const';
 import { getStyles } from './styles';
 
-const PROGRESS: HubProgress[] = ['apply', 'later', 'ready'];
+const PROGRESS: HubProgress[] = ['income', 'apply', 'later', 'ready'];
 /** Steps 1-6 are the field officer's; the credit, operations and finance teams handle 7-10. */
 const MY_STEPS = 6;
 
 /**
  * S31 application hub = "mission control" for one application. Route params:
- *  - `progress`: 'apply' (default, mockup 134: fill the loan application), 'later' (143: stages 3-4 done or with the BM,
- *    income assessment is the action) or 'ready' (stages 1-5 done, confirm the loan).
- *  - `grt`: 'passed' after the Branch Manager's GRT passed, so stage 4 shows done.
+ *  - `progress`: 'income' (default, right after onboarding: assess the household income), 'apply' (income saved: fill
+ *    the loan application), 'later' (application saved: form the group) or 'ready' (steps 1-5 done, confirm the loan).
  * Rows open their screen; a locked row says which stage to finish first. The primary is always the current stage.
  */
 const ApplicationHubScreen = () => {
@@ -35,13 +34,11 @@ const ApplicationHubScreen = () => {
   const toast = useToast();
   const [afterOpen, setAfterOpen] = useState(false);
 
-  const progress: HubProgress = PROGRESS.includes(route.params?.progress) ? route.params.progress : 'apply';
-  const grtPassed = route.params?.grt === 'passed';
-  const base = HUB[progress];
-  const hub = progress === 'later' && grtPassed ? { ...base, rows: base.rows.map(r => (r.step === 4 ? GROUP_PASSED.row : r.step === 3 ? GROUP_PASSED.center : r)) } : base;
+  const progress: HubProgress = PROGRESS.includes(route.params?.progress) ? route.params.progress : 'income';
+  const hub = HUB[progress];
   const person = PEOPLE.sunita;
   const next = NEXT[progress];
-  const description = progress === 'later' && grtPassed ? 'The group passed its Group Recognition Test (GRT). Record the household income next.' : next.description;
+  const description = next.description;
   const done = hub.rows.filter(r => r.state === 'done').length;
 
   // `pop` returns to the screen when it is already in the stack instead of piling up a second copy.
@@ -65,10 +62,7 @@ const ApplicationHubScreen = () => {
   });
 
   const current = hub.rows.find(r => r.state === 'current') ?? hub.rows[0];
-  const actions: ActionBarAction[] = [
-    ...(progress === 'later' ? [{ label: 'View group', onPress: () => go(hub.rows.find(r => r.step === 4)!) }] : []),
-    { label: next.label, icon: next.icon, onPress: () => go(current) },
-  ];
+  const actions: ActionBarAction[] = [{ label: next.label, icon: next.icon, onPress: () => go(current) }];
 
   return (
     <ScreenLayout
@@ -85,7 +79,7 @@ const ApplicationHubScreen = () => {
           <View style={s.heroText}>
             <AppText variant="h" tone="inverse" numberOfLines={1}>{person.name}</AppText>
             <AppText variant="xs" style={s.muted} numberOfLines={2}>{hub.summary}</AppText>
-            {progress === 'apply' && person.score ? (
+            {progress === 'income' && person.score ? (
               <View style={s.score}>
                 <View style={[s.scoreDot, { backgroundColor: themeColor.cibil[bandOf(person.score).key] }]} />
                 <AppText variant="xs" bold num tone="inverse">{person.score}</AppText>

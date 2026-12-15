@@ -5,7 +5,7 @@ import { ActionBar, AppIcon, AppText, Card, KeyValueList, NextStepCard, ScreenLa
 import { MFI_ROUTES } from '../../../../../utils/const';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { BRANCH_MANAGER } from '../../../mock';
-import { stageProps } from '../../../const';
+import { stageProps, STEP } from '../../../const';
 import { stepLine } from '../../const';
 import AddMembers from '../../AddMembers';
 import MemberRow from '../../MemberRow';
@@ -34,7 +34,7 @@ const GrtResult: React.FC<Props> = ({ group, results }) => {
     <ScreenLayout
       title={`GRT · ${group.name}`}
       subtitle={stepLine(group.centre)}
-      stage={stageProps(4)}
+      stage={stageProps(STEP.group)}
       footer={
         <ActionBar
           hint={`Re-GRT opens ${group.reGrtFrom.replace(/ \d{4}$/, '')}`}

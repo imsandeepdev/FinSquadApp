@@ -6,6 +6,7 @@
  * @format
  */
 
+import { Provider } from 'react-redux';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeProvider } from './src/utils/provider/themeProvider';
@@ -14,22 +15,25 @@ import { ToastProvider } from './src/utils/provider/toastProvider';
 import { DialogProvider } from './src/utils/provider/dialogProvider';
 import { KeyboardProvider } from './src/utils/provider/keyboardProvider';
 import AppNavigator from './src/appNavigator';
+import { store } from './src/reduxSaga/Store';
 
 function App() {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <RoleProvider>
-          <ToastProvider>
-            <DialogProvider>
-              <KeyboardProvider>
-                <AppNavigator />
-              </KeyboardProvider>
-            </DialogProvider>
-          </ToastProvider>
-        </RoleProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <Provider store={store}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <RoleProvider>
+            <ToastProvider>
+              <DialogProvider>
+                <KeyboardProvider>
+                  <AppNavigator />
+                </KeyboardProvider>
+              </DialogProvider>
+            </ToastProvider>
+          </RoleProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </Provider>
   );
 }
 

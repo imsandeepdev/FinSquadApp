@@ -1,85 +1,131 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
-  ActionBar, AppButton, AppIcon, AppText, Callout, Card, OtpInput, ScreenLayout, SegmentedControl, SuccessBurst, Toggle,
+  ActionBar, AppButton, AppIcon, AppText, Callout, Card, OtpInput, ScreenLayout, SegmentedControl, SkeletonList, SuccessBurst, Toggle,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { CUSTOMER, DEMO_OTP, OTP_ATTEMPTS, RESEND_SECONDS, stepSubtitle } from '../const';
+import { hasCode } from '../../../../reduxSaga/Helper/apiHelper';
+import { consentsToSend } from '../../../../reduxSaga/Helper/masterHelper';
+import { isWrongOtp, nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
+import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import { ConsentType } from '../../../../reduxSaga/TypeRequest/masterTypes';
+import { RESEND_SECONDS, stepSubtitle } from '../const';
+import FileGate from '../FileGate';
 import { useCelebrate } from '../hooks';
 import { useCountdown } from '../useCountdown';
 import OnboardingSteps from '../OnboardingSteps';
-import { CONSENTS, ConsentId, LANGUAGES } from './const';
+import { useApiError, useOnboarding } from '../useOnboarding';
+import { LANGUAGES } from './const';
 import { styles } from './styles';
 
 type Phase = 'consent' | 'otp';
 
+/** CONSENT: the 4 consent texts (API 6), mobile OTP (7), verify with the consents (8). */
 const ConsentScreen = () => {
   const navigation = useNavigation<any>();
   const { theme: { themeColor: c } } = useTheme();
   const toast = useToast();
-  const mobile = maskMobile(CUSTOMER.mobile);
+  const onApiError = useApiError();
+  const { dispatch, file, call } = useOnboarding();
+  const texts = useAppSelector(s => s.master.consentTexts);
+  const textsCall = useAppSelector(s => s.master.status.fetchConsentTexts);
+  const languages = useAppSelector(s => s.master.lookups?.languages) ?? LANGUAGES;
+  const otpSent = useAppSelector(s => s.onboarding.otp);
 
   const [phase, setPhase] = useState<Phase>('consent');
   const [language, setLanguage] = useState('en');
   const [reading, setReading] = useState(false);
-  const [open, setOpen] = useState<ConsentId | null>('bureau');
-  const [ticked, setTicked] = useState<Record<ConsentId, boolean>>({ bureau: false, aadhaar: false, terms: false, privacy: false });
+  const [open, setOpen] = useState<ConsentType | null>('bureau_pull');
+  const [ticked, setTicked] = useState<Partial<Record<ConsentType, boolean>>>({});
   const [otp, setOtp] = useState('');
-  const [attemptsLeft, setAttemptsLeft] = useState(OTP_ATTEMPTS);
-  const [wrong, setWrong] = useState(false);
+  const [otpError, setOtpError] = useState<ApiError | null>(null);
   const resend = useCountdown(RESEND_SECONDS);
   const { celebrating, celebrate } = useCelebrate();
 
-  const allTicked = CONSENTS.every(x => ticked[x.id]);
-  const locked = attemptsLeft === 0;
+  // API 6 each time the screen opens: the versions sent with the OTP must be the current ones.
+  useEffect(() => {
+    dispatch(masterRequests.fetchConsentTexts());
+  }, [dispatch]);
+
+  if (!file) return <FileGate title="Consent & OTP" />;
+
+  const mobile = maskMobile(file.customer.mobile);
+  const allTicked = texts.length > 0 && texts.every(t => ticked[t.type]);
+  const locked = hasCode(otpError, 'OTP_LOCKED');
+  const sending = call('sendOtp').loading;
+  const verifying = call('verifyOtp').loading;
 
   const sendOtp = () => {
     setOtp('');
-    setWrong(false);
-    setAttemptsLeft(OTP_ATTEMPTS);
-    resend.restart();
-    setPhase('otp');
-    toast.show(`OTP sent to ${mobile}`);
+    setOtpError(null);
+    dispatch(onboardingRequests.sendOtp(undefined, {
+      onSuccess: r => {
+        resend.restart(r.resendAfterSec);
+        setPhase('otp');
+        toast.show(`OTP sent to ${r.sentTo}`);
+      },
+      onError: e => {
+        // OTP_COOLDOWN: one was sent moments ago; the agent can type it.
+        if (hasCode(e, 'OTP_COOLDOWN') && otpSent) setPhase('otp');
+        onApiError(e);
+      },
+    }));
   };
 
   const verify = () => {
-    if (otp === DEMO_OTP) {
-      celebrate(() => {
-        toast.show('Consent saved');
-        navigation.popTo(MFI_ROUTES.CUSTOMER_ONBOARDING, undefined, { merge: true });
-      });
-      return;
-    }
-    setWrong(true);
-    setAttemptsLeft(n => n - 1);
+    dispatch(onboardingRequests.verifyOtp(
+      { otp, consents: consentsToSend(texts), language, readAloud: reading },
+      {
+        onSuccess: saved => celebrate(() => {
+          toast.show('Consent saved');
+          navigation.replace(nextRoute(saved));
+        }),
+        onError: e => {
+          if (isWrongOtp(e) || hasCode(e, 'OTP_LOCKED')) {
+            setOtpError(e);
+            return;
+          }
+          if (hasCode(e, 'CONSENT_VERSION_STALE', 'CONSENT_REQUIRED')) {
+            // The texts were reloaded (saga); the customer hears and ticks them again.
+            setTicked({});
+            setPhase('consent');
+          }
+          onApiError(e);
+        },
+      },
+    ));
   };
 
-  const errorText = locked
-    ? 'Too many wrong tries. Send a new OTP.'
-    : `That OTP is not correct. ${attemptsLeft} ${attemptsLeft === 1 ? 'try' : 'tries'} left.`;
+  const errorText = otpError
+    ? otpError.triesLeft !== undefined && !locked
+      ? `That OTP is not correct. ${otpError.triesLeft} ${otpError.triesLeft === 1 ? 'try' : 'tries'} left.`
+      : otpError.message
+    : '';
 
   return (
     <ScreenLayout
       title="Consent & OTP"
-      subtitle={stepSubtitle(CUSTOMER.name)}
+      subtitle={stepSubtitle(file.customer.name)}
       banner={<OnboardingSteps current={1} />}
       footer={
         phase === 'consent' ? (
           <ActionBar
             hint={allTicked ? 'Needs internet' : 'Needs internet · all four must be ticked'}
-            actions={[{ label: `Send OTP to ${mobile}`, icon: 'send', disabled: !allTicked, onPress: sendOtp }]}
+            actions={[{ label: `Send OTP to ${mobile}`, icon: 'send', disabled: !allTicked, loading: sending, onPress: sendOtp }]}
           />
         ) : (
           <ActionBar
-            next="Back to Customer onboarding"
+            next="Aadhaar KYC next"
             hint={locked ? 'Too many wrong tries · send a new OTP' : 'Needs internet · 6 digits'}
             actions={[
               { label: 'Change consent', onPress: () => setPhase('consent') },
-              { label: 'Verify OTP', disabled: otp.length < 6 || locked || celebrating, onPress: verify },
+              { label: 'Verify OTP', disabled: otp.length < 6 || locked || celebrating, loading: verifying, onPress: verify },
             ]}
           />
         )
@@ -88,47 +134,58 @@ const ConsentScreen = () => {
         <>
           <View style={styles.langRow}>
             <View style={styles.seg}>
-              <SegmentedControl options={LANGUAGES} value={language} onChange={setLanguage} />
+              <SegmentedControl options={languages} value={language} onChange={setLanguage} />
             </View>
             <AppButton
               title={reading ? 'Stop' : 'Read aloud'}
               icon="volume"
               variant="secondary"
               onPress={() => {
-                if (!reading) toast.show('Reading the consent aloud (demo)', { tone: 'info', icon: 'volume' });
+                if (!reading) toast.show('Reading the consent aloud', { tone: 'info', icon: 'volume' });
                 setReading(r => !r);
               }}
             />
           </View>
-          {language === 'hi' ? (
-            <Callout tone="info" description="Hindi consent text comes from the legal team. The English text is shown until it is added." />
-          ) : null}
-          {CONSENTS.map(consent => {
-            const expanded = open === consent.id;
-            return (
-              <Card key={consent.id} padded={false}>
-                <View style={styles.consentRow}>
-                  <View style={styles.tick}>
-                    <Toggle
-                      label={consent.title}
-                      description="Customer agrees"
-                      tag={consent.version}
-                      value={ticked[consent.id]}
-                      onValueChange={v => setTicked(t => ({ ...t, [consent.id]: v }))}
-                    />
+          {!texts.length ? (
+            textsCall?.error ? (
+              <Callout
+                tone="danger"
+                icon="xCircle"
+                title="Could not load the consent text"
+                description={textsCall.error.message}
+                action={{ label: 'Retry', onPress: () => dispatch(masterRequests.fetchConsentTexts()) }}
+              />
+            ) : (
+              <SkeletonList count={4} avatar={false} />
+            )
+          ) : (
+            texts.map(consent => {
+              const expanded = open === consent.type;
+              return (
+                <Card key={consent.type} padded={false}>
+                  <View style={styles.consentRow}>
+                    <View style={styles.tick}>
+                      <Toggle
+                        label={consent.title}
+                        description="Customer agrees"
+                        tag={consent.version}
+                        value={!!ticked[consent.type]}
+                        onValueChange={v => setTicked(t => ({ ...t, [consent.type]: v }))}
+                      />
+                    </View>
+                    <Pressable
+                      onPress={() => setOpen(expanded ? null : consent.type)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${expanded ? 'Hide' : 'Read'} ${consent.title} text`}
+                      style={styles.chevron}>
+                      <AppIcon name={expanded ? 'chevDown' : 'chevRight'} size={18} color={c.textSubtle} />
+                    </Pressable>
                   </View>
-                  <Pressable
-                    onPress={() => setOpen(expanded ? null : consent.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${expanded ? 'Hide' : 'Read'} ${consent.title} text`}
-                    style={styles.chevron}>
-                    <AppIcon name={expanded ? 'chevDown' : 'chevRight'} size={18} color={c.textSubtle} />
-                  </Pressable>
-                </View>
-                {expanded ? <AppText variant="xs" style={styles.text}>{consent.text}</AppText> : null}
-              </Card>
-            );
-          })}
+                  {expanded ? <AppText variant="xs" style={styles.text}>{consent.text}</AppText> : null}
+                </Card>
+              );
+            })
+          )}
           <View style={styles.note}>
             <AppIcon name="shield" size={14} color={c.textMuted} />
             <AppText variant="caption" tone="muted">Text, version and language are stored with the OTP</AppText>
@@ -139,13 +196,13 @@ const ConsentScreen = () => {
           <Card>
             <View style={styles.otpHead}>
               <AppText variant="h2">Enter the OTP</AppText>
-              <AppText variant="xs" tone="muted">{`Sent to ${mobile}. Ask ${CUSTOMER.name} to read out the 6 digits.`}</AppText>
+              <AppText variant="xs" tone="muted">{`Sent to ${otpSent?.sentTo ?? mobile}. Ask ${file.customer.name} to read out the 6 digits.`}</AppText>
             </View>
             <View style={styles.otp}>
               <OtpInput
                 value={otp}
-                onChange={v => { setOtp(v); setWrong(false); }}
-                state={celebrating ? 'success' : wrong ? 'error' : 'default'}
+                onChange={v => { setOtp(v); if (!locked) setOtpError(null); }}
+                state={celebrating ? 'success' : otpError ? 'error' : 'default'}
                 autoFocus
               />
             </View>
@@ -155,7 +212,7 @@ const ConsentScreen = () => {
                 <AppText variant="sm" bold tone="success">OTP verified</AppText>
               </View>
             ) : null}
-            {wrong ? (
+            {otpError ? (
               <View style={styles.error}>
                 <AppIcon name="xCircle" size={16} color={c.tone.danger.fg} />
                 <AppText variant="xs" bold tone="danger" style={styles.errorText}>{errorText}</AppText>
@@ -166,7 +223,7 @@ const ConsentScreen = () => {
                 {resend.left > 0 ? `Resend OTP in ${resend.label}` : 'Did not get it?'}
               </AppText>
               <Pressable
-                disabled={resend.left > 0}
+                disabled={resend.left > 0 || sending}
                 onPress={sendOtp}
                 accessibilityRole="button"
                 style={resend.left > 0 && styles.resendOff}>
@@ -178,7 +235,7 @@ const ConsentScreen = () => {
             tone="neutral"
             icon="shieldCheck"
             title="All four consents ticked"
-            description={`${CONSENTS.map(x => x.title).join(' · ')}. Text, version and language are stored with the OTP.`}
+            description={`${texts.map(x => x.title).join(' · ')}. Text, version and language are stored with the OTP.`}
           />
         </>
       )}

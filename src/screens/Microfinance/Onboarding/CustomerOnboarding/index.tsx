@@ -1,52 +1,93 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, AppButton, AppIcon, AppText, Card, NextStepCard, ProgressAvatar, ScreenLayout, SectionCard, StatusChip, Timeline,
+  ActionBar, AppIcon, AppText, Card, IconName, NextStepCard, ProgressAvatar, ScreenLayout, SectionCard, StatusChip, Timeline,
 } from '../../../../components';
+import { TimelineStatus } from '../../../../components/Timeline';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { CUSTOMER, stepSubtitle } from '../const';
-import { CONSENT_STEP, FACTS, JOURNEY, STEPS } from './const';
+import { nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
+import { StepStatus } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
+import { STEP, TABS, goToTab } from '../../const';
+import { stepSubtitle } from '../const';
+import FileGate from '../FileGate';
+import { useApiError, useOnboarding } from '../useOnboarding';
 import JourneyChain from './JourneyChain';
 import { styles } from './styles';
 
+const STEP_STATUS: Record<StepStatus, TimelineStatus> = {
+  done: 'done', current: 'current', pending: 'pending', failed: 'failed', blocked: 'locked',
+};
+
+const at = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : undefined;
+
+/**
+ * CUSTOMER_ONBOARDING: one customer's whole file (GET /mobile/customers/:id), refreshed on every visit.
+ * Opened with route param `customerId` from the list, or for the customer already open.
+ */
 const CustomerOnboardingScreen = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { theme: { themeColor: c } } = useTheme();
-  const toast = useToast();
-  const done = STEPS.filter(step => step.status === 'done').length;
-  const facts = [{ icon: 'phone' as const, text: maskMobile(CUSTOMER.mobile) }, ...FACTS];
+  const onApiError = useApiError();
+  const { dispatch, file, customerId, call } = useOnboarding();
+  const id: number | null = route.params?.customerId ?? customerId;
+  const loading = call('getCustomer');
+
+  const load = useCallback(() => {
+    if (id !== null) dispatch(onboardingRequests.getCustomer(id, { onError: onApiError }));
+  }, [id, dispatch, onApiError]);
+  useFocusEffect(load);
+
+  // Until the requested customer's file is here (the store may still hold the previous one).
+  if (!file || (id !== null && file.customer.id !== id)) {
+    return <FileGate title="Customer onboarding" loading={loading.loading || id !== null} error={loading.error} onRetry={load} />;
+  }
+
+  const { customer, nextAction, otherKyc, application } = file;
+  const facts: { icon: IconName; text: string }[] = [
+    { icon: 'phone', text: maskMobile(customer.mobile) },
+    { icon: 'idcard', text: otherKyc?.voterId ? `Voter ID XXX${otherKyc.voterId.slice(-4)}` : 'Voter ID next' },
+    { icon: 'calendar', text: `${customer.dobLabel} · ${customer.age}` },
+    { icon: 'mapPin', text: `${customer.pin} · ${customer.village}` },
+  ];
 
   return (
     <ScreenLayout
       title="Customer onboarding"
-      subtitle={stepSubtitle(`${CUSTOMER.name} · ${CUSTOMER.id}`)}
-      headerRight={[{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) }, { icon: 'more', onPress: () => toast.show('More options coming soon', { tone: 'info' }) }]}
+      subtitle={stepSubtitle(`${customer.name} · ${customer.customerNo}`)}
+      headerRight={[{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER, { edit: true }) }]}
       footer={
         <ActionBar
-          next="Step 3 of 6 · Aadhaar KYC & live photo"
-          hint="Needs internet · the OTP goes to the Aadhaar mobile"
-          actions={[{ label: 'Verify Aadhaar', icon: 'fingerprint', onPress: () => navigation.navigate(MFI_ROUTES.AADHAAR_KYC) }]}
+          next={nextAction ? `Step ${file.doneCount + 1} of ${file.totalSteps}` : undefined}
+          hint={nextAction?.hint}
+          actions={[
+            nextAction
+              ? { label: nextAction.text, icon: 'arrowRight', onPress: () => navigation.navigate(nextRoute(file)) }
+              : { label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) },
+          ]}
         />
       }>
       <NextStepCard
-        title="Verify the customer's Aadhaar"
-        description="Step 3 of 6: check her identity (KYC = Know Your Customer) with Aadhaar, then take a live photo for the face match."
-        progress={{ done, total: STEPS.length, label: `${done} of ${STEPS.length} onboarding steps done` }}
+        state={nextAction ? 'now' : 'done'}
+        title={nextAction?.text ?? (file.eligibilityStatus === 'Not Eligible' ? 'Not eligible for a loan' : 'Onboarding finished')}
+        description={nextAction?.hint ?? file.creditCheck?.description ?? undefined}
+        progress={{ done: file.doneCount, total: file.totalSteps, label: file.progress }}
       />
       <Card>
         <View style={styles.head}>
-          <ProgressAvatar name={CUSTOMER.name} step={1} size={56} />
+          <ProgressAvatar name={customer.name} step={1} size={56} />
           <View style={styles.headText}>
-            <AppText variant="h" numberOfLines={1}>{CUSTOMER.name}</AppText>
+            <AppText variant="h" numberOfLines={1}>{customer.name}</AppText>
             <AppText variant="xs" tone="muted" num numberOfLines={1}>
-              {`${CUSTOMER.id} · ${CUSTOMER.village} · ${CUSTOMER.capturedOn}`}
+              {`${customer.customerNo} · ${customer.village} · ${at(customer.capturedAt) ?? ''}`}
             </AppText>
           </View>
-          <StatusChip label="KYC" tone="info" icon="activity" />
+          <StatusChip label={customer.kycStatus === 'VERIFIED' ? 'KYC verified' : 'KYC'} tone={customer.kycStatus === 'VERIFIED' ? 'success' : 'info'} icon="activity" />
         </View>
         <View style={styles.facts}>
           {facts.map(f => (
@@ -57,19 +98,25 @@ const CustomerOnboardingScreen = () => {
           ))}
         </View>
         <View style={styles.chain}>
-          <JourneyChain items={JOURNEY} />
+          <JourneyChain
+            items={[
+              { label: 'Customer', id: customer.customerNo, sub: 'KYC', current: !application },
+              { label: 'Application', id: application?.applicationNo ?? 'Not yet', sub: application?.status ?? `stage ${STEP.apply}`, current: !!application },
+              { label: 'Group', id: 'Not yet', sub: 'GRT' },
+              { label: 'Loan', id: 'Not yet', sub: 'disbursal' },
+            ]}
+          />
         </View>
       </Card>
 
-      <SectionCard title="Onboarding" icon="activity" titleStyle="bold" meta={`${done} of ${STEPS.length} done`}>
+      <SectionCard title="Onboarding" icon="activity" titleStyle="bold" meta={`${file.doneCount} of ${file.totalSteps} done`}>
         <Timeline
-          items={STEPS.map((step, i) =>
-            step.status === 'current'
-              ? { ...step, right: <StatusChip label="Now" tone="info" icon="activity" size="sm" /> }
-              : i === CONSENT_STEP
-                ? { ...step, right: <AppButton variant="ghost" size="sm" title="Review" onPress={() => navigation.navigate(MFI_ROUTES.CONSENT)} /> }
-                : step,
-          )}
+          items={file.steps.map(step => ({
+            title: step.title,
+            subtitle: at(step.at),
+            status: STEP_STATUS[step.status],
+            right: step.status === 'current' ? <StatusChip label="Now" tone="info" icon="activity" size="sm" /> : undefined,
+          }))}
         />
       </SectionCard>
     </ScreenLayout>

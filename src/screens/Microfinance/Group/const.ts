@@ -1,5 +1,5 @@
 import { PEOPLE, Person } from '../mock';
-import { TOTAL_STAGES } from '../const';
+import { STEP, TOTAL_STAGES } from '../const';
 
 export type Role = 'Leader' | 'Secretary' | 'Member';
 
@@ -20,7 +20,7 @@ const member = (p: Person, role: Role, cbPending?: boolean): GroupMember => ({
 
 export const CGT_SESSIONS = 3;
 
-/** The demo group of stage 4, shared by Group, GroupPledge, GrtRequest and GrtConduct. */
+/** The demo group of the group stage (5), shared by Group, GroupPledge, GrtRequest and GrtConduct. */
 export const LAXMI = {
   name: 'Laxmi JLG-2',
   center: 'Rampur Center 04',
@@ -69,8 +69,8 @@ export const GRT_TIMES = Array.from({ length: 11 }, (_, i) => {
   return `${String(h % 12 || 12).padStart(2, '0')}:00 ${h < 12 ? 'AM' : 'PM'}`;
 });
 
-/** Header subtitle of every stage-4 screen: "Step 4 of 10 · Rampur Center 04". */
-export const stepLine = (context: string) => `Step 4 of ${TOTAL_STAGES} · ${context}`;
+/** Header subtitle of every group-stage screen: "Step 5 of 10 · Rampur Center 04". */
+export const stepLine = (context: string) => `Step ${STEP.group} of ${TOTAL_STAGES} · ${context}`;
 
 /** A GRT must fall after tomorrow and within 15 days of CGT 3: 31 Oct to 13 Nov. */
 export const GRT_WINDOW = { min: new Date(2026, 9, 31), max: new Date(2026, 10, 13) };

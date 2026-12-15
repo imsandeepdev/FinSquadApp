@@ -5,7 +5,7 @@ import { INCOME_CAP, MAX_DPD, MAX_LENDERS, MFI_DEBT_CAP, OBLIGATION_CAP, SCENARI
 import { assess } from '../../Income/IncomeAssessment/utils';
 
 const sunita = PEOPLE.sunita;
-// Same assessment the field officer saved on stage 5, so the numbers cannot drift apart.
+// Same assessment the field officer saved in the income assessment (step 2), so the numbers cannot drift apart.
 const r = assess({ ...SCENARIOS.eligible, applied: DEMO_LOAN.amount });
 
 export const SUMMARY = {

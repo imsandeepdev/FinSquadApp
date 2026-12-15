@@ -1,35 +1,55 @@
-import { StyleSheet } from 'react-native';
-import type { ReactTestInstance } from 'react-test-renderer';
-import { App, launch } from './helpers/flow';
+import { App, fake, launch } from './helpers/flow';
 import * as roleProvider from '../src/utils/provider/roleProvider';
 import { MFI_ROUTES as R } from '../src/utils/const';
+import { getAuthToken } from '../src/reduxSaga/Config';
+import { store } from '../src/reduxSaga/Store';
 
 jest.useFakeTimers();
 
-const EMAIL = 'name@loansetu.in';
-const GOOD = 'rakesh.verma@loansetu.in';
+const MOBILE = '10-digit mobile';
 
-/** Fills the form like a user, taps Log in and lets the ~700 ms mock API answer. */
-const logIn = async (app: App, password: string, email = GOOD) => {
-  await app.type(EMAIL, email);
+/** Fills the form like a user and taps Log in; the fake API answers inside the tap. */
+const logIn = async (app: App, password: string, mobile = fake.AGENT.mobile) => {
+  await app.type(MOBILE, mobile);
   await app.type('Password', password);
   await app.press('Log in');
-  await app.wait(800);
 };
 
 describe('flow: Splash and Login', () => {
-  test('Splash hands over to Login', async () => {
+  test('Splash with no saved session hands over to Login', async () => {
     const app = await launch('Splash');
     app.expectRoute('Login');
     expect(app.see('Welcome back')).toBe(true);
     await app.unmount();
   });
 
-  test('right credentials land on Home', async () => {
+  test('Splash with a saved, valid token checks it with /mobile/me and opens Home', async () => {
+    const app = await launch('Splash', undefined, { savedToken: true });
+    expect(fake.calls.map(c => `${c.method} ${c.path}`)).toEqual(['GET /mobile/me', 'GET /mobile/lookups']);
+    app.expectRoute('Home');
+    await app.unmount();
+  });
+
+  test('Splash with an expired token (401 TOKEN_INVALID) clears it and opens Login', async () => {
+    const app = await launch('Splash', undefined, {
+      savedToken: true,
+      setup: () => fake.api().failNext.set('GET /mobile/me', [401, { error: 'invalid or expired token', code: 'TOKEN_INVALID' }]),
+    });
+    app.expectRoute('Login');
+    expect(getAuthToken()).toBeNull();
+    await app.unmount();
+  });
+
+  test('right credentials land on Home, with the token saved and the lookups loaded', async () => {
     const app = await launch('Login');
-    await logIn(app, 'secret1');
+    await logIn(app, fake.AGENT.password);
     app.expectRoute('Home');
     expect(app.see('Loan lifecycle')).toBe(true);
+    expect(getAuthToken()).toMatch(/^tok-/);
+    const login = fake.calls.find(c => c.path === '/mobile/auth/login')!;
+    expect(login.body).toMatchObject({ mobile: fake.AGENT.mobile, deviceId: 'test-device-id', platform: 'ios' });
+    expect(login.auth).toBeUndefined();
+    expect(store.getState().master.lookups).not.toBeNull();
     await app.unmount();
   });
 
@@ -43,119 +63,115 @@ describe('flow: Splash and Login', () => {
     await app.unmount();
   });
 
-  test('every demo role card has the same height, so Branch Manager is not taller', async () => {
+  test('there is no role picker: the role comes from the server', async () => {
     const app = await launch('Login');
-    const cardHeight = (label: string) => {
-      const text = app.tree.root.findAll(n => (n.children as unknown[]).includes(label))[0];
-      for (let n: ReactTestInstance | null = text; n; n = n.parent) {
-        const h = StyleSheet.flatten(n.props.style)?.height;
-        if (typeof h === 'number' && h > 60) {
-          return h; // the card, not the 2-line label box
-        }
-      }
-      return undefined;
-    };
-    const heights = ['Field Officer', 'Credit Officer', 'Branch Manager'].map(cardHeight);
-    expect(heights[0]).toBeGreaterThan(60);
-    expect(new Set(heights).size).toBe(1);
+    ['Field Officer', 'Credit Officer', 'Branch Manager', 'sign in as'].forEach(t => expect(app.see(t)).toBe(false));
     await app.unmount();
   });
 
-  test('Log in stays disabled until both fields are filled', async () => {
+  test('Log in stays disabled until a 10-digit mobile and a password are filled', async () => {
     const app = await launch('Login');
     await expect(app.press('Log in')).rejects.toThrow('disabled');
-    await app.type(EMAIL, GOOD);
+    await app.type(MOBILE, '98100');
+    await app.type('Password', 'x');
     await expect(app.press('Log in')).rejects.toThrow('disabled');
+    await app.type(MOBILE, fake.AGENT.mobile);
+    await app.press('Log in');
     await app.unmount();
   });
 
-  test('an email without @ asks for the full email and does not count as an attempt', async () => {
+  test('a mobile not starting 6-9 is caught on the phone and never sent', async () => {
     const app = await launch('Login');
-    await logIn(app, 'secret1', 'rakesh');
+    await logIn(app, 'secret1', '1234567890');
     app.expectRoute('Login');
-    expect(app.see('Enter the full email your branch gave you.')).toBe(true);
-    expect(app.see('Email or password is incorrect.')).toBe(false);
+    expect(app.see('A mobile number starts with 6, 7, 8 or 9.')).toBe(true);
+    expect(fake.calls).toHaveLength(0);
     await app.unmount();
   });
 
-  test('wrong password shows the plain error, no codes', async () => {
+  test('wrong password shows the server message with the attempts left, no codes', async () => {
     const app = await launch('Login');
     await logIn(app, 'wrong');
     app.expectRoute('Login');
-    expect(app.see('Email or password is incorrect.')).toBe(true);
+    expect(app.see('Mobile number or password is incorrect · 2 attempt(s) left')).toBe(true);
     expect(app.text()).not.toMatch(/401|INVALID|RATE_LIMITED/);
     // typing again clears the message
     await app.type('Password', 'secret1');
-    expect(app.see('Email or password is incorrect.')).toBe(false);
+    expect(app.see('Mobile number or password is incorrect')).toBe(false);
     await app.unmount();
   });
 
-  test('3 wrong attempts lock Log in with a 15 minute countdown, then it unlocks', async () => {
+  test('the server locks after 3 misses (429 RATE_LIMITED): retryAfterSec counts down, then Log in works', async () => {
     const app = await launch('Login');
     for (let i = 0; i < 3; i++) {
       expect(app.see('Too many login attempts')).toBe(false);
       await logIn(app, 'wrong');
     }
     expect(app.see('Too many login attempts')).toBe(true);
-    expect(app.see('Try again in 15 minutes.')).toBe(true);
     expect(app.see('15:00')).toBe(true);
 
-    await app.type('Password', 'secret1');
+    await app.type('Password', fake.AGENT.password);
     await expect(app.press('Log in')).rejects.toThrow('disabled');
 
     await app.wait(1000);
     expect(app.see('14:59')).toBe(true);
-    await app.wait(61 * 1000);
-    expect(app.see('13:58')).toBe(true);
-
-    await app.wait(14 * 60 * 1000);
+    await app.wait(15 * 60 * 1000);
     expect(app.see('Too many login attempts')).toBe(false);
+    fake.api().loginMisses = 0; // the server's own window has passed too
     await app.press('Log in');
-    await app.wait(800);
     app.expectRoute('Home');
     await app.unmount();
   });
 
-  describe('demo role chooser', () => {
-    afterEach(() => jest.restoreAllMocks());
-
-    const chosenRole = async (pick?: string) => {
-      const real = roleProvider.useRole;
-      const seen: string[] = [];
-      jest.spyOn(roleProvider, 'useRole').mockImplementation(() => {
-        const r = real();
-        return { ...r, setRole: next => { seen.push(next); r.setRole(next); } };
-      });
-      const app = await launch('Login');
-      if (pick) {
-        await app.press(pick);
-      }
-      await logIn(app, 'secret1');
-      app.expectRoute('Home');
-      await app.unmount();
-      return seen;
-    };
-
-    test('Field Officer is the default', async () => {
-      expect(await chosenRole()).toEqual(['FIELD_OFFICER']);
-    });
-    test.each([
-      ['Credit Officer', 'CREDIT_OFFICER'],
-      ['Branch Manager', 'BRANCH_MANAGER'],
-      ['Field Officer', 'FIELD_OFFICER'],
-    ])('picking %s signs in as %s', async (label, role) => {
-      expect(await chosenRole(label)).toEqual([role]);
-    });
+  test('no network: a plain message, still on Login', async () => {
+    const app = await launch('Login');
+    fake.api().failNext.set('POST /mobile/auth/login', 'network');
+    await logIn(app, fake.AGENT.password);
+    app.expectRoute('Login');
+    expect(app.see('Could not reach LoanSetu')).toBe(true);
+    await app.unmount();
   });
 
-  test('Profile > Log out returns to Login', async () => {
+  test('first login asks for a new password (change-password with the changeToken), then opens Home', async () => {
+    const app = await launch('Login');
+    await logIn(app, fake.NEW_AGENT.password, fake.NEW_AGENT.mobile);
+    app.expectRoute('Login');
+    expect(app.see('Set a new password')).toBe(true);
+    await app.type('At least 8 characters', 'MyOwnPass#1');
+    await app.press('Save password');
+    const change = fake.calls.find(c => c.path === '/mobile/auth/change-password')!;
+    expect(change.auth).toBe('Bearer chg-1');
+    expect(change.body).toEqual({ oldPassword: fake.NEW_AGENT.password, newPassword: 'MyOwnPass#1' });
+    app.expectRoute('Home');
+    await app.unmount();
+  });
+
+  test('the role from the server ("Field Officer") is the app role', async () => {
+    const real = roleProvider.useRole;
+    const seen: string[] = [];
+    jest.spyOn(roleProvider, 'useRole').mockImplementation(() => {
+      const r = real();
+      return { ...r, setRole: next => { seen.push(next); r.setRole(next); } };
+    });
+    const app = await launch('Login');
+    await logIn(app, fake.AGENT.password);
+    expect(seen).toEqual(['FIELD_OFFICER']);
+    jest.restoreAllMocks();
+    await app.unmount();
+  });
+
+  test('Profile shows the agent from /mobile/me; Log out calls the API, clears the token and returns to Login', async () => {
     const app = await launch(R.PROFILE);
+    expect(fake.calls.map(c => c.path)).toContain('/mobile/me');
+    expect(app.see('Pinky Sharma')).toBe(true);
+    expect(app.see('Field Officer · Lucknow Branch (LKO01)')).toBe(true);
     await app.press('Log out');
     expect(app.see('Log out?')).toBe(true); // custom confirm dialog
     app.expectRoute(R.PROFILE);
     await app.press('Log out', { exact: true });
+    expect(fake.calls.map(c => c.path)).toContain('/mobile/auth/logout');
+    expect(getAuthToken()).toBeNull();
     app.expectRoute('Login');
-    jest.restoreAllMocks();
     await app.unmount();
   });
 });

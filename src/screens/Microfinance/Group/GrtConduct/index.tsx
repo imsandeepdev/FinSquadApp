@@ -8,7 +8,7 @@ import { MFI_ROUTES } from '../../../../utils/const';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { BRANCH_MANAGER } from '../../mock';
-import { stageProps } from '../../const';
+import { stageProps, STEP } from '../../const';
 import { inStack, useCelebrate } from '../../Onboarding/hooks';
 import MemberRow from '../MemberRow';
 import GrtResult from './GrtResult';
@@ -49,8 +49,8 @@ const GrtConductScreen = () => {
     if (made) resolveGrt(made.id, passes);
     return passes
       ? celebrate(() => {
-          toast.show(made ? `GRT passed · ${group.name} waits for the Branch Manager’s approval` : `GRT passed · ${group.name} is ready for income assessment`, { tone: 'success' });
-          if (fromHub) navigation.popTo(MFI_ROUTES.APPLICATION_HUB, { progress: 'later', grt: 'passed' }, { merge: true });
+          toast.show(made ? `GRT passed · ${group.name} waits for the Branch Manager’s approval` : `GRT passed · ${group.name} is ready for loan confirmation`, { tone: 'success' });
+          if (fromHub) navigation.popTo(MFI_ROUTES.APPLICATION_HUB, { progress: 'ready' }, { merge: true });
           else navigation.popTo(MFI_ROUTES.GRT_REQUESTS, made ? { group: made.id } : undefined, { merge: true });
         })
       : setSubmitted(true);
@@ -65,7 +65,7 @@ const GrtConductScreen = () => {
       <ScreenLayout
         title={`GRT · ${group.name}`}
         subtitle={`${BRANCH_MANAGER.name} · Branch Manager view`}
-        stage={stageProps(4)}
+        stage={stageProps(STEP.group)}
         footer={
           <ActionBar
             next={passes ? (fromHub ? 'Back to the application hub' : made ? 'Back to GRT requests · approve the group' : 'Back to GRT requests') : undefined}

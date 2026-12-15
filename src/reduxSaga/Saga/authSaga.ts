@@ -1,0 +1,110 @@
+import { call, put, select, takeLatest, takeLeading } from 'redux-saga/effects';
+import { navigationRef } from '../../appNavigator/navigationService';
+import { NAVIGATE_NAME } from '../../utils/const';
+import { loadAuthToken, saveAuthToken } from '../Config';
+import { getDeviceFields, isLoginSuccess } from '../Helper/authHelper';
+import { authApi } from '../Request/authApi';
+import { authActions, authRequests, sessionCleared, sessionExpired } from '../Slice/authSlice';
+import { masterRequests } from '../Slice/masterSlice';
+import type { RootState } from '../Store';
+import { ApiRequestAction } from '../TypeRequest';
+import {
+  ChangePasswordBody,
+  DeviceFields,
+  LoginCredentials,
+  LoginResponse,
+  MeResponse,
+} from '../TypeRequest/authTypes';
+import { clientError, runApi } from './apiSaga';
+
+const resetToLogin = () => {
+  if (navigationRef.isReady()) navigationRef.reset({ index: 0, routes: [{ name: NAVIGATE_NAME.LOGIN }] });
+};
+
+function* clearSession() {
+  yield call(saveAuthToken, null);
+  yield put(sessionCleared());
+}
+
+/** Login and password change answer the same way: a token, or a request to change the password. */
+function* handleLoginResponse(res: LoginResponse) {
+  if (isLoginSuccess(res)) {
+    yield call(saveAuthToken, res.token);
+    yield put(authActions.loggedIn(res.user));
+  } else {
+    yield put(authActions.passwordChangeRequired(res.changeToken));
+  }
+}
+
+function* login(action: ApiRequestAction<LoginCredentials, LoginResponse>) {
+  yield* runApi(authActions, 'login', action.meta, function* () {
+    const device: DeviceFields = yield call(getDeviceFields);
+    const res: LoginResponse = yield call(authApi.login, { ...action.payload, ...device });
+    yield* handleLoginResponse(res);
+    return res;
+  });
+}
+
+function* changePassword(action: ApiRequestAction<ChangePasswordBody, LoginResponse>) {
+  yield* runApi(authActions, 'changePassword', action.meta, function* () {
+    const changeToken: string | null = yield select((s: RootState) => s.auth.changeToken);
+    if (!changeToken) throw clientError('NO_CHANGE_TOKEN', 'Please log in again to set your password.');
+    const res: LoginResponse = yield call(authApi.changePassword, action.payload, changeToken);
+    yield* handleLoginResponse(res);
+    return res;
+  });
+}
+
+function* fetchMe(action: ApiRequestAction<void, MeResponse>) {
+  yield* runApi(authActions, 'fetchMe', action.meta, function* () {
+    const res: MeResponse = yield call(authApi.me);
+    yield put(authActions.userLoaded(res.user));
+    return res;
+  });
+}
+
+function* restoreSession(action: ApiRequestAction<void, MeResponse | null>) {
+  yield* runApi(authActions, 'restoreSession', action.meta, function* () {
+    try {
+      const token: string | null = yield call(loadAuthToken);
+      if (!token) return null;
+      const res: MeResponse = yield call(authApi.me);
+      yield put(authActions.loggedIn(res.user));
+      return res;
+    } finally {
+      yield put(authActions.sessionChecked());
+    }
+  });
+}
+
+function* logout(action: ApiRequestAction<void, unknown>) {
+  yield* runApi(authActions, 'logout', action.meta, function* () {
+    try {
+      yield call(authApi.logout);
+    } catch {
+      // Offline or token already gone: still log out on this phone.
+    }
+    yield* clearSession();
+    return null;
+  });
+}
+
+/** The doc: dropdown lookups (3) load once after login, for every form. */
+function* loadLookups() {
+  yield put(masterRequests.fetchLookups());
+}
+
+function* onSessionExpired() {
+  yield* clearSession();
+  yield call(resetToLogin);
+}
+
+export default function* authSaga() {
+  yield takeLeading(authRequests.login.type, login);
+  yield takeLeading(authRequests.changePassword.type, changePassword);
+  yield takeLatest(authRequests.fetchMe.type, fetchMe);
+  yield takeLeading(authRequests.restoreSession.type, restoreSession);
+  yield takeLeading(authRequests.logout.type, logout);
+  yield takeLeading(sessionExpired.type, onSessionExpired);
+  yield takeLatest(authActions.loggedIn.type, loadLookups);
+}

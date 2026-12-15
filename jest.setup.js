@@ -20,6 +20,23 @@ jest.mock('react-native-device-info', () => {
     getSystemVersion: jest.fn(() => '18.3'),
     getVersion: jest.fn(() => '2.4.0'),
     getBuildNumber: jest.fn(() => '42'),
+    getUniqueId: jest.fn(() => Promise.resolve('test-device-id')),
   };
   return { __esModule: true, default: api, ...api };
+});
+
+// Secure token storage: an in-memory keychain.
+jest.mock('react-native-keychain', () => {
+  let saved = null;
+  return {
+    setGenericPassword: jest.fn(async (username, password) => {
+      saved = { username, password };
+      return { service: 'test', storage: 'test' };
+    }),
+    getGenericPassword: jest.fn(async () => saved || false),
+    resetGenericPassword: jest.fn(async () => {
+      saved = null;
+      return true;
+    }),
+  };
 });

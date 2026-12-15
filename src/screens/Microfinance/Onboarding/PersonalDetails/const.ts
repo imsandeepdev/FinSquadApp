@@ -1,6 +1,4 @@
-import { PEOPLE } from '../../mock';
-import { CUSTOMER } from '../const';
-
+/** Shown until the lookups (API 3) arrive. */
 export const MARITAL = ['Married', 'Unmarried', 'Widowed', 'Separated'];
 export const EDUCATION = ['Illiterate', 'Up to 8th', '10th pass', '12th pass', 'Graduate', 'Postgraduate'];
 export const OCCUPATIONS = ['Dairy', 'Farming', 'Tailoring', 'Small shop', 'Daily wage', 'Homemaker', 'Other'];
@@ -12,15 +10,3 @@ export const RELATIONS = [
 ];
 
 export const HOUSEHOLD_MAX = 20;
-
-export const DEFAULTS = {
-  gender: CUSTOMER.gender,
-  marital: 'Married',
-  relation: 'Husband',
-  relativeName: PEOPLE.ramesh.name,
-  mother: 'Shanti Devi',
-  education: 'Up to 8th',
-  occupation: 'Dairy',
-  household: 5,
-  earning: 2,
-};

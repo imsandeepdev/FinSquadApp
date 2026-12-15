@@ -7,7 +7,7 @@ import {
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { stageProps } from '../../const';
+import { stageProps, STEP } from '../../const';
 import { GROUPS, groupKey, stepLine } from '../const';
 import { getCreatedGroup, signPledge, useCreatedGroups } from '../groupStore';
 import IconLine from '../IconLine';
@@ -65,7 +65,7 @@ const GroupPledgeScreen = () => {
     <ScreenLayout
       title="Group pledge"
       subtitle={stepLine(group.name)}
-      stage={stageProps(4)}
+      stage={stageProps(STEP.group)}
       footer={
         <ActionBar
           next={next ? undefined : 'Group formation · request the GRT'}

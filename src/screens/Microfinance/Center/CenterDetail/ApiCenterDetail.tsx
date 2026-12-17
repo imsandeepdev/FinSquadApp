@@ -1,0 +1,179 @@
+import React, { useCallback } from 'react';
+import { View } from 'react-native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import {
+  ActionBar, ActionBarAction, AppIcon, AppText, Avatar, Callout, Card, ListRow, NextStepCard, ScreenLayout, SectionCard, StatusChip,
+} from '../../../../components';
+import { useTheme } from '../../../../utils/provider/themeProvider';
+import { useToast } from '../../../../utils/provider/toastProvider';
+import { MFI_ROUTES } from '../../../../utils/const';
+import { hasCode, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
+import { centerRequests } from '../../../../reduxSaga/Slice/centerSlice';
+import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
+import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import FileGate from '../../Onboarding/FileGate';
+import { useApiError } from '../../Onboarding/useOnboarding';
+import { useCenterApi } from '../../useStageApi';
+import MapPreview from '../MapPreview';
+import { getStyles } from './styles';
+
+const NO_GROUPS: never[] = [];
+
+const GROUP_TONE: Record<string, 'success' | 'warning' | 'info' | 'danger' | 'neutral'> = {
+  Active: 'success',
+  'GRT requested': 'warning',
+  'GRT scheduled': 'warning',
+  'GRT failed': 'danger',
+  CGT: 'info',
+  Forming: 'neutral',
+};
+
+/**
+ * Center detail (route param `centerId`): GET /centers/:id (24) and its groups (27).
+ * With the open customer at the center step, the primary chooses this center for her loan (PUT /customers/:id/center, 26);
+ * once her loan is in this center, it creates (or opens) her group.
+ */
+const ApiCenterDetail = () => {
+  const navigation = useNavigation<any>();
+  const centerId: number = useRoute<any>().params?.centerId;
+  const { theme: { themeColor } } = useTheme();
+  const s = getStyles(themeColor);
+  const toast = useToast();
+  const onApiError = useApiError();
+  const { dispatch, file, center: state, call } = useCenterApi();
+  const groups = useAppSelector(st => st.group.byCenter[centerId] ?? NO_GROUPS);
+  const read = call('fetchCenter');
+  const assigning = call('assignCenter');
+  const center = state.center?.id === centerId ? state.center : state.centers.find(c => c.id === centerId) ?? null;
+
+  const load = useCallback(() => {
+    dispatch(centerRequests.fetchCenter(centerId));
+    dispatch(groupRequests.fetchCenterGroups(centerId));
+  }, [centerId, dispatch]);
+  useFocusEffect(load);
+
+  if (!center) {
+    return (
+      <FileGate title="Center" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the center" onRetry={load} />
+    );
+  }
+
+  const customer = file?.customer;
+  const atCenterStep = file?.nextAction?.screen === 'CENTER';
+  const inThisCenter = file?.center?.id === centerId;
+  const atGroupStep = inThisCenter && file?.nextAction?.screen === 'GROUP';
+  const frequencyClash = hasCode(assigning.error, 'FREQUENCY_MISMATCH') ? assigning.error : null;
+
+  const choose = () =>
+    dispatch(
+      centerRequests.assignCenter(centerId, {
+        onSuccess: () => {
+          toast.show(`${customer?.name} joins ${center.name}`);
+          navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true });
+        },
+        onError: (e: ApiError) => {
+          // A frequency clash shows its own callout with the way out.
+          if (!isSessionError(e) && e.code !== 'FREQUENCY_MISMATCH') onApiError(e);
+        },
+      }),
+    );
+  const createGroup = () => navigation.navigate(MFI_ROUTES.CREATE_GROUP, { centerId });
+
+  let actions: ActionBarAction[];
+  let next: string | undefined;
+  if (atCenterStep && customer) {
+    actions = [{ label: `Choose for ${customer.name.split(' ')[0]}`, icon: 'check', onPress: choose, loading: assigning.loading, disabled: center.status === 'Inactive' }];
+    next = 'Group formation in this center';
+  } else {
+    actions = [{ label: 'Create a group', icon: 'plus', onPress: createGroup, disabled: center.status === 'Inactive' }];
+    next = atGroupStep ? `${customer?.name} joins a group here` : undefined;
+  }
+
+  return (
+    <ScreenLayout
+      title={center.name}
+      subtitle={`${center.code} · ${center.village?.name ?? ''} · ${center.status}`}
+      headerRight={[{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.CENTER_FORM, { centerId }) }]}
+      footer={<ActionBar next={next} actions={actions} />}>
+      {atCenterStep && customer ? (
+        <NextStepCard
+          title={`Choose this center for ${customer.name}`}
+          description={`Meets ${center.schedule}. Her loan must repay at the same frequency.`}
+        />
+      ) : atGroupStep ? (
+        <NextStepCard title="Next: her group" description="Create a group in this center, or open one that is still forming, and add her." />
+      ) : null}
+
+      {frequencyClash ? (
+        <Callout
+          tone="danger"
+          icon="calendar"
+          title="Meeting frequency does not match"
+          description={frequencyClash.message}
+          action={{ label: 'Change the loan frequency', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_APPLICATION) }}
+        />
+      ) : null}
+      {center.status === 'Inactive' ? <Callout tone="warning" icon="alert" description="This center is inactive: no new loans or groups." /> : null}
+
+      <MapPreview height={104} />
+
+      <Card>
+        <View style={s.meetingHead}>
+          <View style={s.tile}>
+            <AppIcon name="calendar" size={20} color={themeColor.primaryLightText} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText variant="sm" bold>{center.schedule}</AppText>
+            <AppText variant="xs" tone="muted">{[center.meetingPlace, center.landmark].filter(Boolean).join(' · ')}</AppText>
+          </View>
+        </View>
+        {center.nextMeeting ? (
+          <>
+            <View style={s.next}>
+              <AppText variant="caps" tone="muted">Next meeting</AppText>
+              <StatusChip
+                label={`${center.nextMeeting.movedFrom ? `${center.nextMeeting.movedFrom} → ` : ''}${center.nextMeeting.date} · ${center.nextMeeting.time}`}
+                tone={center.nextMeeting.movedFrom ? 'warning' : 'info'}
+                icon="calendar"
+                keepCase
+              />
+            </View>
+            {center.nextMeeting.note ? <AppText variant="caption" tone="muted" style={s.note}>{center.nextMeeting.note}</AppText> : null}
+          </>
+        ) : null}
+      </Card>
+
+      {center.officer ? (
+        <Card padded={false}>
+          <ListRow
+            leading={<Avatar name={center.officer.name} size={36} />}
+            title={center.officer.name}
+            subtitle={`Center officer · ${center.memberCount} members${center.distanceFromBranchKm != null ? ` · ${center.distanceFromBranchKm} km from branch` : ''}`}
+          />
+        </Card>
+      ) : null}
+      {center.farFromBranch ? <Callout tone="neutral" icon="info" description="More than 25 km from the branch." /> : null}
+
+      <SectionCard title={`Groups · ${groups.length}`} icon="users" titleStyle="bold" flush>
+        {groups.length ? (
+          groups.map((g, i) => (
+            <ListRow
+              key={g.id}
+              divider={i > 0}
+              title={g.name}
+              subtitle={`${g.code ? `${g.code} · ` : ''}${g.size?.members ?? g.members?.length ?? 0} members · ${g.statusText ?? g.status}`}
+              icon="users"
+              right={<StatusChip label={g.status} tone={GROUP_TONE[g.status] ?? 'neutral'} size="sm" />}
+              onPress={() => navigation.navigate(MFI_ROUTES.GROUP, { groupId: g.id })}
+            />
+          ))
+        ) : (
+          <AppText variant="sm" tone="muted" style={s.empty}>No groups yet. Create the first one.</AppText>
+        )}
+      </SectionCard>
+    </ScreenLayout>
+  );
+};
+
+export default ApiCenterDetail;

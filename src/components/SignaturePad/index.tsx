@@ -12,10 +12,12 @@ interface Props {
   /** Change this number to clear the pad. */
   resetKey?: number;
   height?: number;
+  /** Ref to the drawing's <Svg>: its toDataURL() gives the PNG the APIs store (pledge 33, KFS 38). */
+  svgRef?: React.Ref<any>;
 }
 
 /** Draw-to-sign pad, or a tap-to-stamp thumb pad (the stamp is a mock fingerprint). */
-const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 200 }) => {
+const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 200, svgRef }) => {
   const { theme: { themeColor: c } } = useTheme();
   const [path, setPath] = useState('');
   const [stamped, setStamped] = useState(false);
@@ -45,7 +47,7 @@ const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 
     <View style={[styles.pad, { height: rs(height), borderColor: c.borderStrong, backgroundColor: c.surface2 }]}>
       {mode === 'sign' ? (
         <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
-          <Svg width="100%" height="100%">
+          <Svg ref={svgRef} width="100%" height="100%">
             <Path d={path} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
           {!path ? (
@@ -56,7 +58,7 @@ const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 
         </View>
       ) : (
         <Pressable style={styles.thumb} onPress={() => setStamped(s => !s)}>
-          <Svg width={rs(120)} height={rs(150)} viewBox="0 0 120 150" opacity={stamped ? 1 : 0.25}>
+          <Svg ref={svgRef} width={rs(120)} height={rs(150)} viewBox="0 0 120 150" opacity={stamped ? 1 : 0.25}>
             {[56, 46, 36, 26, 16, 7].map(rx => (
               <Ellipse key={rx} cx={60} cy={75} rx={rx} ry={rx * 1.28} stroke={ink} strokeWidth={5} fill="none" />
             ))}

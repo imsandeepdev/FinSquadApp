@@ -1,0 +1,135 @@
+/** Group formation: groups (27 to 30), members (31, 32), pledge (33), CGT (34), GRT request (35). */
+import type { PadSignature } from './loanTypes';
+
+export type GroupStatus = 'Forming' | 'CGT' | 'GRT requested' | 'GRT scheduled' | 'Active' | 'GRT failed';
+export type MemberRole = 'Leader' | 'Secretary' | 'Member';
+export type CheckKey = 'relatives' | 'distance' | 'household' | 'pledge' | 'frequency' | 'size_roles' | 'kyc_cb';
+export type CheckStatus = 'passed' | 'warning' | 'failed' | 'pending';
+export type GroupNextKey = 'add_members' | 'fix_checks' | 'cgt' | 'pledge' | 'request_grt' | 'wait_grt' | 'done' | 'none';
+
+export interface GroupMember {
+  customerId: number;
+  name: string;
+  role: MemberRole;
+  amount: number;
+  frequency: string;
+  pledgeSigned: Record<string, unknown> | null;
+  distanceM: number | null;
+}
+
+export interface GroupCheck {
+  key: CheckKey;
+  label: string;
+  status: CheckStatus;
+  detail: string;
+}
+
+export interface CgtTopic {
+  code: string;
+  label: string;
+}
+
+export interface Group {
+  id: number;
+  /** Given when the GRT is passed (BAN-C01-G01). */
+  code: string | null;
+  name: string;
+  status: GroupStatus;
+  statusText: string;
+  center: Record<string, unknown>;
+  size: { min: number; max: number; members: number };
+  members: GroupMember[];
+  /** The seven formation checks. */
+  checks: GroupCheck[];
+  noRelativesAttested: boolean;
+  pledge: { version: string; text: { en: string; hi: string }; signed: number; total: number };
+  cgt: {
+    sessions: Record<string, unknown>[];
+    done: number;
+    next: number | null;
+    topics: CgtTopic[];
+    minMinutes: number;
+    grtDueBy: string | null;
+  };
+  grt: {
+    attempt: number;
+    status: 'Requested' | 'Scheduled' | 'Passed' | 'Failed';
+    proposedFor?: string;
+    scheduledFor?: string;
+    conductedBy?: string;
+    memberResults?: Record<string, unknown>[];
+    remarks?: string;
+  } | null;
+  /** What to do next; waitingOn "branch_manager" while the GRT is with the Branch Manager. */
+  nextAction: { key: GroupNextKey; text: string; waitingOn?: string };
+}
+
+/** 28. */
+export interface CreateGroupBody {
+  name: string;
+}
+
+/** 30. While Forming or CGT. */
+export interface UpdateGroupBody {
+  name?: string;
+  leaderId?: number;
+  secretaryId?: number;
+  noRelativesAttested?: boolean;
+}
+
+/** 31. 4-10 members; any problem refuses the whole call (details.members). */
+export interface AddMembersBody {
+  customerIds: number[];
+}
+
+/** 32. reason 5-200 letters; while Forming. */
+export interface RemoveMemberArgs {
+  customerId: number;
+  reason: string;
+}
+
+/** 33. Again = replaces. */
+export interface PledgeBody extends PadSignature {
+  customerId: number;
+  latitude?: number;
+  longitude?: number;
+}
+
+/** 34. At least cgt.minMinutes long, within 1 km of the center, one a day, up to 7 days late. */
+export interface CgtBody {
+  startedAt: string;
+  endedAt: string;
+  /** Codes of group.cgt.topics. */
+  topics?: string[];
+  attendance: { customerId: number; present: boolean }[];
+  latitude: number;
+  longitude: number;
+  notes?: string;
+}
+
+export interface CgtSessionResult {
+  sessionNo: number;
+  status: string;
+  /** A gap of more than 7 days restarted the training at CGT 1. */
+  restarted: boolean;
+  message: string;
+}
+
+/** 34: the group with the session just recorded. */
+export interface CgtResponse extends Group {
+  session?: CgtSessionResult;
+}
+
+/** 35. From today to 15 days after CGT 3. */
+export interface GrtRequestBody {
+  proposedDate: string;
+  proposedTime: string;
+  notes?: string;
+}
+
+/** 31 refusal: one entry per customer that cannot join. */
+export interface MemberProblem {
+  customerId: number;
+  code: string;
+  message?: string;
+}

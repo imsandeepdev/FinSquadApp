@@ -3,7 +3,7 @@
 export interface LookupOption {
   code: string;
   label: string;
-  labelHi: string;
+  labelHi: string | null;
 }
 
 export interface LanguageOption {
@@ -32,15 +32,35 @@ export interface Lookups {
   states: string[];
   languages: LanguageOption[];
   limits: LookupLimits;
+  /** Income screen dropdowns (18): codes, not labels, are sent. */
+  income?: IncomeLookups;
+}
+
+export interface IncomeLookups {
+  categories: string[];
+  activityTypes: LookupOption[];
+  placesOfBusiness: LookupOption[];
+  seasonality: LookupOption[];
+  businessIncome: LookupOption[];
+  businessExpenses: LookupOption[];
+  otherIncome: LookupOption[];
+  householdExpenses: LookupOption[];
+  periods: string[];
 }
 
 export interface Pincode {
   pincode: string;
-  area: string;
-  district: string;
-  state: string;
-  branch: string;
-  /** false: show `message` under the PIN field. */
+  area: string | null;
+  /** Ready-to-show label (area, city). */
+  locality?: string | null;
+  city?: string | null;
+  district: string | null;
+  state: string | null;
+  /** false: the PIN cannot be served at all (notServiceableReason says why). */
+  serviceable?: boolean;
+  notServiceableReason?: string | null;
+  branch: string | null;
+  /** false: show `message` under the PIN field; only a served PIN can be saved. */
   servedByBranch: boolean;
   message: string;
 }

@@ -1,15 +1,18 @@
 /** API base URL, timeout, every endpoint of the agent API, and the saved login token. */
-import { Platform } from 'react-native';
+// import { Platform } from 'react-native';
 
 // iOS simulator reaches the laptop on localhost, the Android emulator on 10.0.2.2.
 // On a real phone set DEVICE_HOST to the laptop's Wi-Fi IP, e.g. 'http://192.168.1.5:4000'.
-const DEVICE_HOST: string | null = 'http://192.168.1.7:4000';
-const DEV_HOST = DEVICE_HOST ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
+// const DEVICE_HOST: string | null = 'http://192.168.1.7:4000';
+// const DEV_HOST = DEVICE_HOST ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
 // shortcut: release builds also use the test server until the API has an https production URL; set it here then
 // (and drop the LAN host from android/app/src/release/res/xml/network_security_config.xml).
-const PROD_HOST = 'http://192.168.1.7:4000';
+// const PROD_HOST = 'http://192.168.1.7:4000';
 
-export const BASE_URL = __DEV__ ? DEV_HOST : PROD_HOST;
+// export const BASE_URL = __DEV__ ? DEV_HOST : PROD_HOST;
+
+// shortcut: temporary ngrok tunnel for dev and release; the URL changes on each ngrok restart, restore the hosts above then.
+export const BASE_URL = 'https://ad68-2401-4900-1c82-f4df-f52a-773d-7161-7b61.ngrok-free.app';
 
 export const API_TIMEOUT_MS = 30000;
 /** Photo uploads (API 11 and 15) get longer on slow field networks. */
@@ -45,6 +48,26 @@ export const ENDPOINTS = {
   DOCUMENT: (id: number, type: string) => `${customer(id)}/documents/${type}`,
   DOCUMENT_FILE: (id: number, type: string) => `${customer(id)}/documents/${type}/file`,
   CREDIT_CHECK: (id: number) => `${customer(id)}/credit-check`,
+  // Income (17, 18) and loan application (19, 20)
+  INCOME: (id: number) => `${customer(id)}/income`,
+  APPLICATION: (id: number) => `${customer(id)}/application`,
+  // Village center (21 to 26)
+  VILLAGES: '/mobile/villages',
+  CENTERS: '/mobile/centers',
+  CENTER: (centerId: number) => `/mobile/centers/${centerId}`,
+  CUSTOMER_CENTER: (id: number) => `${customer(id)}/center`,
+  // Group (27 to 35)
+  CENTER_GROUPS: (centerId: number) => `/mobile/centers/${centerId}/groups`,
+  GROUP: (groupId: number) => `/mobile/groups/${groupId}`,
+  GROUP_MEMBERS: (groupId: number) => `/mobile/groups/${groupId}/members`,
+  GROUP_MEMBER_REMOVE: (groupId: number, customerId: number) => `/mobile/groups/${groupId}/members/${customerId}/remove`,
+  GROUP_PLEDGE: (groupId: number) => `/mobile/groups/${groupId}/pledge`,
+  GROUP_CGT: (groupId: number) => `/mobile/groups/${groupId}/cgt`,
+  GROUP_GRT_REQUEST: (groupId: number) => `/mobile/groups/${groupId}/grt-request`,
+  // Loan confirmation (36 to 39)
+  CONFIRMATION: (id: number) => `${customer(id)}/confirmation`,
+  CONFIRMATION_OTP: (id: number) => `${customer(id)}/confirmation/otp`,
+  CONFIRMATION_DECLINE: (id: number) => `${customer(id)}/confirmation/decline`,
 } as const;
 
 // ---- Login token: kept in memory for requests, persisted in the Keychain / Keystore (valid 30 days). ----

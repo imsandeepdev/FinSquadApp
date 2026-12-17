@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- GPS for center creation (API 23) and CGT sessions (API 34). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- No CAMERA permission: react-native-image-picker opens the system camera app, which needs none. Declaring it
          would force a runtime grant, and launchCamera fails without it. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />

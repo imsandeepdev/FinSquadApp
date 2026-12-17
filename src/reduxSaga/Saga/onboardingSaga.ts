@@ -29,7 +29,7 @@ import {
 import { clientError, runApi } from './apiSaga';
 
 /** The open customer's id (from 5 or getCustomer); calls 7 to 16 need it. */
-function* customerId() {
+export function* customerId() {
   const id: number | null = yield select((s: RootState) => s.onboarding.customerId);
   if (id === null) throw clientError('NO_CUSTOMER', 'Open the customer again and retry.');
   return id;
@@ -69,6 +69,10 @@ function* verifyOtp(action: ApiRequestAction<OtpVerifyBody, CustomerFile>) {
 /** CONSENT_VERSION_STALE (8, 9): the doc says call API 6 again so the screen shows the new text. */
 function* refreshStaleConsents({ payload }: PayloadAction<{ key: OnboardingApiKey; error: ApiError }>) {
   if (payload.error.code === 'CONSENT_VERSION_STALE') yield put(masterRequests.fetchConsentTexts());
+  // 10: that verification is gone or already used; a new Aadhaar OTP (9) is needed.
+  if (payload.error.code === 'VERIFICATION_NOT_FOUND' || payload.error.code === 'VERIFICATION_NOT_PENDING') {
+    yield put(onboardingActions.aadhaarOtpSent(null));
+  }
 }
 
 function* createCustomer(action: ApiRequestAction<CreateCustomerBody, CreateCustomerResponse>) {

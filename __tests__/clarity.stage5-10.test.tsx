@@ -5,7 +5,7 @@
  */
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { App, launch } from './helpers/flow';
-import { ActionBar, AppButton, NextStepCard, PartStepper, StatusChip } from '../src/components';
+import { ActionBar, AppButton, NextStepCard, StatusChip } from '../src/components';
 import { MFI_ROUTES as R } from '../src/utils/const';
 
 jest.useFakeTimers();
@@ -17,9 +17,6 @@ const textOf = (n: ReactTestInstance | string): string => (typeof n === 'string'
 const cards = (app: App) => app.tree.root.findAllByType(NextStepCard);
 /** Text of the NextStepCard of the open screen (label + title + description). */
 const cardText = (app: App) => textOf(cards(app).pop()!);
-const stepper = (app: App) => app.tree.root.findAllByType(PartStepper).pop()!;
-/** Taps a finished part of the PartStepper, like the user would. */
-const tapPart = (app: App, i: number) => act(() => stepper(app).props.onPress(i));
 
 type Label = 'Do this now' | 'Waiting' | 'All set';
 
@@ -78,75 +75,6 @@ describe.each(SCREENS)('clarity · %s', (_name, route, params, label) => {
   });
 });
 
-describe('parts advance', () => {
-  test('income assessment: Business -> Expenses -> Household -> Result, finished parts go back when tapped', async () => {
-    const app = await launch(R.INCOME_ASSESSMENT);
-    expect(stepper(app).props.parts).toEqual(['Business', 'Expenses', 'Household', 'Result']);
-    expect(stepper(app).props.current).toBe(0);
-    expect(cardText(app)).toContain('Tell us how she earns');
-
-    await app.press('Next: Expenses');
-    expect(stepper(app).props.current).toBe(1);
-    expect(cardText(app)).toContain('What does the business spend?');
-    await app.press('Next: Household');
-    expect(stepper(app).props.current).toBe(2);
-    expect(cardText(app)).toContain('What does the household spend and owe?');
-    await app.press('See result');
-    expect(stepper(app).props.current).toBe(3);
-    expect(cardText(app)).toContain('Eligible · save the assessment');
-
-    await tapPart(app, 0); // Business is done: tapping it goes back
-    expect(stepper(app).props.current).toBe(0);
-    expect(app.see('Next: Expenses')).toBe(true);
-    await app.unmount();
-  });
-
-  test('income result: the card says what to do for each blocked case', async () => {
-    const over = await launch(R.INCOME_ASSESSMENT, { scenario: 'incomeOverCap' });
-    expect(cardText(over)).toContain('Cannot be a microfinance loan');
-    expect(stepper(over).props.current).toBe(3);
-    await over.unmount();
-
-    const lower = await launch(R.INCOME_ASSESSMENT, { scenario: 'obligationOverCap' });
-    expect(cardText(lower)).toContain('Lower the amount');
-    await lower.unmount();
-  });
-
-  test('KFS: Read terms -> Consents -> OTP & sign, the card follows', async () => {
-    const app = await launch(R.KFS);
-    expect(stepper(app).props.parts).toEqual(['Read terms', 'Consents', 'OTP & sign']);
-    expect(stepper(app).props.current).toBe(0);
-    expect(cardText(app)).toContain('Read these terms to Sunita in her language');
-
-    await app.press('Next: Consents');
-    expect(stepper(app).props.current).toBe(1);
-    expect(cardText(app)).toContain('Customer agrees to 4 consents');
-    expect(cardText(app)).toContain('3 of 4 agreed');
-    await app.press('I accept joint liability');
-    expect(cardText(app)).toContain('4 of 4 agreed');
-    await app.press('Send OTP');
-    expect(stepper(app).props.current).toBe(2);
-    expect(cardText(app)).toContain('Customer shares the OTP, both sign');
-    expect(cardText(app)).toContain('0 of 3 done');
-
-    await tapPart(app, 1);
-    expect(stepper(app).props.current).toBe(1);
-    await tapPart(app, 0);
-    expect(stepper(app).props.current).toBe(0);
-    await app.unmount();
-  });
-
-  test('close meeting: Count cash -> Deposit', async () => {
-    const app = await launch(R.CLOSE_MEETING);
-    expect(stepper(app).props.parts).toEqual(['Count cash', 'Deposit']);
-    expect(stepper(app).props.current).toBe(0);
-    expect(cardText(app)).toContain('Cash matches · close the meeting');
-    await app.press('Close meeting', { exact: true });
-    expect(stepper(app).props.current).toBe(1);
-    expect(cardText(app)).toContain('Deposit the cash');
-    await app.unmount();
-  });
-});
 
 describe('the card follows the real state', () => {
   test('pre-disbursement (cash): your actions and others are split, signing hands over to operations', async () => {

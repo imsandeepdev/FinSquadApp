@@ -5,7 +5,7 @@ import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { fieldError } from '../../../../reduxSaga/Helper/apiHelper';
-import { documentSource, nextRoute, toUploadFile } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { documentSource, findDocument, nextRoute, toUploadFile } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
@@ -47,7 +47,8 @@ const OtherKycScreen = () => {
 
   const docs = file.documents;
   const voterOk = VOTER_RE.test(voter);
-  const panOk = !pan || PAN_RE.test(pan);
+  // The saved PAN may come back masked after the credit check: unchanged is fine.
+  const panOk = !pan || pan === (file?.otherKyc?.pan ?? file?.customer.pan ?? '') || PAN_RE.test(pan);
   const uploadable = docs.filter(d => d.status !== 'notNeeded');
   const uploaded = uploadable.filter(d => d.status === 'uploaded').length;
   const missingRequired = docs.filter(d => d.required && d.status !== 'uploaded');
@@ -61,7 +62,7 @@ const OtherKycScreen = () => {
         ? `Upload ${missingRequired.map(d => d.name).join(' and ')} to continue`
         : '';
 
-  const nameOf = (type: string) => docs.find(d => d.type === type)?.name ?? type;
+  const nameOf = (type: string) => findDocument(file, type)?.name ?? type;
   const openSheet = (type: DocumentType) => {
     setSheetDoc(type);
     setSheetOpen(true);
@@ -88,7 +89,9 @@ const OtherKycScreen = () => {
   // API 14 first (Voter ID and PAN), then the credit check when the server says it is next.
   const saveAndRun = () => {
     setServerError(null);
-    dispatch(onboardingRequests.saveKycIds({ voterId: voter, pan }, {
+    // Unchanged PAN: leave the key out so the server keeps the saved one ('' clears it).
+    const savedPan = file?.otherKyc?.pan ?? file?.customer.pan ?? '';
+    dispatch(onboardingRequests.saveKycIds({ voterId: voter, ...(pan !== savedPan ? { pan } : {}) }, {
       onSuccess: saved => {
         allowLeave();
         if (saved.panMessage) toast.show(saved.panMessage, { tone: 'warning' });
@@ -184,7 +187,7 @@ const OtherKycScreen = () => {
         onClose={() => setSheetOpen(false)}
         docName={nameOf(sheetDoc)}
         onPicked={uri => upload(sheetDoc, uri)}
-        onRemove={docs.find(d => d.type === sheetDoc)?.status === 'uploaded' ? () => remove(sheetDoc) : undefined}
+        onRemove={findDocument(file, sheetDoc)?.status === 'uploaded' ? () => remove(sheetDoc) : undefined}
       />
     </ScreenLayout>
   );

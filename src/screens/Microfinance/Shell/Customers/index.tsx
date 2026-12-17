@@ -9,7 +9,7 @@ import { StatusChipProps } from '../../../../components/StatusChip';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { routeForCustomer } from '../../../../reduxSaga/Helper/customersHelper';
+import { hasMoreCustomers, routeForCustomer } from '../../../../reduxSaga/Helper/customersHelper';
 import { callState } from '../../../../reduxSaga/Slice/apiStatus';
 import { customersRequests } from '../../../../reduxSaga/Slice/customersSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
@@ -148,7 +148,7 @@ const CustomersScreen = () => {
               onPress={() => open(r)}
             />
           ))}
-          {list.nextCursor !== null ? (
+          {hasMoreCustomers(list.nextCursor) ? (
             <AppButton variant="secondary" title="Load more" loading={more.loading} onPress={() => dispatch(customersRequests.fetchMoreCustomers())} />
           ) : null}
         </>

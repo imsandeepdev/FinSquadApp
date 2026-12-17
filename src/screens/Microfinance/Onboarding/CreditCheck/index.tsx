@@ -5,7 +5,8 @@ import {
   ActionBar, AppIcon, AppText, Callout, Card, Gauge, Reveal, ScreenLayout, SectionCard, SkeletonList, StatusChip,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { creditCheckFailed, nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { MFI_ROUTES } from '../../../../utils/const';
+import { creditCheckDone, creditCheckFailed, routeForError } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { STEP, TABS, goToTab } from '../../const';
 import { stepSubtitle } from '../const';
@@ -24,7 +25,9 @@ const CreditCheckScreen = () => {
   const { theme: { themeColor: c } } = useTheme();
   const { dispatch, file, call } = useOnboarding();
   const check = call('runCreditCheck');
-  const result = file?.creditCheck;
+  // A stored `Failed` (bureau down earlier) has no figures: it counts as not run yet.
+  const result = creditCheckDone(file) ? file!.creditCheck : null;
+  const earlierFailure = file?.creditCheck?.status === 'Failed' ? file.creditCheck.message : undefined;
 
   const run = useCallback(() => dispatch(onboardingRequests.runCreditCheck()), [dispatch]);
   useEffect(() => {
@@ -34,6 +37,7 @@ const CreditCheckScreen = () => {
   }, []);
 
   if (!file) return <FileGate title="Credit check" />;
+  const fixRoute = routeForError(check.error);
   const { customer, application } = file;
   const subtitle = stepSubtitle(`${customer.name} · ${customer.customerNo}`);
 
@@ -44,7 +48,16 @@ const CreditCheckScreen = () => {
         subtitle={subtitle}
         banner={<OnboardingSteps current={4} />}
         footer={
-          check.error ? <ActionBar actions={[{ label: 'Try again', icon: 'refresh', onPress: run }]} /> : undefined
+          check.error ? (
+            <ActionBar
+              actions={
+                // STEP_OUT_OF_ORDER names the open step, CONSENT_EXPIRED needs the consent again: offer that screen.
+                fixRoute
+                  ? [{ label: 'Try again', onPress: run }, { label: 'Open that step', icon: 'arrowRight', onPress: () => navigation.navigate(fixRoute) }]
+                  : [{ label: 'Try again', icon: 'refresh', onPress: run }]
+              }
+            />
+          ) : undefined
         }>
         {check.error ? (
           <Callout
@@ -53,6 +66,8 @@ const CreditCheckScreen = () => {
             title="Credit check did not run"
             description={check.error.message}
           />
+        ) : earlierFailure && check.loading ? (
+          <Callout tone="warning" icon="refresh" title="Trying the bureau again" description={earlierFailure} />
         ) : (
           <>
             <Callout tone="info" icon="gauge" title="Checking the credit bureau" description="By Aadhaar reference and Voter ID. This takes a few seconds." />
@@ -100,7 +115,8 @@ const CreditCheckScreen = () => {
                   {
                     label: 'Continue to application',
                     icon: 'arrowRight',
-                    onPress: () => navigation.navigate(nextRoute(file), { progress: 'income' }),
+                    // Loan stages (income onwards) run from the application hub, whose primary is the file's nextAction.
+                    onPress: () => navigation.navigate(MFI_ROUTES.APPLICATION_HUB),
                   },
                 ]
               : [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }]

@@ -1,68 +1,133 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppButton, AppDropdown, AppIcon, AppText, AppTextInput, FieldRow, InfoNote, ListRow, ScreenLayout, SectionCard,
-  StatusChip, Stepper,
+  ActionBar, ActionBarAction, AppButton, AppDatePicker, AppDropdown, AppIcon, AppText, AppTextInput, Callout, FieldRow, ScreenLayout,
+  SectionCard, Stepper,
 } from '../../../../components';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { maskMobile } from '../../../../utils/format';
+import { GpsFix, getLocation } from '../../../../utils/location';
+import { fromApiDate, isSessionError, toApiDate } from '../../../../reduxSaga/Helper/apiHelper';
+import { gpsAccurateEnough } from '../../../../reduxSaga/Helper/groupHelper';
+import { centerRequests } from '../../../../reduxSaga/Slice/centerSlice';
+import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import { Center, CenterBody } from '../../../../reduxSaga/TypeRequest/centerTypes';
 import { stageProps, STEP } from '../../const';
 import { leaveForm, missingHint, useDirty } from '../../Onboarding/hooks';
-import { PEOPLE } from '../../mock';
+import { useApiError } from '../../Onboarding/useOnboarding';
+import { useCenterApi } from '../../useStageApi';
 import MapPreview from '../MapPreview';
-import { CENTER_GROUPS, RAMPUR } from '../const';
-import { AREA_TYPES, CENTER_CODE, DAYS, FREQUENCIES, INITIAL_FORM, LEADERS, OFFICERS, TIMES, WEEKS, CenterFormValues } from './const';
+import { CenterFormValues, DAYS, FREQUENCIES, INITIAL_FORM, MEETING_FIELDS, TIMES, WEEKS } from './const';
 import { getStyles } from './styles';
 
 type Step = 'place' | 'meeting';
 
-/** Groups already meeting in this center (the others wait for the Branch Manager's approval). */
-const ACTIVE_GROUPS = CENTER_GROUPS.filter(g => g.active);
-
-const readOnly = (title: string, value: string) => <AppTextInput title={title} showTitle titleMessage={value} />;
+const formOf = (c: Center): CenterFormValues => ({
+  ...INITIAL_FORM,
+  name: c.name,
+  villageId: String(c.village?.id ?? ''),
+  meetingPlace: c.meetingPlace ?? '',
+  landmark: c.landmark ?? '',
+  frequency: c.meetingFrequency,
+  day: String(c.meetingDay),
+  time: c.meetingTime,
+  week: String(c.weekOfMonth ?? 1),
+  anchorDate: fromApiDate(c.meetingAnchorDate),
+});
 
 /**
- * S80 center form as two steps of the same screen: `place` (mockup 145, GPS and address) then `meeting`
- * (146, schedule, leader, target groups and the groups already in the center).
+ * Center formation as two steps of one screen: `place` (GPS, village, meeting place) then `meeting` (schedule, target groups).
+ * New: POST /centers (23). Route param `centerId`: edit with PUT /centers/:id (25, its officer only).
+ * The GPS fix must be within ±100 m; a mock-location phone is refused.
  */
 const CenterFormScreen = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const editId: number | undefined = route.params?.centerId;
+  const pick = !!route.params?.pick;
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const toast = useToast();
+  const onApiError = useApiError();
+  const { dispatch, center, call } = useCenterApi();
+  const editing = editId != null && center.center?.id === editId ? center.center : null;
+  const saving = call(editId != null ? 'updateCenter' : 'createCenter');
+  const villagesCall = call('fetchVillages');
+
   const [step, setStep] = useState<Step>('place');
-  const [form, setForm] = useState<CenterFormValues>(INITIAL_FORM);
+  const [form, setForm] = useState<CenterFormValues>(editing ? formOf(editing) : INITIAL_FORM);
+  const [gps, setGps] = useState<GpsFix | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
-  const captureTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [serverError, setServerError] = useState<ApiError | null>(null);
   const { allowLeave } = useDiscardGuard(useDirty(form));
 
-  useEffect(
-    () => () => {
-      if (captureTimer.current) clearTimeout(captureTimer.current);
-    },
-    [],
-  );
-
-  const set = (patch: Partial<CenterFormValues>) => setForm(f => ({ ...f, ...patch }));
-  const blank = missingHint([['Center name', form.name], ['Village', form.village], ['Meeting place', form.place]]);
-  const leader = PEOPLE[form.leader as keyof typeof PEOPLE];
-
-  const recapture = () => {
+  const capture = () => {
     setCapturing(true);
-    captureTimer.current = setTimeout(() => {
-      setCapturing(false);
-      toast.show('GPS captured · ±8 m');
-    }, 900);
+    setGpsError(null);
+    getLocation()
+      .then(fix => {
+        setGps(fix);
+        if (!gpsAccurateEnough(fix.accuracy)) setGpsError(`GPS is ±${fix.accuracy} m · needs ±100 m. Step outside and re-capture.`);
+      })
+      .catch((e: Error) => setGpsError(e.message))
+      .finally(() => setCapturing(false));
   };
 
-  const saveCenter = () => {
-    allowLeave();
-    toast.show('Center saved');
-    leaveForm(navigation, MFI_ROUTES.CENTER_DETAIL, { code: CENTER_CODE });
+  useEffect(() => {
+    if (!center.villages.length) dispatch(centerRequests.fetchVillages());
+    capture();
+    // Once per open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const set = (patch: Partial<CenterFormValues>) => setForm(f => ({ ...f, ...patch }));
+  const field = (k: string) => serverError?.fields?.[k];
+  const villageOptions = center.villages.map(v => ({ label: `${v.name} · ${v.pincode}`, value: String(v.id) }));
+  const blank =
+    missingHint([['Center name', form.name], ['Village', form.villageId], ['Meeting place', form.meetingPlace]]) ??
+    (!gps ? 'Capture the GPS first' : !gpsAccurateEnough(gps.accuracy) ? 'GPS must be within ±100 m' : undefined);
+  const meetingBlank = form.frequency === 'FORTNIGHTLY' && !form.anchorDate ? 'Choose the first meeting date' : undefined;
+
+  const body = (): CenterBody => ({
+    name: form.name.trim(),
+    villageId: Number(form.villageId),
+    meetingPlace: form.meetingPlace.trim(),
+    ...(form.landmark.trim() ? { landmark: form.landmark.trim() } : {}),
+    meetingFrequency: form.frequency,
+    meetingDay: Number(form.day),
+    meetingTime: form.time,
+    ...(form.frequency === 'MONTHLY' ? { weekOfMonth: Number(form.week) } : {}),
+    ...(form.frequency === 'FORTNIGHTLY' ? { meetingAnchorDate: toApiDate(form.anchorDate) } : {}),
+    latitude: gps!.latitude,
+    longitude: gps!.longitude,
+    gpsAccuracyM: gps!.accuracy,
+    isMockLocation: gps!.mocked,
+    targetGroups: form.targetGroups,
+  });
+
+  const save = () => {
+    setServerError(null);
+    const callbacks = {
+      onSuccess: (c: Center) => {
+        allowLeave();
+        toast.show(editId != null ? 'Center updated' : `Center created · ${c.code}`);
+        leaveForm(navigation, MFI_ROUTES.CENTER_DETAIL, { centerId: c.id, ...(pick ? { pick: true } : {}) });
+      },
+      onError: (e: ApiError) => {
+        if (isSessionError(e)) return;
+        setServerError(e);
+        const first = Object.keys(e.fields ?? {})[0];
+        if (first) setStep(MEETING_FIELDS.includes(first) ? 'meeting' : 'place');
+        if (e.code === 'MOCK_LOCATION') setGpsError(e.message);
+        if (!first) onApiError(e);
+      },
+    };
+    if (editId != null) dispatch(centerRequests.updateCenter({ centerId: editId, body: body() }, callbacks));
+    else dispatch(centerRequests.createCenter(body(), callbacks));
   };
 
   const actions: ActionBarAction[] =
@@ -70,21 +135,22 @@ const CenterFormScreen = () => {
       ? [{ label: 'Next: meeting', disabled: !!blank, onPress: () => setStep('meeting') }]
       : [
           { label: 'Back', onPress: () => setStep('place') },
-          { label: 'Save center & continue', onPress: saveCenter },
+          { label: editId != null ? 'Save center' : 'Create center', onPress: save, loading: saving.loading, disabled: !!blank || !!meetingBlank },
         ];
 
+  const gpsLine = capturing ? 'Capturing GPS…' : gps ? `GPS captured · ±${gps.accuracy} m` : 'No GPS yet';
   return (
     <ScreenLayout
       key={step} // remount so each step starts at the top
-      title="Center formation"
-      subtitle={`Step ${STEP.center} of 10 · ${step === 'place' ? 'Village center' : form.name}`}
+      title={editId != null ? 'Edit center' : 'Center formation'}
+      subtitle={`Step ${STEP.center} of 10 · ${step === 'place' ? 'Village center' : form.name || 'Meeting'}`}
       stage={stageProps(STEP.center)}
       closeIcon
       footer={
         <ActionBar
           actions={actions}
-          hint={step === 'place' ? blank : undefined}
-          next={step === 'meeting' ? `Center detail · ${form.name}` : undefined}
+          hint={step === 'place' ? blank : meetingBlank ?? (serverError?.fields ? Object.values(serverError.fields)[0] : undefined)}
+          next={step === 'meeting' ? 'Center detail · its groups' : undefined}
         />
       }>
       {step === 'place' ? (
@@ -92,76 +158,92 @@ const CenterFormScreen = () => {
           <MapPreview
             left={
               <View style={s.gps}>
-                <AppIcon name="checkCircle" size={18} color={themeColor.tone.success.solid} />
-                <AppText variant="sm" bold>{capturing ? 'Capturing GPS…' : 'GPS captured · ±8 m'}</AppText>
+                <AppIcon
+                  name={gps && gpsAccurateEnough(gps.accuracy) ? 'checkCircle' : 'alert'}
+                  size={18}
+                  color={gps && gpsAccurateEnough(gps.accuracy) ? themeColor.tone.success.solid : themeColor.tone.warning.fg}
+                />
+                <AppText variant="sm" bold>{gpsLine}</AppText>
               </View>
             }
-            right={<AppButton variant="secondary" size="sm" icon="locate" title="Re-capture" onPress={recapture} loading={capturing} />}
+            right={<AppButton variant="secondary" size="sm" icon="locate" title="Re-capture" onPress={capture} loading={capturing} />}
           />
+          {gpsError ? <Callout tone="warning" icon="alert" description={gpsError} /> : null}
+          {villagesCall.error && !center.villages.length ? (
+            <Callout
+              tone="danger"
+              icon="alert"
+              title="Could not load the villages"
+              description={villagesCall.error.message}
+              action={{ label: 'Retry', onPress: () => dispatch(centerRequests.fetchVillages()) }}
+            />
+          ) : null}
           <SectionCard title="Center" icon="mapPin" bodyStyle={s.body}>
-            <FieldRow>
-              <AppTextInput title="Center name" required value={form.name} onChangeText={name => set({ name })} />
-              <AppTextInput title="Center code" locked value={CENTER_CODE} />
-            </FieldRow>
-            <FieldRow>
-              <AppTextInput title="Village" required value={form.village} onChangeText={village => set({ village })} />
-              <AppTextInput title="Gram panchayat" optional value={form.panchayat} onChangeText={panchayat => set({ panchayat })} />
-            </FieldRow>
-            <FieldRow>
-              <AppTextInput title="Block" optional value={form.block} onChangeText={block => set({ block })} />
-              <AppDropdown title="Area type *" sheetTitle="Area type" value={form.areaType} options={AREA_TYPES} onSelect={areaType => set({ areaType })} />
-            </FieldRow>
-            <AppTextInput title="Meeting place" required value={form.place} onChangeText={place => set({ place })} />
+            <AppTextInput
+              title="Center name"
+              required
+              placeholder="e.g. Rampur Mahila"
+              value={form.name}
+              onChangeText={name => set({ name })}
+              isError={!!field('name')}
+              errorMessage={field('name')}
+            />
+            <AppDropdown
+              title="Village *"
+              sheetTitle="Village"
+              value={form.villageId}
+              options={villageOptions}
+              onSelect={villageId => set({ villageId })}
+              searchable
+              isError={!!field('villageId')}
+            />
+            <AppTextInput
+              title="Meeting place"
+              required
+              placeholder="e.g. Panchayat bhawan"
+              value={form.meetingPlace}
+              onChangeText={meetingPlace => set({ meetingPlace })}
+              isError={!!field('meetingPlace')}
+              errorMessage={field('meetingPlace')}
+            />
             <AppTextInput title="Landmark" optional value={form.landmark} onChangeText={landmark => set({ landmark })} />
           </SectionCard>
         </>
       ) : (
-        <>
-          <SectionCard title="Meeting" icon="calendar" bodyStyle={s.body}>
-            <FieldRow>
-              <AppDropdown title="Frequency *" sheetTitle="Frequency" value={form.frequency} options={FREQUENCIES} onSelect={frequency => set({ frequency })} />
-              {form.frequency === 'Monthly' ? (
-                <AppDropdown title="Week of month *" sheetTitle="Week of month" value={form.week} options={WEEKS} onSelect={week => set({ week })} />
-              ) : null}
-            </FieldRow>
-            <FieldRow>
-              <AppDropdown title="Meeting day *" sheetTitle="Meeting day" value={form.day} options={DAYS} onSelect={day => set({ day })} />
-              <AppDropdown title="Time *" sheetTitle="Time" value={form.time} options={TIMES} onSelect={time => set({ time })} />
-            </FieldRow>
-            <FieldRow>
-              <AppDropdown title="Center leader *" sheetTitle="Center leader" value={form.leader} options={LEADERS} onSelect={l => set({ leader: l })} />
-              {readOnly('Leader mobile', maskMobile(leader.mobile))}
-            </FieldRow>
-            <FieldRow>
-              {readOnly('Distance from branch', `${RAMPUR.distanceKm} km`)}
-              <AppDropdown title="Assigned officer *" sheetTitle="Assigned officer" value={form.officer} options={OFFICERS} onSelect={officer => set({ officer })} />
-            </FieldRow>
-            <View style={s.target}>
-              <AppText variant="sm" bold style={{ color: themeColor.primaryLightText }}>Target groups</AppText>
-              <View style={s.stepper}>
-                <Stepper value={form.targetGroups} min={1} max={8} onChange={targetGroups => set({ targetGroups })} />
-              </View>
+        <SectionCard title="Meeting" icon="calendar" bodyStyle={s.body}>
+          <FieldRow>
+            <AppDropdown
+              title="Frequency *"
+              sheetTitle="Frequency"
+              value={form.frequency}
+              options={FREQUENCIES}
+              onSelect={frequency => set({ frequency: frequency as CenterFormValues['frequency'] })}
+            />
+            {form.frequency === 'MONTHLY' ? (
+              <AppDropdown title="Week of month *" sheetTitle="Week of month" value={form.week} options={WEEKS} onSelect={week => set({ week })} />
+            ) : null}
+          </FieldRow>
+          {form.frequency === 'FORTNIGHTLY' ? (
+            <AppDatePicker
+              title="First meeting *"
+              value={form.anchorDate}
+              onChange={anchorDate => set({ anchorDate })}
+              isError={!!field('meetingAnchorDate')}
+              errorMessage={field('meetingAnchorDate')}
+            />
+          ) : null}
+          <FieldRow>
+            <AppDropdown title="Meeting day *" sheetTitle="Meeting day" value={form.day} options={DAYS} onSelect={day => set({ day })} />
+            <AppDropdown title="Time *" sheetTitle="Time" value={form.time} options={TIMES} onSelect={time => set({ time })} />
+          </FieldRow>
+          <View style={s.target}>
+            <AppText variant="sm" bold style={{ color: themeColor.primaryLightText }}>Target groups</AppText>
+            <View style={s.stepper}>
+              <Stepper value={form.targetGroups} min={1} max={8} onChange={targetGroups => set({ targetGroups })} />
             </View>
-          </SectionCard>
-
-          <SectionCard
-            title={`Groups · ${ACTIVE_GROUPS.length} of ${form.targetGroups}`}
-            titleStyle="bold"
-            icon="users"
-            flush
-            footer={<InfoNote>Groups join this center after the Branch Manager approves them.</InfoNote>}>
-            {ACTIVE_GROUPS.map(({ route, params, ...g }) => (
-              <ListRow
-                key={g.name}
-                divider
-                title={g.name}
-                subtitle={g.subtitle}
-                right={<StatusChip label={g.chip.label} tone={g.chip.tone} icon={g.chip.icon} size="sm" />}
-                onPress={route ? () => navigation.navigate(MFI_ROUTES[route], params) : undefined}
-              />
-            ))}
-          </SectionCard>
-        </>
+          </View>
+          <AppText variant="xs" tone="muted">Members’ loans must repay at the center’s frequency.</AppText>
+        </SectionCard>
       )}
     </ScreenLayout>
   );

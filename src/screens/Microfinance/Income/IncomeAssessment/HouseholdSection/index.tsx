@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Column, DataTable, SectionCard, StatusChip } from '../../../../../components';
 import { formatNumber } from '../../../../../utils/format';
 import { responsiveSize as rs } from '../../../../../res';
-import { BUREAU_DATE, HOUSEHOLD_LINES, NOT_IN_BUREAU_LINE } from '../const';
+import { HOUSEHOLD_LINES, NOT_IN_BUREAU_LINE } from '../const';
 import { BureauRow, Values } from '../types';
 import { sumLines } from '../utils';
 import MoneyLines, { TotalStrip } from '../MoneyLines';
@@ -12,6 +12,10 @@ interface Props {
   household: Values;
   bureau: BureauRow[];
   score?: number;
+  /** When the bureau report was pulled ("15 Dec"), from API 17. */
+  checkedOn?: string;
+  /** The bureau's name (CRIF High Mark, ...). */
+  bureauName?: string;
   notInBureau: string;
   /** Inline message under the food line (required field). */
   foodError?: string;
@@ -38,7 +42,7 @@ const COLUMNS: Column<BureauRow>[] = [
 const styles = StyleSheet.create({ padded: { paddingHorizontal: rs(14), paddingVertical: rs(6) } });
 
 /** Page 3: household expenses, bureau loans per person (read-only) and loans not in the bureau (162). */
-const HouseholdSection: React.FC<Props> = ({ household, bureau, score, notInBureau, foodError, onHousehold, onNotInBureau }) => (
+const HouseholdSection: React.FC<Props> = ({ household, bureau, score, checkedOn, bureauName, notInBureau, foodError, onHousehold, onNotInBureau }) => (
   <>
     <SectionCard title="Household expenses" icon="home2" meta="₹ / month" flush>
       <View style={styles.padded}>
@@ -47,11 +51,11 @@ const HouseholdSection: React.FC<Props> = ({ household, bureau, score, notInBure
       <TotalStrip tone="danger" label="Household expenses / month" amount={sumLines(HOUSEHOLD_LINES, household)} />
     </SectionCard>
     <SectionCard
-      title="Existing loans · bureau"
+      title={`Existing loans · ${bureauName ?? 'bureau'}`}
       titleStyle="bold"
       icon="database"
       flush
-      meta={<StatusChip label={score ? `Score ${score} · ${BUREAU_DATE}` : 'No score'} keepCase size="sm" />}>
+      meta={<StatusChip label={`${score ? `Score ${score}` : 'No score'}${checkedOn ? ` · ${checkedOn}` : ''}`} keepCase size="sm" />}>
       <View style={styles.padded}>
         <DataTable columns={COLUMNS} rows={bureau} />
         <MoneyLines lines={[NOT_IN_BUREAU_LINE]} values={{ notInBureau }} onChange={(_, v) => onNotInBureau(v)} />

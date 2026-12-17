@@ -1,59 +1,100 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { AppButton, AppText, ChipGroup, EmptyState, Reveal, ScreenLayout, SearchBar, SkeletonList, TabHeader } from '../../../../components';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { AppButton, AppText, Callout, ChipGroup, EmptyState, Reveal, ScreenLayout, SearchBar, SkeletonList, TabHeader } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { useMockLoad } from '../../../../utils/hooks/useMockLoad';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { CENTERS, OFFICER } from '../../mock';
+import { centerRequests } from '../../../../reduxSaga/Slice/centerSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
+import { useCenterApi } from '../../useStageApi';
 import CenterCard from './CenterCard';
 import { CenterFilter, FILTERS } from './const';
 import { styles } from './styles';
 
-/** S79 Centers (tab root): search, filter chips with counts, one card per center. New center opens the form. */
+/**
+ * Centers (tab root, API 22): search, status chips with counts, one card per center. New center opens the form.
+ * Route param `pick` (from the application hub, stage 4): choose the center for the open customer.
+ */
 const CentersScreen = () => {
   const navigation = useNavigation<any>();
+  const pick = !!useRoute<any>().params?.pick;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<CenterFilter>('all');
   const { theme: { themeColor } } = useTheme();
-  const { loading, refreshing, onRefresh } = useMockLoad();
+  const { dispatch, file, center, call } = useCenterApi();
+  const branch = useAppSelector(s => s.auth.user?.branch);
+  const list = call('fetchCenters');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(() => {
+    dispatch(centerRequests.fetchCenters());
+  }, [dispatch]);
+  useFocusEffect(load);
+  const onRefresh = () => {
+    setRefreshing(true);
+    dispatch(centerRequests.fetchCenters(undefined, { onSuccess: () => setRefreshing(false), onError: () => setRefreshing(false) }));
+  };
 
   const q = query.trim().toLowerCase();
   const active = FILTERS.find(f => f.value === filter) ?? FILTERS[0];
-  const chips = FILTERS.map(f => ({ label: f.label, value: f.value, count: CENTERS.filter(f.match).length }));
-  const visible = CENTERS.filter(c => active.match(c) && [c.name, c.code, c.village].some(v => v.toLowerCase().includes(q)));
+  const chips = FILTERS.map(f => ({ label: f.label, value: f.value, count: center.centers.filter(f.match).length }));
+  const visible = center.centers.filter(c => active.match(c) && [c.name, c.code, c.village?.name ?? ''].some(v => v.toLowerCase().includes(q)));
+  const firstLoad = list.loading && !center.centers.length && !refreshing;
+  const params = pick ? { pick: true } : undefined;
 
   return (
     <ScreenLayout
       scroll={false}
-      hideBack
+      hideBack={!pick}
+      title={pick ? 'Choose a center' : undefined}
+      subtitle={pick && file ? `Step 4 of 10 · ${file.customer.name}` : undefined}
       header={
-        <TabHeader
-          eyebrow={OFFICER.branch}
-          title="Centers"
-          right={<AppButton variant="primary" size="sm" icon="plus" title="New center" onPress={() => navigation.navigate(MFI_ROUTES.CENTER_FORM)} />}
-        />
+        pick ? undefined : (
+          <TabHeader
+            eyebrow={branch ?? 'Centers'}
+            title="Centers"
+            right={<AppButton variant="primary" size="sm" icon="plus" title="New center" onPress={() => navigation.navigate(MFI_ROUTES.CENTER_FORM)} />}
+          />
+        )
       }>
       <View style={styles.controls}>
-        <AppText variant="sm" tone="muted">Pick a center to see its groups</AppText>
+        <AppText variant="sm" tone="muted">
+          {pick ? 'Pick the center where her group will meet. Its meeting frequency must match the loan.' : 'Pick a center to see its groups'}
+        </AppText>
         <SearchBar value={query} onChangeText={setQuery} placeholder="Center, code or village" />
         <View style={styles.chips}>
           <ChipGroup scroll options={chips} value={filter} onChange={v => setFilter(v as CenterFilter)} />
         </View>
+        {pick ? <AppButton variant="secondary" icon="plus" title="New center" onPress={() => navigation.navigate(MFI_ROUTES.CENTER_FORM, params)} /> : null}
+        {list.error && !list.loading ? (
+          <Callout
+            tone={list.error.status === 0 ? 'warning' : 'danger'}
+            icon="alert"
+            title="Could not load the centers"
+            description={list.error.message}
+            action={{ label: 'Retry', onPress: load }}
+          />
+        ) : null}
       </View>
       <FlatList
-        data={loading ? [] : visible}
-        keyExtractor={c => c.name}
+        data={firstLoad ? [] : visible}
+        keyExtractor={c => String(c.id)}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeColor.appColor} colors={[themeColor.appColor]} />}
         ListEmptyComponent={
-          loading ? <SkeletonList /> : <EmptyState icon="search" title="No centers found" description="Try another name, code or village." />
+          firstLoad ? (
+            <SkeletonList />
+          ) : center.centers.length ? (
+            <EmptyState icon="search" title="No centers found" description="Try another name, code or village." />
+          ) : (
+            <EmptyState icon="mapPin" title="No centers yet" description="Create the first center of your village." />
+          )
         }
         renderItem={({ item, index }) => (
           <Reveal index={index}>
-            <CenterCard center={item} onPress={() => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { code: item.code })} />
+            <CenterCard center={item} onPress={() => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId: item.id, ...params })} />
           </Reveal>
         )}
       />

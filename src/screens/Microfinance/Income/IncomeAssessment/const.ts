@@ -175,7 +175,6 @@ export const HOUSEHOLD_LINES: LineDef[] = [
 
 export const NOT_IN_BUREAU_LINE: LineDef = line('notInBureau', 'Loans not in bureau', '/ month', { sub: 'SHG, informal' });
 
-export const BUREAU_DATE = '28 Oct';
 const NO_LOANS: BureauRow = { person: 'Co-applicant', lenders: 0, outstanding: 0, emi: 0, dpd: 0 };
 
 const activity = (category: Category, patch: { details?: Partial<Activity['details']>; values?: Activity['values'] } = {}): Activity => {

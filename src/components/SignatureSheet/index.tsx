@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import BottomSheet from '../BottomSheet';
 import SegmentedControl from '../SegmentedControl';
 import SignaturePad from '../SignaturePad';
@@ -12,7 +12,28 @@ export interface SignatureResult {
   mode: 'sign' | 'thumb';
   /** Required for a thumb impression. */
   witness?: string;
+  /** The pad as "data:image/png;base64,..."; undefined when the pad could not be read. */
+  image?: string;
 }
+
+/** PNG of the pad; resolves undefined if the native export fails or hangs. */
+const capturePad = (svg: any): Promise<string | undefined> =>
+  new Promise(resolve => {
+    const timer = setTimeout(() => resolve(undefined), 3000);
+    try {
+      svg?.toDataURL((b64: string) => {
+        clearTimeout(timer);
+        resolve(b64 ? `data:image/png;base64,${b64}` : undefined);
+      });
+      if (!svg?.toDataURL) {
+        clearTimeout(timer);
+        resolve(undefined);
+      }
+    } catch {
+      clearTimeout(timer);
+      resolve(undefined);
+    }
+  });
 
 interface Props {
   visible: boolean;
@@ -34,6 +55,7 @@ const SignatureSheet: React.FC<Props> = ({ visible, onClose, title, meta, witnes
   const [hasInk, setHasInk] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [witness, setWitness] = useState('');
+  const svgRef = useRef<any>(null);
 
   useEffect(() => {
     if (visible) {
@@ -59,7 +81,9 @@ const SignatureSheet: React.FC<Props> = ({ visible, onClose, title, meta, witnes
             title="Done"
             disabled={!ready}
             containerStyle={{ flex: 1 }}
-            onPress={() => onDone({ mode, witness: mode === 'thumb' ? witness : undefined })}
+            onPress={() =>
+              capturePad(svgRef.current).then(image => onDone({ mode, witness: mode === 'thumb' ? witness : undefined, image }))
+            }
           />
         </View>
       }>
@@ -68,7 +92,7 @@ const SignatureSheet: React.FC<Props> = ({ visible, onClose, title, meta, witnes
         value={mode}
         onChange={v => setMode(v as 'sign' | 'thumb')}
       />
-      <SignaturePad mode={mode} resetKey={resetKey} onChange={setHasInk} />
+      <SignaturePad mode={mode} resetKey={resetKey} onChange={setHasInk} svgRef={svgRef} />
       {mode === 'thumb' ? (
         <AppDropdown title="Witnessed by" placeholder="Choose a witness" value={witness} options={witnessOptions} onSelect={setWitness} />
       ) : (

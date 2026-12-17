@@ -46,6 +46,10 @@ const STAGE_FOR: Record<string, fake.Stage> = {
   [MFI_ROUTES.ADDRESS]: 'personal',
   [MFI_ROUTES.OTHER_KYC]: 'address',
   [MFI_ROUTES.CREDIT_CHECK]: 'kyc',
+  [MFI_ROUTES.APPLICATION_HUB]: 'checked',
+  [MFI_ROUTES.INCOME_ASSESSMENT]: 'checked',
+  [MFI_ROUTES.LOAN_APPLICATION]: 'income',
+  [MFI_ROUTES.KFS]: 'grouped',
 };
 
 export interface LaunchOptions {

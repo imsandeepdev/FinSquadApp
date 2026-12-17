@@ -28,12 +28,14 @@ export interface AuthState {
   isLoggedIn: boolean;
   /** Set when the first login asks for a new password. */
   changeToken: string | null;
+  /** Why the password must change: first_login or expired (90 days). */
+  changeReason: 'first_login' | 'expired' | null;
   /** Splash finished checking the saved token. */
   sessionChecked: boolean;
   status: StatusMap<AuthApiKey>;
 }
 
-const initialState: AuthState = { user: null, isLoggedIn: false, changeToken: null, sessionChecked: false, status: {} };
+const initialState: AuthState = { user: null, isLoggedIn: false, changeToken: null, changeReason: null, sessionChecked: false, status: {} };
 
 const authSlice = createSlice({
   name: 'auth',
@@ -45,8 +47,9 @@ const authSlice = createSlice({
       state.isLoggedIn = true;
       state.changeToken = null;
     },
-    passwordChangeRequired(state, { payload }: PayloadAction<string>) {
-      state.changeToken = payload;
+    passwordChangeRequired(state, { payload }: PayloadAction<{ token: string; reason?: 'first_login' | 'expired' }>) {
+      state.changeToken = payload.token;
+      state.changeReason = payload.reason ?? 'first_login';
     },
     userLoaded(state, { payload }: PayloadAction<AgentUser>) {
       state.user = payload;

@@ -113,7 +113,7 @@ describe('Other KYC · Voter ID (API 14) and upload sheet (API 15)', () => {
     expect(fake.calls.filter(c => c.method === 'POST' && /documents\/\w+$/.test(c.path)).map(c => c.path.split('/').pop())).toEqual(['passbook', 'voterBack', 'voterFront']);
     expect(app.tree.root.findAll(n => n.props.source?.uri === 'file:///mock/photo.jpg').length).toBeGreaterThan(0); // thumbnail
     await app.press('Run credit check');
-    expect(fake.calls.find(c => c.path.endsWith('/kyc-ids'))!.body).toEqual({ voterId: 'ABC1237731', pan: '' });
+    expect(fake.calls.find(c => c.path.endsWith('/kyc-ids'))!.body).toEqual({ voterId: 'ABC1237731' }); // no PAN change: key left out
     app.expectRoute(R.CREDIT_CHECK);
     await app.unmount();
   });

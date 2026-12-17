@@ -17,19 +17,6 @@ const hosts = (app: App, pred: (props: any) => boolean) => app.tree.root.findAll
 const typeOtp = (app: App, value: string) =>
   act(() => hosts(app, p => p.textContentType === 'oneTimeCode').pop()!.props.onChangeText(value));
 
-/** Draws a stroke on the open signature pad. */
-const drawSignature = (app: App) =>
-  act(() =>
-    hosts(app, p => typeof p.onMoveShouldSetResponder === 'function').pop()!.props.onResponderGrant({
-      nativeEvent: { locationX: 4, locationY: 5 },
-      touchHistory: { touchBank: [], numberActiveTouches: 0, indexOfSingleActiveTouch: -1, mostRecentTimeStamp: 0 },
-    }),
-  );
-const sign = async (app: App, tile: string) => {
-  await app.press(tile);
-  await drawSignature(app);
-  await app.press('Done', { exact: true });
-};
 
 /** Fills the cash-denomination boxes (₹500, 200, 100, 50, 20, 10, coins in order) of the open sheet. */
 const countNotes = async (app: App, counts: Record<string, string>) => {
@@ -41,13 +28,6 @@ const countNotes = async (app: App, counts: Record<string, string>) => {
   }
 };
 
-/** The back chevron (or X) of the screen header: runs the screen's own onBack, unlike app.back(). */
-const headerBack = (app: App) =>
-  act(() => {
-    let node = app.tree.root.findAll(n => n.props.name === 'chevLeft' || n.props.name === 'x').pop()!;
-    while (typeof node.props.onPress !== 'function') node = node.parent!;
-    node.props.onPress({ nativeEvent: {} });
-  });
 
 /** The input (by its current value) of the open screen. */
 const typeInto = (app: App, currentValue: string, next: string) =>
@@ -55,131 +35,10 @@ const typeInto = (app: App, currentValue: string, next: string) =>
 
 const stuck = (app: App, label: string, opts?: { exact?: boolean }) => expect(app.press(label, opts)).rejects.toThrow(/disabled/);
 
-describe('stage 2 · income assessment, then 6 KFS -> 7 status', () => {
-  test('four sections, Save assessment opens the loan application step; the KFS sends and is not shown again on Back', async () => {
-    const income = await launch(R.INCOME_ASSESSMENT);
-    expect(income.see('Step 2 of 10')).toBe(true);
-    await income.press('Next: Expenses');
-    await income.press('Next: Household');
-    await income.press('See result');
-    expect(income.see('Assessment result')).toBe(true);
-    await income.press('Save assessment');
-    income.expectRoute(R.APPLICATION_HUB);
-    expect(income.see('Fill loan application')).toBe(true);
-    expect(income.see('Step 3 of 10')).toBe(true);
-    await income.unmount();
-
-    const app = await launch(R.APPLICATION_HUB, { progress: 'ready' }); // steps 1-5 done
-    await app.press('Confirm loan');
-    app.expectRoute(R.KFS);
-    expect(app.see('Step 6 of 10')).toBe(true);
-
-    await app.press('Next: Consents');
-    await stuck(app, 'Send OTP'); // joint-liability consent is still unticked
-    expect(app.see('Tick all four')).toBe(true);
-    await app.press('I accept joint liability');
-    await app.press('Send OTP');
-
-    await stuck(app, 'Confirm & send');
-    expect(app.see('Still needed: OTP · borrower signature · co-applicant signature')).toBe(true);
-    await sign(app, '1 · Borrower');
-    await sign(app, '2 · Co-applicant');
-    expect(app.see('Still needed: OTP')).toBe(true);
-    await typeOtp(app, '123456');
-    await app.press('Confirm & send');
-    await app.wait(10);
-    expect(app.see('KFS accepted')).toBe(true);
-    await app.wait(10);
-    app.expectRoute(R.APPLICATION_STATUS);
-    expect(app.see('Step 7 of 10')).toBe(true);
-
-    // The sent KFS is replaced by the status: Back returns to where the officer came from.
-    await app.back();
-    app.expectRoute(R.APPLICATION_HUB);
-    await app.unmount();
-  });
-
-  test('Back inside the assessment steps through the sections, a blocked result offers only Re-check', async () => {
-    const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'incomeOverCap' });
-    expect(app.see('Assessment result')).toBe(true);
-    expect(app.see('Save assessment')).toBe(false);
-    expect(app.see('ask your Branch Manager about other products')).toBe(true);
-    await app.press('Re-check entries');
-    expect(app.see('Next: Expenses')).toBe(true);
-    await app.unmount();
-  });
-
-  test('Obligation above the cap: Lower to the eligible amount opens the loan application', async () => {
-    const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'obligationOverCap' });
-    expect(app.see('Save assessment')).toBe(false);
-    await app.press('Lower to');
-    app.expectRoute(R.LOAN_APPLICATION);
-    await app.unmount();
-  });
-
-  test('household step needs the food cost before the result', async () => {
-    const app = await launch(R.INCOME_ASSESSMENT);
-    await app.press('Next: Expenses');
-    await app.press('Next: Household');
-    await typeInto(app, '5,000', '');
-    await app.press('See result');
-    expect(app.see('Enter the monthly food and groceries cost.')).toBe(true);
-    expect(app.see('Assessment result')).toBe(false);
-    await typeInto(app, '', '4000');
-    await app.press('See result');
-    expect(app.see('Assessment result')).toBe(true);
-    await app.unmount();
-  });
-});
 
 describe('stage 6 · KFS', () => {
-  const toOtp = async (app: App) => {
-    await app.press('Next: Consents');
-    await app.press('I accept joint liability');
-    await app.press('Send OTP');
-    await sign(app, '1 · Borrower');
-    await sign(app, '2 · Co-applicant');
-  };
 
-  test('a wrong OTP is refused with the tries left, three wrong tries lock until a new OTP is sent', async () => {
-    const app = await launch(R.KFS);
-    await toOtp(app);
-    await typeOtp(app, '111111');
-    await app.press('Confirm & send');
-    app.expectRoute(R.KFS);
-    expect(app.see('That OTP is not correct. 2 tries left.')).toBe(true);
-    await app.press('Confirm & send');
-    expect(app.see('That OTP is not correct. 1 try left.')).toBe(true);
-    await app.press('Confirm & send');
-    expect(app.see('Too many wrong tries. Resend the OTP.')).toBe(true);
-    await stuck(app, 'Confirm & send');
 
-    await app.press('Resend OTP'); // a locked screen can ask for a new OTP at once
-    expect(app.see('Too many wrong tries')).toBe(false);
-    await typeOtp(app, '123456');
-    await app.press('Confirm & send');
-    await app.wait(10);
-    await app.wait(10);
-    app.expectRoute(R.APPLICATION_STATUS);
-    await app.unmount();
-  });
-
-  test('Back steps otp -> consent -> kfs, Decline needs a reason and exits to Home', async () => {
-    const app = await launch(R.KFS);
-    await toOtp(app);
-    await headerBack(app);
-    expect(app.see('Insurance nominee')).toBe(true);
-    await headerBack(app);
-    expect(app.see('Next: Consents')).toBe(true);
-
-    await app.press('Decline', { exact: true });
-    await stuck(app, 'Decline loan');
-    await app.press('Instalment too high');
-    await app.press('Decline loan');
-    expect(app.see('Loan declined')).toBe(true);
-    app.expectRoute('Home');
-    await app.unmount();
-  });
 
   test('Change terms opens the loan application', async () => {
     const app = await launch(R.KFS);

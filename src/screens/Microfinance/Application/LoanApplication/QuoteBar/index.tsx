@@ -13,7 +13,8 @@ interface Props {
   /** Short right-aligned lines under the instalment: count, interest, what the customer receives. */
   lines: string[];
   onSchedule: () => void;
-  onSaveDraft: () => void;
+  /** Omit to hide the Save draft link. */
+  onSaveDraft?: () => void;
   onContinue: () => void;
   /** The one primary: "Next: People". */
   primaryLabel: string;
@@ -54,16 +55,16 @@ const QuoteBar: React.FC<Props> = ({ label, amount, lines, onSchedule, onSaveDra
       <AppButton variant="primary" title={primaryLabel} disabled={!!blocker} onPress={onContinue} />
       <View style={s.links}>
         {onBack ? (
-          <>
-            <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button">
-              <AppText variant="sm" tone="inverse" bold style={s.link}>Back</AppText>
-            </Pressable>
-            <AppText variant="sm" style={s.muted}>·</AppText>
-          </>
+          <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button">
+            <AppText variant="sm" tone="inverse" bold style={s.link}>Back</AppText>
+          </Pressable>
         ) : null}
-        <Pressable onPress={onSaveDraft} hitSlop={8} accessibilityRole="button">
-          <AppText variant="sm" tone="inverse" bold style={s.link}>Save draft</AppText>
-        </Pressable>
+        {onBack && onSaveDraft ? <AppText variant="sm" style={s.muted}>·</AppText> : null}
+        {onSaveDraft ? (
+          <Pressable onPress={onSaveDraft} hitSlop={8} accessibilityRole="button">
+            <AppText variant="sm" tone="inverse" bold style={s.link}>Save draft</AppText>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

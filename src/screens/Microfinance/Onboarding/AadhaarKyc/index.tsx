@@ -88,7 +88,12 @@ const AadhaarKycScreen = () => {
       onSuccess: () => celebrate(() => setCelebrated(true)),
       onError: e => {
         if (isWrongOtp(e) || hasCode(e, 'OTP_LOCKED')) setOtpError(e);
-        else onApiError(e); // AADHAAR_MISMATCH opens the customer form to fix name / DOB
+        else if (hasCode(e, 'VERIFICATION_NOT_FOUND', 'VERIFICATION_NOT_PENDING', 'NO_AADHAAR_OTP')) {
+          // That OTP is gone: send a new one.
+          setOtpSent(false);
+          setOtp('');
+          toast.show(`${e.message} Send the OTP again.`, { tone: 'warning' });
+        } else onApiError(e); // AADHAAR_MISMATCH opens the customer form to fix name / DOB
       },
     }));
   };

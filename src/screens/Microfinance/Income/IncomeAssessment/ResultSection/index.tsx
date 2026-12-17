@@ -4,16 +4,20 @@ import { AnimatedNumber, AppIcon, AppText, Callout, Card, InfoNote } from '../..
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { formatINR } from '../../../../../utils/format';
 import { INCOME_CAP, LOAN_TENURE_MONTHS, MAX_LENDERS, MFI_DEBT_CAP, METER_SCALE, OBLIGATION_CAP } from '../const';
+import { IncomeProductLimit } from '../../../../../reduxSaga/TypeRequest/loanTypes';
 import { Assessment, BureauRow } from '../types';
 import CapMeter from '../CapMeter';
 import { getStyles } from './styles';
 
 interface Props {
   r: Assessment;
-  applied: number;
   bureau: BureauRow[];
   /** "kirana": names the business on the income-over-cap summary. */
   businessLabel: string;
+  /** The server's refusal reasons (18 failedRules) when not eligible. */
+  failedRules?: string[];
+  /** 18 result.products: the eligible amount per scheme. */
+  products?: IncomeProductLimit[];
 }
 
 interface LedgerLine {
@@ -26,8 +30,11 @@ interface LedgerLine {
 
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
-/** Page 4: the assessment result, in three flavours: eligible (163), income over cap (164), obligation over cap (165). */
-const ResultSection: React.FC<Props> = ({ r, applied, bureau, businessLabel }) => {
+/**
+ * Page 4: the assessment result: eligible, income over cap, obligation over cap, or another refusal (no surplus,
+ * below every scheme minimum). No loan amount is applied for yet: the application comes after.
+ */
+const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules, products }) => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
 
@@ -65,7 +72,7 @@ const ResultSection: React.FC<Props> = ({ r, applied, bureau, businessLabel }) =
     <CapMeter
       label="Obligation"
       value={pct(r.obligationPct)}
-      caption={`${formatINR(r.existingEmi + r.newEmi)} of ${formatINR(r.householdIncome)}`}
+      caption={`${formatINR(r.existingEmi)} of ${formatINR(r.householdIncome)}`}
       percent={r.obligationPct}
       capPercent={OBLIGATION_CAP}
       capLabel={`cap ${OBLIGATION_CAP}%`}
@@ -92,24 +99,25 @@ const ResultSection: React.FC<Props> = ({ r, applied, bureau, businessLabel }) =
     );
   }
 
-  if (!r.obligationOk || !r.withinEligible) {
+  if (!r.obligationOk || failedRules?.length) {
     const bothPeople = bureau.filter(b => b.lenders > 0).length > 1;
     const lenders = r.lenders - 1;
     return (
       <>
         {ledger([
           { label: 'Household income / month', value: r.householdIncome },
-          { label: `Existing EMIs · ${lenders} lender${lenders === 1 ? '' : 's'}${bothPeople ? ', both people' : ''}`, value: r.existingEmi },
-          { label: `New EMI · ${formatINR(applied)} × ${LOAN_TENURE_MONTHS} mo`, value: r.newEmi },
+          { label: '− Household expenses', value: r.householdExpenses, deduct: true },
+          { label: `− Existing EMIs · ${lenders} lender${lenders === 1 ? '' : 's'}${bothPeople ? ', both people' : ''}`, value: r.existingEmi, deduct: true },
+          { label: 'Monthly surplus', value: r.surplus, total: true },
         ])}
         <Card>{obligationMeter}</Card>
         <Callout
           tone="danger"
           icon="xOct"
-          title={r.obligationOk ? 'Instalment is more than the household can afford' : 'Repayments over half the household income'}
+          title={r.obligationOk ? 'This household cannot take a group loan' : 'Repayments over half the household income'}
           description={
-            r.obligationOk
-              ? `The most it can afford is ${formatINR(r.maxEmi)} a month.`
+            failedRules?.length
+              ? failedRules.join(' · ')
               : `All EMIs must stay within ${OBLIGATION_CAP}%. ${LOAN_TENURE_MONTHS} months is already the longest tenure.`
           }
         />
@@ -158,9 +166,21 @@ const ResultSection: React.FC<Props> = ({ r, applied, bureau, businessLabel }) =
         <Card style={s.tile}>
           <AppText variant="caps" tone="muted">Eligible loan · {LOAN_TENURE_MONTHS} mo</AppText>
           <AnimatedNumber variant="title" num style={s.tileValue} value={r.eligibleLoan} format={n => formatINR(Math.round(n))} />
-          <AppText variant="caption" tone="success" bold>Applied {formatINR(applied)} is within the limit</AppText>
+          <AppText variant="caption" tone="success" bold>The most she can borrow</AppText>
         </Card>
       </View>
+      {products?.length ? (
+        <Card padded={false} style={s.ledger}>
+          {products.map((p, i) => (
+            <View key={p.id} style={[s.ledgerRow, i > 0 && s.ledgerDivider]}>
+              <AppText variant="body" style={s.grow}>{`${p.name} · up to ${p.tenureMonths} mo`}</AppText>
+              <AppText variant="body" bold num tone={p.eligibleAmount > 0 ? 'default' : 'muted'}>
+                {p.eligibleAmount > 0 ? formatINR(p.eligibleAmount) : 'Not allowed'}
+              </AppText>
+            </View>
+          ))}
+        </Card>
+      ) : null}
       <InfoNote icon={r.guardrailsOk ? 'checkCircle' : 'alert'} tone={r.guardrailsOk ? 'success' : 'danger'} center>
         {`Lenders ${r.lenders} of ${MAX_LENDERS} · Microfinance debt ${formatINR(r.mfiDebt)} of ${formatINR(MFI_DEBT_CAP)} · Days past due ${r.maxDpd}`}
       </InfoNote>

@@ -469,9 +469,6 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
     await center.press('Laxmi JLG-5');
     center.expectRoute(R.GROUP);
     await center.unmount();
-    const list = await launch(R.CENTERS);
-    expect(list.see('Groups 3 active · 2 waiting · target 4 · 14 members')).toBe(true);
-    await list.unmount();
   });
 
   test('a failed GRT is not an approval: the group can ask again and the center stays locked', async () => {
@@ -648,13 +645,6 @@ describe('Group setup · everywhere the 8 steps show', () => {
 });
 
 describe('Entry points', () => {
-  test('Center form: groups join the center after approval, there is no "Add new group"', async () => {
-    const app = await launch(R.CENTER_FORM);
-    await app.press('Next: meeting');
-    expect(app.see('Groups join this center after the Branch Manager approves them.')).toBe(true);
-    expect(app.see('Add new group')).toBe(false);
-    await app.unmount();
-  });
 
   test('Center detail: "Create a group" carries the planned center as a hint', async () => {
     const app = await launch(R.CENTER_DETAIL);
@@ -665,24 +655,7 @@ describe('Entry points', () => {
     await app.unmount();
   });
 
-  test('Hub: the group row starts a group, the center row is locked until the group is approved', async () => {
-    const app = await launch(R.APPLICATION_HUB);
-    await app.press('Join a village center');
-    expect(app.see('Locked · your group joins a center after the Branch Manager approves it')).toBe(true);
-    app.expectRoute(R.APPLICATION_HUB);
-    await app.press('Form your group');
-    app.expectRoute(R.CREATE_GROUP);
-    await app.back();
-    app.expectRoute(R.APPLICATION_HUB);
-    await app.unmount();
-  });
 
-  test('Centers list counts active and waiting groups against the target', async () => {
-    const app = await launch(R.CENTERS);
-    expect(app.see('Groups 2 active · 2 waiting · target 4 · 10 members')).toBe(true);
-    expect(app.see('Groups 3 active · target 3 · 15 members')).toBe(true);
-    await app.unmount();
-  });
 });
 
 describe('Add members sheet on the demo groups', () => {

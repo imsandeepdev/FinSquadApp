@@ -23,7 +23,7 @@ export const QUOTE_LABEL: Record<Frequency, string> = {
 };
 
 export const FREQUENCY_HINT: Record<Frequency, string> = {
-  monthly: 'Customer’s choice · Rampur Center 04 meets monthly',
+  monthly: 'Once a month',
   fortnightly: 'Every 2 weeks',
   weekly: 'Every week',
 };

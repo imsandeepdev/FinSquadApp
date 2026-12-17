@@ -5,7 +5,7 @@ import { ActionBar, AppDropdown, AppTextInput, ChipGroup, ScreenLayout, SectionC
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { fieldError, hasCode } from '../../../../reduxSaga/Helper/apiHelper';
 import { isFullPincode, toDropdownOptions } from '../../../../reduxSaga/Helper/masterHelper';
-import { nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { nextRoute, pinProblem } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
@@ -55,13 +55,13 @@ const AddressScreen = () => {
   const residences = lookups?.residence.length ? toDropdownOptions(lookups.residence) : RESIDENCE;
   const serverField = (f: keyof AddressBody) => fieldError(serverError, f) || '';
   const pinChecked = pincode?.pincode === pin ? pincode : null;
-  const pinServed = pin === a?.pin || !!pinChecked?.servedByBranch;
+  const pinServed = pin === a?.pin || (!!pinChecked && !pinProblem(pinChecked));
   const district = pin === a?.pin ? a?.district ?? '' : pinChecked?.district ?? '';
   const pinError = serverField('pin') || (
     !PIN_RE.test(pin) ? (tried ? 'Enter the 6-digit PIN code' : '')
       : pinServed || pinCall?.loading ? ''
         : hasCode(pinCall?.error, 'PINCODE_UNKNOWN') ? pinCall!.error!.message
-          : pinChecked?.message ?? '');
+          : pinProblem(pinChecked) ?? pinChecked?.message ?? '');
   const ok = {
     house: house.trim().length > 1,
     village: village.trim().length > 1,

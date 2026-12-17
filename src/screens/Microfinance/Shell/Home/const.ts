@@ -2,8 +2,19 @@ import { IconName } from '../../../../components';
 import { ToneName } from '../../../../res/colors/theme.types';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { TABS, STEP } from '../../const';
-import { CENTERS, OFFICER, TODAY } from '../../mock';
-import { memberNames } from '../../Center/Centers/const';
+import { CENTERS, CenterInfo, OFFICER, PEOPLE, TODAY } from '../../mock';
+import { EXTRA_PEOPLE } from '../extraPeople';
+
+/** Demo member names per center for the Home rail's avatar stacks (Home is still demo data). */
+const NAMES: Record<string, string[]> = {
+  'RMP-C04': [PEOPLE.sunita, PEOPLE.kamla, PEOPLE.rekha, PEOPLE.pushpa, PEOPLE.geeta].map(p => p.name),
+  'BTP-C01': ['Rani Devi', 'Parvati Singh', 'Shanti Devi', 'Lakshmi Verma'],
+  'KTH-C02': ['Chandni Gupta', 'Babita Rani', 'Poonam Yadav', 'Seema Kumari'],
+  'SRI-C03': [PEOPLE.usha, EXTRA_PEOPLE.radha, EXTRA_PEOPLE.munni, EXTRA_PEOPLE.phool].map(p => p.name),
+};
+
+/** One entry per member so the AvatarStack's "+N" is right; only the first few have real names. */
+const memberNames = (c: CenterInfo): string[] => Array.from({ length: c.members }, (_, i) => NAMES[c.code]?.[i] ?? `Member ${i + 1}`);
 
 export type Target = { route: string; params?: object } | { tab: (typeof TABS)[keyof typeof TABS] };
 

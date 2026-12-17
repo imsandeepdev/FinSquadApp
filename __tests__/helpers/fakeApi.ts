@@ -59,14 +59,27 @@ export interface Rec {
   docs: Record<string, { fileName: string; uploadedAt: string } | undefined>;
   creditCheck?: any;
   application?: { id: number; applicationNo: string; status: string };
+  /** 18: the saved assessment (with result). */
+  income?: any;
+  /** 20: the saved form and its quote. */
+  loan?: { form: any; quote: any };
+  /** 26 / 31. */
+  centerId?: number;
+  groupId?: number;
+  /** 38 / 39. */
+  confirmedAt?: string;
+  declined?: string;
   otpTries: number;
   aadhaarTries: number;
   verificationId?: number;
 }
 
 /** Stages a test can seed a customer at (each one includes the ones before). */
-export type Stage = 'captured' | 'consented' | 'aadhaar' | 'photo' | 'personal' | 'address' | 'kyc' | 'checked';
-const STAGES: Stage[] = ['captured', 'consented', 'aadhaar', 'photo', 'personal', 'address', 'kyc', 'checked'];
+export type Stage =
+  | 'captured' | 'consented' | 'aadhaar' | 'photo' | 'personal' | 'address' | 'kyc' | 'checked'
+  // Loan stages: income saved (eligible), application saved, center chosen, group Active (GRT passed).
+  | 'income' | 'applied' | 'centered' | 'grouped';
+const STAGES: Stage[] = ['captured', 'consented', 'aadhaar', 'photo', 'personal', 'address', 'kyc', 'checked', 'income', 'applied', 'centered', 'grouped'];
 
 const NOW = '2026-12-13T09:51:20.180Z';
 const age = (dob: string) => {
@@ -87,9 +100,13 @@ const screenOf = (r: Rec): { step: string; screen: string; text: string; hint: s
   if (!r.personal) return { step: 'personal', screen: 'PERSONAL_DETAILS', text: 'Add personal details', hint: 'Family, education, household' };
   if (!r.address) return { step: 'address', screen: 'ADDRESS', text: 'Confirm the address', hint: 'Pre-filled from Aadhaar' };
   if (!r.otherKyc || !r.docs.voterFront || !r.docs.voterBack) return { step: 'other_kyc', screen: 'OTHER_KYC', text: 'Add Voter ID & documents', hint: 'Voter ID and both sides of the card' };
-  if (!r.creditCheck) return { step: 'credit_check', screen: 'CREDIT_CHECK', text: 'Run credit check', hint: 'Bureau by Aadhaar reference and Voter ID' };
-  if (r.creditCheck.eligible) return { step: 'application', screen: 'APPLICATION_HUB', text: 'Open the loan application', hint: 'Draft application ready' };
-  return null;
+  if (!r.creditCheck || r.creditCheck.status === 'Failed') return { step: 'credit_check', screen: 'CREDIT_CHECK', text: 'Run credit check', hint: 'Bureau by Aadhaar reference and Voter ID' };
+  if (!r.creditCheck.eligible || r.declined || r.confirmedAt) return null;
+  if (!r.income?.result.eligible) return { step: 'income', screen: 'INCOME_ASSESSMENT', text: 'Assess household income', hint: 'Business, other income and household expenses' };
+  if (!r.loan) return { step: 'application', screen: 'LOAN_APPLICATION', text: 'Fill the loan application', hint: 'Scheme, amount, co-applicant and nominee' };
+  if (!r.centerId) return { step: 'center', screen: 'CENTER', text: 'Choose the village center', hint: 'Same meeting frequency as the loan' };
+  if (groupOf(r)?.status !== 'Active') return { step: 'group', screen: 'GROUP', text: 'Join a group in the center', hint: 'Pledge, CGT and GRT' };
+  return { step: 'confirmation', screen: 'LOAN_CONFIRMATION', text: 'Confirm the loan', hint: 'KFS, OTP and signatures' };
 };
 
 /** The customer file for a record: a copy, so the store (which freezes what it holds) never shares the server's objects. */
@@ -98,7 +115,10 @@ export const fileOf = (r: Rec) => JSON.parse(JSON.stringify(buildFile(r)));
 const buildFile = (r: Rec) => {
   const next = screenOf(r);
   const profileDone = !!(r.personal && r.address && r.otherKyc && r.docs.voterFront && r.docs.voterBack);
-  const flags = [true, !!r.consentAt, !!(r.aadhaarAt && r.livePhoto?.matched), profileDone, !!r.creditCheck, !!r.application];
+  const flags = [
+    true, !!r.consentAt, !!(r.aadhaarAt && r.livePhoto?.matched), profileDone, !!r.creditCheck && r.creditCheck.status !== 'Failed',
+    !!r.income?.result.eligible, !!r.loan, !!r.centerId, groupOf(r)?.status === 'Active', !!r.confirmedAt,
+  ];
   const firstOpen = flags.indexOf(false);
   const stepStatus = (i: number) =>
     flags[i] ? 'done' : i === firstOpen ? (i === 4 && r.creditCheck && !r.creditCheck.eligible ? 'failed' : 'current') : 'pending';
@@ -108,7 +128,11 @@ const buildFile = (r: Rec) => {
     ['aadhaar_photo', 'Aadhaar & photo', 'Aadhaar KYC & live photo', r.aadhaarAt],
     ['profile', 'Profile', 'Profile · personal, address, Voter ID, documents', null],
     ['credit_check', 'Credit check', 'Credit bureau check', null],
-    ['application', 'Apply', 'Application opened', null],
+    ['income', 'Income', 'Household income assessment', null],
+    ['application', 'Apply', 'Loan application', null],
+    ['center', 'Center', 'Village center', null],
+    ['group', 'Group', 'Group · pledge, CGT, GRT', null],
+    ['confirmation', 'Confirm', 'Loan confirmation · KFS, OTP, signatures', null],
   ].map(([key, label, title, at], i) => {
     const status = r.creditCheck && !r.creditCheck.eligible && key === 'credit_check' ? 'failed' : stepStatus(i);
     return { key, label, title, status, at: status === 'done' ? at ?? null : null };
@@ -123,8 +147,8 @@ const buildFile = (r: Rec) => {
     },
     steps,
     doneCount,
-    totalSteps: 6,
-    progress: `${doneCount} of 6 onboarding steps done`,
+    totalSteps: 10,
+    progress: `${doneCount} of 10 steps done`,
     nextAction: next,
     eligibilityStatus: r.creditCheck ? (r.creditCheck.eligible ? 'Eligible' : 'Not Eligible') : 'Pending',
     consent: r.consentAt
@@ -153,7 +177,12 @@ const buildFile = (r: Rec) => {
       { type: 'passbook', name: 'Bank passbook · first page', required: false, status: r.docs.passbook ? 'uploaded' : 'missing', ...(r.docs.passbook ?? {}) },
     ],
     creditCheck: r.creditCheck ?? null,
+    income: r.income ?? null,
     application: r.application ?? null,
+    loanApplication: r.loan ? { ...r.loan.form, quote: r.loan.quote } : null,
+    center: r.centerId ? { id: r.centerId, name: state.centers.get(r.centerId)?.name } : null,
+    group: r.groupId ? { id: r.groupId, name: state.groups.get(r.groupId)?.name, status: state.groups.get(r.groupId)?.status } : null,
+    confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt } : null,
     vendorMode: 'mock',
   };
 };
@@ -178,12 +207,19 @@ interface State {
   faceMismatchNext: boolean;
   /** Next call to this path answers with this (one-shot), e.g. a 500 or a network error. */
   failNext: Map<string, Reply | 'network'>;
+  centers: Map<number, any>;
+  groups: Map<number, any>;
+  nextCenterId: number;
+  nextGroupId: number;
 }
 let state: State;
 export const calls: { method: string; path: string; body: any; auth?: string }[] = [];
 
 export const reset = () => {
-  state = { customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, faceMismatchNext: false, failNext: new Map() };
+  state = {
+    customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, faceMismatchNext: false, failNext: new Map(),
+    centers: new Map(), groups: new Map(), nextCenterId: 1, nextGroupId: 1,
+  };
   calls.length = 0;
 };
 reset();
@@ -212,7 +248,216 @@ export const seedCustomer = (
   }
   if (at >= 7) runBureau(r);
   state.customers.set(r.id, r);
+  if (at >= 8) saveIncome(r, INCOME_BODY);
+  if (at >= 9) saveLoan(r, APPLICATION_BODY);
+  if (at >= 10) r.centerId = seedCenter().id;
+  if (at >= 11) {
+    const g = seedGroup(r.centerId!, [r.id]);
+    g.status = 'Active';
+    g.code = 'JAB-C01-G01';
+  }
   return r;
+};
+
+// ---------------- income, application, center, group, confirmation (17 to 39) ----------------
+
+export const INCOME_LOOKUPS = {
+  categories: ['Agriculture', 'Manufacturing', 'Trading', 'Service'],
+  activityTypes: [{ code: 'CROP_DAIRY', label: 'Crop farming + dairy' }, { code: 'DAIRY', label: 'Dairy' }, { code: 'KIRANA', label: 'Kirana / trading' }, { code: 'TAILORING', label: 'Tailoring / service' }],
+  placesOfBusiness: [{ code: 'HOME', label: 'At home' }, { code: 'FIELD', label: 'Farm / field' }, { code: 'SHOP', label: 'Own shop' }],
+  seasonality: [{ code: 'STEADY', label: 'Steady through the year' }, { code: 'SEASONAL_2', label: 'Seasonal (2 crops / yr)' }],
+  businessIncome: ['KHARIF_SALE', 'RABI_SALE', 'MILK_LIVESTOCK', 'VEG_OTHER', 'SALES'].map(code => ({ code, label: code })),
+  businessExpenses: ['SEEDS_FERT', 'IRRIGATION', 'HIRED_LABOUR', 'CATTLE_FEED', 'LAND_LEASE', 'TRANSPORT_MANDI', 'RAW_MATERIAL', 'SHOP_RENT'].map(code => ({ code, label: code })),
+  otherIncome: ['SPOUSE_EARNINGS', 'REMITTANCE', 'PENSION_SCHEMES', 'RENTAL_OTHER'].map(code => ({ code, label: code })),
+  householdExpenses: ['FOOD', 'EDUCATION', 'HEALTH', 'RENT_UTILITIES', 'TRANSPORT', 'FESTIVALS', 'OTHER_EXP', 'INSURANCE_SAVINGS'].map(code => ({ code, label: code })),
+  periods: ['DAY', 'WEEK', 'MONTH', 'SEASON', 'YEAR'],
+};
+(LOOKUPS as any).income = INCOME_LOOKUPS;
+
+export const INCOME_BODY = {
+  activities: [{ category: 'Agriculture', activityType: 'DAIRY', yearsInActivity: 6, placeOfBusiness: 'HOME', workers: 2, seasonality: 'STEADY', lines: [
+    { item: 'MILK_LIVESTOCK', amount: 9250, period: 'MONTH' }, { item: 'CATTLE_FEED', amount: 4600, period: 'MONTH' },
+  ] }],
+  otherIncome: { SPOUSE_EARNINGS: 10000 },
+  householdExpenses: { FOOD: 6000, EDUCATION: 1500, HEALTH: 700, OTHER_EXP: 1000 },
+  declaredOtherEmi: 0,
+};
+
+export const SCHEMES = [
+  { id: 1, code: 'MF_INCOME_GEN', name: 'Income Generation', minAmount: 10000, amountStep: 1000, tenures: [12, 18, 24], frequencies: ['WEEKLY', 'FORTNIGHTLY', 'MONTHLY'], purposes: ['Dairy – buffalo', 'Kirana / small shop', 'Tailoring'], interestRate: 24, insurancePercent: 1.5, utilisationRequired: true },
+  { id: 3, code: 'MF_EMERGENCY', name: 'Emergency', minAmount: 2000, amountStep: 1000, tenures: [6, 9, 12], frequencies: ['WEEKLY', 'FORTNIGHTLY', 'MONTHLY'], purposes: ['Medical emergency'], interestRate: 24, insurancePercent: 1.5, utilisationRequired: false },
+];
+
+export const APPLICATION_BODY = {
+  productId: 1, amount: 30000, tenureMonths: 12, frequency: 'WEEKLY', purpose: 'Dairy – buffalo', insurance: true,
+  coApplicant: { name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985', mobile: '' },
+  nominee: { sameAsCoApplicant: true },
+  utilisation: { assetOrActivity: 'Murrah buffalo, 1 no.', quotationAmount: 60000, ownContribution: 10000 },
+};
+
+export const VILLAGES = [
+  { id: 8, name: 'Jabrauli', pincode: '226301', block: 'Mohanlalganj', district: 'Lucknow' },
+  { id: 12, name: 'Banthra', pincode: '226401', block: 'Sarojini Nagar', district: 'Lucknow' },
+];
+
+export const LOAN_CONSENTS = [
+  { type: 'kfs_explained', version: 'mf-kfs-explained-v1', title: 'KFS read and explained', text: 'The Key Fact Statement was read and explained to me.' },
+  { type: 'bureau_reporting', version: 'mf-bureau-reporting-v1', title: 'Credit bureau checks and reporting', text: 'I agree that LoanSetu reports this loan to credit bureaus.' },
+  { type: 'joint_liability', version: 'mf-joint-liability-v1', title: 'Joint liability with my group', text: 'I accept joint liability with my group members.' },
+];
+
+const BUREAU_EMI = 1250;
+const PERIOD_PER_MONTH: Record<string, (times?: number) => number> = {
+  DAY: t => (t ?? 300) / 12, WEEK: () => 52 / 12, MONTH: () => 1, SEASON: t => (t ?? 1) / 12, YEAR: () => 1 / 12,
+};
+const monthly = (l: any) => Math.round(l.amount * PERIOD_PER_MONTH[l.period ?? 'MONTH'](l.timesPerYear));
+const EXPENSE_CODES = new Set(INCOME_LOOKUPS.businessExpenses.map(o => o.code));
+const sum = (o: Record<string, number> = {}) => Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0);
+
+/** Simplified 18: same rules and codes as the server, not its exact maths. */
+const saveIncome = (r: Rec, body: any) => {
+  const lines = body.activities.flatMap((a: any) => a.lines);
+  const net = lines.reduce((t: number, l: any) => t + (EXPENSE_CODES.has(l.item) ? -monthly(l) : monthly(l)), 0);
+  const other = sum(body.otherIncome);
+  const income = net + other;
+  const expenses = sum(body.householdExpenses);
+  const obligation = BUREAU_EMI + (body.declaredOtherEmi ?? 0);
+  const surplus = income - expenses - obligation;
+  const annual = income * 12;
+  const maxInst = Math.max(0, Math.floor(Math.min(income * 0.5 - obligation, surplus / 2)));
+  const eligibleLoanAmount = Math.min(200000, Math.floor((maxInst * 18) / 1000) * 1000);
+  const failedRules = [
+    annual > 300000 && { code: 'HOUSEHOLD_INCOME_ABOVE_CAP', message: 'Annual household income is above ₹3,00,000' },
+    obligation > income * 0.5 && { code: 'OBLIGATION_ABOVE_CAP', message: 'Existing repayments are above 50 % of the income' },
+    surplus <= 0 && { code: 'NO_SURPLUS', message: 'Nothing is left at the end of the month' },
+  ].filter(Boolean);
+  if (!failedRules.length && eligibleLoanAmount < 10000) failedRules.push({ code: 'ELIGIBLE_BELOW_MINIMUM', message: 'The income does not reach any scheme minimum' });
+  r.income = {
+    version: (r.income?.version ?? 0) + 1, assessedAt: NOW, assessedBy: USER.name,
+    activities: body.activities, otherIncome: body.otherIncome ?? {}, householdExpenses: body.householdExpenses, declaredOtherEmi: body.declaredOtherEmi ?? 0,
+    result: {
+      netBusinessIncome: net, otherHouseholdIncome: other, householdIncomeMonthly: income, householdExpenses: expenses,
+      existingObligationMonthly: BUREAU_EMI, declaredOtherEmi: body.declaredOtherEmi ?? 0, monthlySurplus: surplus,
+      annualHouseholdIncome: annual, incomeCap: 300000, incomeCapOk: annual <= 300000,
+      obligationRatioPercent: income ? Math.round((obligation / income) * 10000) / 100 : null, obligationCapPercent: 50, obligationCapOk: obligation <= income * 0.5,
+      surplusOk: surplus > 0, maxAffordableInstalment: maxInst, eligibleLoanAmount, eligible: !failedRules.length, failedRules,
+      products: SCHEMES.map(sc => ({ id: sc.id, code: sc.code, name: sc.name, tenureMonths: Math.max(...sc.tenures), eligibleAmount: failedRules.length ? 0 : eligibleLoanAmount })),
+    },
+  };
+};
+
+const quoteOf = (form: any) => {
+  const perYear = form.frequency === 'WEEKLY' ? 52 : form.frequency === 'FORTNIGHTLY' ? 26 : 12;
+  const instalments = Math.round((perYear * form.tenureMonths) / 12);
+  const totalInterest = Math.round(form.amount * 0.24 * (form.tenureMonths / 12) * 0.55);
+  const instalment = Math.ceil((form.amount + totalInterest) / instalments);
+  return {
+    amount: form.amount, tenureMonths: form.tenureMonths, frequency: form.frequency,
+    instalmentLabel: `${form.frequency[0]}${form.frequency.slice(1).toLowerCase()} instalment`, instalment, instalments,
+    monthlyEquivalent: Math.round((instalment * perYear) / 12), roi: 24, totalInterest, totalRepayable: form.amount + totalInterest,
+    feeLines: [{ name: 'Processing fee', base: 300, gst: 54, total: 354, optional: false }], totalFees: 354, netDisbursal: form.amount - 354, apr: 29.6,
+    schedule: [{ no: 1, instalment, principal: instalment - 100, interest: 100, balance: form.amount - (instalment - 100) }],
+  };
+};
+const saveLoan = (r: Rec, form: any) => {
+  r.loan = { form: JSON.parse(JSON.stringify(form)), quote: quoteOf(form) };
+};
+
+const centerOut = (c: any) => ({
+  ...c,
+  schedule: `Wednesday · ${c.meetingTime} · ${c.meetingFrequency[0]}${c.meetingFrequency.slice(1).toLowerCase()}`,
+  groupCount: [...state.groups.values()].filter(g => g.centerId === c.id).length,
+  memberCount: [...state.customers.values()].filter(x => x.centerId === c.id).length,
+  nextMeeting: { date: '2026-12-16', time: c.meetingTime },
+  groups: [...state.groups.values()].filter(g => g.centerId === c.id).map(g => ({ id: g.id, code: g.code, name: g.name, status: g.status, memberCount: g.memberIds.length })),
+});
+
+/** A center of this agent (stage 'centered' seeds one). */
+export const seedCenter = (over: Partial<any> = {}) => {
+  const id = state.nextCenterId++;
+  const v = VILLAGES.find(x => x.id === (over.villageId ?? 8)) ?? VILLAGES[0];
+  const c = {
+    id, code: `${v.name.slice(0, 3).toUpperCase()}-C0${id}`, name: over.name ?? `${v.name} Mahila`, status: 'Forming',
+    village: { id: v.id, name: v.name, pin: v.pincode }, meetingPlace: 'Panchayat bhawan', meetingFrequency: 'WEEKLY', meetingDay: 3, meetingTime: '10:00',
+    distanceFromBranchKm: 8, farFromBranch: false, officer: { id: USER.id, name: USER.name }, ...over,
+  };
+  state.centers.set(id, c);
+  return c;
+};
+
+const CHECK_KEYS = ['relatives', 'distance', 'household', 'pledge', 'frequency', 'size_roles', 'kyc_cb'];
+const groupOut = (g: any) => {
+  const members = g.memberIds.map((id: number) => {
+    const r = state.customers.get(id)!;
+    return {
+      customerId: id, name: r.name, role: g.leaderId === id ? 'Leader' : g.secretaryId === id ? 'Secretary' : 'Member',
+      amount: r.loan?.form.amount ?? 0, frequency: r.loan?.form.frequency ?? 'WEEKLY', pledgeSigned: g.pledges[id] ?? null, distanceM: 120,
+    };
+  });
+  const sized = members.length >= 4 && members.length <= 10 && !!g.leaderId && !!g.secretaryId;
+  const signed = Object.keys(g.pledges).length;
+  const checks = CHECK_KEYS.map(key => ({
+    key, label: key,
+    status: key === 'relatives' ? (g.noRelativesAttested ? 'passed' : 'pending') : key === 'size_roles' ? (sized ? 'passed' : 'pending') : key === 'pledge' ? (signed && signed === members.length ? 'passed' : 'pending') : 'passed',
+    detail: '',
+  }));
+  const nextKey =
+    g.status === 'Active' ? 'done'
+    : g.status === 'GRT requested' ? 'wait_grt'
+    : members.length < 4 ? 'add_members'
+    : checks.some(c => c.status !== 'passed' && c.key !== 'pledge') ? 'fix_checks'
+    : signed < members.length ? 'pledge'
+    : g.cgtDone < 3 ? 'cgt'
+    : 'request_grt';
+  return {
+    id: g.id, code: g.code, name: g.name, status: g.status, statusText: g.status, center: { id: g.centerId, name: state.centers.get(g.centerId)?.name },
+    size: { min: 4, max: 10, members: members.length }, members, checks, noRelativesAttested: g.noRelativesAttested,
+    pledge: { version: 'pledge-v1', text: { en: 'We stand together for each other’s loans.', hi: 'हम एक दूसरे के ऋण के लिए साथ खड़े हैं।' }, signed, total: members.length },
+    cgt: { sessions: g.sessions, done: g.cgtDone, next: g.cgtDone < 3 ? g.cgtDone + 1 : null, topics: [{ code: 'JLG', label: 'Joint liability' }, { code: 'RATES', label: 'Interest and fees' }], minMinutes: 45, grtDueBy: g.cgtDone >= 3 ? '2026-12-28' : null },
+    grt: g.status === 'GRT requested' || g.status === 'Active' ? { attempt: 1, status: g.status === 'Active' ? 'Passed' : 'Requested', proposedFor: g.grtFor } : null,
+    nextAction: { key: nextKey, text: nextKey.replace('_', ' '), ...(nextKey === 'wait_grt' ? { waitingOn: 'branch_manager' } : {}) },
+  };
+};
+
+/** A group in a center with these members (stage 'grouped' seeds an Active one). */
+export const seedGroup = (centerId: number, memberIds: number[] = [], over: Partial<any> = {}) => {
+  const g: any = { id: state.nextGroupId++, centerId, code: null, name: 'Durga Mahila', status: 'Forming', memberIds: [...memberIds], leaderId: null, secretaryId: null, noRelativesAttested: false, pledges: {} as Record<number, any>, cgtDone: 0, sessions: [] as any[], grtFor: null, ...over };
+  state.groups.set(g.id, g);
+  memberIds.forEach(id => {
+    const r = state.customers.get(id);
+    if (r) {
+      r.groupId = g.id;
+      r.centerId = centerId;
+    }
+  });
+  return g;
+};
+
+/** The Branch Manager passes the GRT on the web panel. */
+export const passGrt = (groupId: number) => {
+  const g = state.groups.get(groupId)!;
+  g.status = 'Active';
+  g.code = `${state.centers.get(g.centerId)?.code}-G0${g.id}`;
+};
+
+const groupOf = (r: Rec) => (r.groupId ? state.groups.get(r.groupId) : undefined);
+
+const confirmationOf = (r: Rec, language: string) => {
+  const errors = [
+    !r.income?.result.eligible && { stage: 'income', screen: 'INCOME_ASSESSMENT', message: 'Assess the household income' },
+    !r.loan && { stage: 'application', screen: 'LOAN_APPLICATION', message: 'Fill the loan application' },
+    !r.centerId && { stage: 'center', screen: 'CENTER', message: 'Choose the village center' },
+    groupOf(r)?.status !== 'Active' && { stage: 'group', screen: 'GROUP', message: 'Join a group in the center' },
+  ].filter(Boolean) as { stage: string; screen: string; message: string }[];
+  return {
+    customerId: r.id, application: r.application, ready: !errors.length && !r.confirmedAt, errors,
+    kfs: r.loan ? { sha256: `sha-${r.loan.form.amount}-${r.loan.form.tenureMonths}-${language}`, loan: r.loan.quote, schedule: r.loan.quote.schedule } : null,
+    consents: LOAN_CONSENTS, borrower: { name: r.name, mobile: masked(r.mobile) },
+    coApplicant: r.loan ? { name: r.loan.form.coApplicant.name, relation: r.loan.form.coApplicant.relation } : null,
+    languages: [{ value: 'en', label: 'English' }, { value: 'hi', label: 'Hindi' }],
+    declineReasons: [{ code: 'INSTALMENT_TOO_HIGH', label: 'Instalment too high' }, { code: 'CHANGED_MIND', label: 'Changed mind' }, { code: 'OTHER', label: 'Other' }],
+    confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt, language } : null,
+  };
 };
 
 /** A valid session token the tests can install without going through Login. */
@@ -338,6 +583,118 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     return [201, { ...fileOf(r), resumed: false }];
   }
 
+  // -------- 21 to 25: villages and centers --------
+  if (route === 'GET /mobile/villages') return [200, { items: VILLAGES }];
+  if (route === 'GET /mobile/centers') return [200, { items: [...state.centers.values()].map(centerOut) }];
+  const centerFields = (b: any) => {
+    const fields: Record<string, string> = {};
+    if (!b.name?.trim()) fields.name = 'Enter the center name';
+    if (!VILLAGES.some(v => v.id === b.villageId)) fields.villageId = 'Choose the village';
+    if (!b.meetingPlace?.trim()) fields.meetingPlace = 'Enter the meeting place';
+    if (!(b.meetingDay >= 1 && b.meetingDay <= 6)) fields.meetingDay = 'Choose Monday to Saturday';
+    if (b.latitude == null || b.longitude == null) fields.latitude = 'Capture the GPS location';
+    if (b.gpsAccuracyM != null && b.gpsAccuracyM > 100) fields.gpsAccuracyM = 'GPS is not accurate enough (±100 m)';
+    return fields;
+  };
+  if (route === 'POST /mobile/centers') {
+    if (body.isMockLocation) return err(400, 'MOCK_LOCATION', 'This phone reports a mock location');
+    const fields = centerFields(body);
+    if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
+    if ([...state.centers.values()].some(c => c.name === body.name)) return err(409, 'CENTER_NAME_TAKEN', 'A center with this name already exists');
+    const { villageId, ...rest } = body;
+    return [201, centerOut(seedCenter({ ...rest, villageId }))];
+  }
+  m = /^(GET|PUT) \/mobile\/centers\/(\d+)$/.exec(route);
+  if (m) {
+    const c = state.centers.get(Number(m[2]));
+    if (!c) return err(404, 'CENTER_NOT_FOUND', 'Center not found');
+    if (m[1] === 'PUT') {
+      const fields = centerFields(body);
+      if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
+      Object.assign(c, body);
+    }
+    return [200, centerOut(c)];
+  }
+
+  // -------- 27 to 35: groups --------
+  m = /^(GET|POST) \/mobile\/centers\/(\d+)\/groups$/.exec(route);
+  if (m) {
+    const centerId = Number(m[2]);
+    if (!state.centers.has(centerId)) return err(404, 'CENTER_NOT_FOUND', 'Center not found');
+    if (m[1] === 'GET') return [200, { items: [...state.groups.values()].filter(g => g.centerId === centerId).map(groupOut) }];
+    if (!body.name?.trim()) return err(400, 'VALIDATION', 'Enter the group name', { fields: { name: 'Enter the group name' } });
+    if ([...state.groups.values()].some(g => g.centerId === centerId && g.name === body.name)) return err(409, 'GROUP_NAME_TAKEN', 'A group with this name exists in the center');
+    return [201, groupOut(seedGroup(centerId, [], { name: body.name }))];
+  }
+  m = /^(GET|PATCH|POST) \/mobile\/groups\/(\d+)(?:\/(.+))?$/.exec(route);
+  if (m) {
+    const g = state.groups.get(Number(m[2]));
+    if (!g) return err(404, 'GROUP_NOT_FOUND', 'Group not found');
+    const action = `${m[1]} ${m[3] ?? ''}`.trim();
+    if (action === 'GET') return [200, groupOut(g)];
+    if (action === 'PATCH') {
+      if (!['Forming', 'CGT'].includes(g.status)) return err(409, 'GROUP_LOCKED', 'The group can no longer change');
+      Object.assign(g, body);
+      return [200, groupOut(g)];
+    }
+    if (action === 'POST members') {
+      if (g.status !== 'Forming') return err(409, 'GROUP_LOCKED', 'Members change only while Forming');
+      const ids: number[] = body.customerIds ?? [];
+      if (g.memberIds.length + ids.length > 10) return err(400, 'GROUP_SIZE', 'A group has 4 to 10 members');
+      const problems = ids.flatMap(id => {
+        const c = state.customers.get(id);
+        if (!c?.loan) return [{ customerId: id, code: 'MEMBER_NOT_READY', message: 'Fill the loan application first' }];
+        if (c.groupId && c.groupId !== g.id) return [{ customerId: id, code: 'MEMBER_IN_OTHER_GROUP', message: 'Already in another group' }];
+        if (c.loan.form.frequency !== state.centers.get(g.centerId)?.meetingFrequency) return [{ customerId: id, code: 'FREQUENCY_MISMATCH', message: 'Loan frequency differs from the center' }];
+        return [];
+      });
+      if (problems.length) return err(400, problems[0].code, problems[0].message, { details: { members: problems } });
+      ids.forEach(id => {
+        const c = state.customers.get(id)!;
+        c.groupId = g.id;
+        c.centerId = g.centerId;
+        if (!g.memberIds.includes(id)) g.memberIds.push(id);
+      });
+      return [200, groupOut(g)];
+    }
+    const rm = /^POST members\/(\d+)\/remove$/.exec(action);
+    if (rm) {
+      const id = Number(rm[1]);
+      if (!g.memberIds.includes(id)) return err(404, 'MEMBER_NOT_FOUND', 'Not a member of this group');
+      if ((body.reason ?? '').trim().length < 5) return err(400, 'VALIDATION', 'Write the reason (5-200 letters)', { fields: { reason: 'Write the reason (5-200 letters)' } });
+      g.memberIds = g.memberIds.filter((x: number) => x !== id);
+      delete g.pledges[id];
+      const c = state.customers.get(id);
+      if (c) c.groupId = undefined;
+      return [200, groupOut(g)];
+    }
+    if (action === 'POST pledge') {
+      if (!body.image) return err(400, 'VALIDATION', 'The pad is empty', { fields: { image: 'The pad is empty' } });
+      if (body.mode === 'THUMB' && !body.witness) return err(400, 'VALIDATION', 'Choose the witness', { fields: { witness: 'Choose the witness' } });
+      if (!g.memberIds.includes(body.customerId)) return err(404, 'MEMBER_NOT_FOUND', 'Not a member of this group');
+      g.pledges[body.customerId] = { mode: body.mode, at: NOW };
+      return [200, groupOut(g)];
+    }
+    if (action === 'POST cgt') {
+      if (g.cgtDone >= 3) return err(409, 'CGT_COMPLETE', 'All three CGT sessions are done');
+      if (!g.noRelativesAttested || g.memberIds.length < 4) return err(400, 'GROUP_NOT_READY', 'Finish the formation checks first');
+      const minutes = (Date.parse(body.endedAt) - Date.parse(body.startedAt)) / 60000;
+      if (!(minutes >= 45)) return err(400, 'CGT_TOO_SHORT', 'A CGT session lasts at least 45 minutes');
+      g.cgtDone += 1;
+      g.status = 'CGT';
+      g.sessions.push({ sessionNo: g.cgtDone, status: 'Done', startedAt: body.startedAt });
+      return [200, { ...groupOut(g), session: { sessionNo: g.cgtDone, status: 'Done', restarted: false, message: `CGT ${g.cgtDone} recorded` } }];
+    }
+    if (action === 'POST grt-request') {
+      if (g.cgtDone < 3 || Object.keys(g.pledges).length < g.memberIds.length) return err(400, 'GROUP_NOT_READY', 'Finish CGT 3 and every pledge first');
+      if (!body.proposedDate || !body.proposedTime) return err(400, 'VALIDATION', 'Choose the date and time', { fields: { proposedDate: 'Choose the date' } });
+      g.status = 'GRT requested';
+      g.grtFor = `${body.proposedDate} ${body.proposedTime}`;
+      return [200, groupOut(g)];
+    }
+    return err(404, 'NOT_FOUND', `No route ${route}`);
+  }
+
   m = /^(GET|PATCH) \/mobile\/customers\/(\d+)$/.exec(route);
   if (m) {
     const r = state.customers.get(Number(m[2]));
@@ -417,6 +774,105 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       if (r.otherKyc!.voterId === 'ABC1237777') return err(502, 'VENDOR_UNAVAILABLE', 'The credit bureau is down. Try again in a few minutes.');
       runBureau(r);
       return [200, { ...fileOf(r), reusedReport: false }];
+    // -------- 17, 18: income --------
+    case 'GET income':
+      if (!r.creditCheck?.eligible) return outOfOrder('CREDIT_CHECK');
+      return [200, {
+        customerId: r.id, application: r.application,
+        bureau: { score: r.creditCheck.score, activeLenders: r.creditCheck.lenders, outstanding: r.creditCheck.outstanding, monthlyObligation: BUREAU_EMI, maxDpd24m: 0, checkedAt: NOW, bureau: 'CRIF High Mark' },
+        income: r.income ?? null,
+      }];
+    case 'PUT income': {
+      if (!r.creditCheck?.eligible) return outOfOrder('CREDIT_CHECK');
+      if (r.confirmedAt) return err(409, 'APPLICATION_SUBMITTED', 'The application has gone ahead; the income can no longer change');
+      const fields: Record<string, string> = {};
+      if (!body.activities?.length || body.activities.length > 3) fields.activities = 'Add 1 to 3 business activities';
+      body.activities?.forEach((a: any, i: number) => {
+        if (!a.lines?.some((l: any) => !EXPENSE_CODES.has(l.item) && l.amount > 0)) fields[`activities.${i}.lines`] = 'Enter at least one income line';
+      });
+      if (!(body.householdExpenses?.FOOD > 0)) fields['householdExpenses.FOOD'] = 'Enter the food cost';
+      if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
+      saveIncome(r, body);
+      return [200, { ...fileOf(r), version: r.income.version }];
+    }
+    // -------- 19, 20: loan application --------
+    case 'GET application': {
+      if (!r.income?.result.eligible) return outOfOrder('INCOME_ASSESSMENT');
+      const res = r.income.result;
+      return [200, {
+        customerId: r.id, application: r.application, incomeEligible: true, eligibleLoanAmount: res.eligibleLoanAmount,
+        maxAffordableInstalment: res.maxAffordableInstalment, loanCycle: 1,
+        schemes: SCHEMES.map(sc => ({ ...sc, eligibleAmount: res.eligibleLoanAmount })),
+        relations: ['HUSBAND', 'SPOUSE', 'FATHER', 'MOTHER', 'SON', 'DAUGHTER', 'OTHER'],
+        form: r.loan?.form ?? null, quote: r.loan?.quote ?? null,
+      }];
+    }
+    case 'PUT application': {
+      if (!r.income?.result.eligible) return outOfOrder('INCOME_ASSESSMENT');
+      if (r.confirmedAt) return err(409, 'APPLICATION_SUBMITTED', 'The application is already submitted');
+      const sc = SCHEMES.find(x => x.id === body.productId);
+      const fields: Record<string, string> = {};
+      if (!sc) fields.productId = 'Choose a scheme';
+      else if (body.amount < sc.minAmount || body.amount > r.income.result.eligibleLoanAmount) fields.amount = `Between ₹${sc.minAmount} and ₹${r.income.result.eligibleLoanAmount}`;
+      if (sc && !sc.tenures.includes(body.tenureMonths)) fields.tenureMonths = 'Choose a tenure of the scheme';
+      if (!body.coApplicant?.name?.trim()) fields['coApplicant.name'] = 'Enter the co-applicant name';
+      if (sc?.utilisationRequired && !body.utilisation?.assetOrActivity) fields['utilisation.assetOrActivity'] = 'Enter the asset or activity';
+      if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
+      const center = r.centerId ? state.centers.get(r.centerId) : null;
+      if (center && center.meetingFrequency !== body.frequency) {
+        return err(400, 'VALIDATION', `Use the center's frequency (${center.meetingFrequency})`, { fields: { frequency: `Use the center's frequency (${center.meetingFrequency})` } });
+      }
+      saveLoan(r, body);
+      const u = body.utilisation;
+      const flags = u && body.amount > u.quotationAmount - u.ownContribution ? [{ code: 'UTILISATION_GAP', message: 'The loan is more than the quotation less the own contribution' }] : [];
+      return [200, { ...fileOf(r), quote: r.loan!.quote, flags }];
+    }
+    // -------- 26: customer's center --------
+    case 'PUT center': {
+      if (!r.loan) return outOfOrder('LOAN_APPLICATION');
+      const c = state.centers.get(body.centerId);
+      if (!c) return err(404, 'CENTER_NOT_FOUND', 'Center not found');
+      if (c.status === 'Inactive') return err(409, 'CENTER_INACTIVE', 'This center is inactive');
+      if (c.meetingFrequency !== r.loan.form.frequency) {
+        return err(409, 'FREQUENCY_MISMATCH', `The center meets ${c.meetingFrequency.toLowerCase()}; the loan is ${r.loan.form.frequency.toLowerCase()}. Change the loan's frequency or choose another center.`);
+      }
+      r.centerId = c.id;
+      return [200, fileOf(r)];
+    }
+    // -------- 36 to 39: confirmation --------
+    case 'GET confirmation':
+      return [200, confirmationOf(r, query.get('language') ?? 'en')];
+    case 'POST confirmation/otp': {
+      const view = confirmationOf(r, body?.language ?? 'en');
+      if (!view.ready) return err(400, 'SUBMIT_BLOCKED', view.errors[0]?.message ?? 'Not ready', { details: { errors: view.errors } });
+      r.otpTries = 3;
+      return [200, { sentTo: masked(r.mobile), expiresInSeconds: 300, resendAfterSec: 30 }];
+    }
+    case 'POST confirmation': {
+      const view = confirmationOf(r, body.language ?? 'en');
+      if (r.confirmedAt) return err(409, 'APPLICATION_SUBMITTED', 'The application is already submitted');
+      if (!view.ready) return err(400, 'SUBMIT_BLOCKED', view.errors[0]?.message ?? 'Not ready', { details: { errors: view.errors } });
+      const given = (body.consents ?? []).map((c: any) => `${c.type}@${c.version}`);
+      if (LOAN_CONSENTS.some(c => !given.includes(`${c.type}@${c.version}`))) return err(409, 'CONSENT_VERSION_STALE', 'The consent wording changed. Read it again.');
+      if (body.otp !== OTP) {
+        r.otpTries -= 1;
+        return err(400, 'OTP_INVALID', 'The OTP is not correct', { triesLeft: Math.max(0, r.otpTries) });
+      }
+      if (!body.signatures?.borrower?.image) return err(400, 'VALIDATION', 'The borrower must sign', { fields: { 'signatures.borrower': 'The borrower must sign' } });
+      r.confirmedAt = NOW;
+      r.application = { ...r.application!, status: 'Submitted' };
+      return [200, { ...fileOf(r), kfsId: 77, sha256: view.kfs?.sha256 }];
+    }
+    case 'POST confirmation/decline':
+      if (body.reason === 'OTHER' && (body.note ?? '').trim().length < 5) return err(400, 'VALIDATION', 'Write the reason (5-300 letters)', { fields: { note: 'Write the reason (5-300 letters)' } });
+      r.declined = body.reason;
+      r.application = { ...r.application!, status: 'Cancelled' };
+      if (r.groupId) {
+        const g = state.groups.get(r.groupId);
+        if (g) g.memberIds = g.memberIds.filter((x: number) => x !== r.id);
+        r.groupId = undefined;
+      }
+      return [200, fileOf(r)];
   }
   m = /^(POST|DELETE|GET) documents\/(\w+)(\/file)?$/.exec(sub);
   if (m) {

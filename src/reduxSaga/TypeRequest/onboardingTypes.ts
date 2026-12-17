@@ -1,5 +1,6 @@
 /** Customer onboarding: APIs 5, 7 to 16, the customer file, edit, documents. */
 import { UploadFile } from '.';
+import type { IncomeAssessment } from './loanTypes';
 import { ConsentType } from './masterTypes';
 
 // ---------- Requests ----------
@@ -77,10 +78,10 @@ export interface AddressBody {
   permanent: string | null;
 }
 
-/** 14. Voter ID required (3 letters, 7 digits), PAN optional. */
+/** 14. Voter ID required (3 letters, 7 digits). PAN optional: leave the key out to keep the saved PAN, '' clears it. */
 export interface KycIdsBody {
   voterId: string;
-  pan: string;
+  pan?: string;
 }
 
 /** 15. Upload types. */
@@ -94,6 +95,7 @@ export interface OtpSendResponse {
   sentTo: string;
   expiresInSeconds: number;
   resendAfterSec: number;
+  /** MOCK or LIVE. */
   source: string;
 }
 
@@ -112,13 +114,18 @@ export type OnboardingScreen =
   | 'ADDRESS'
   | 'OTHER_KYC'
   | 'CREDIT_CHECK'
+  | 'INCOME_ASSESSMENT'
+  | 'LOAN_APPLICATION'
+  | 'CENTER'
+  | 'GROUP'
+  | 'LOAN_CONFIRMATION'
   | 'APPLICATION_HUB';
 
 export interface NextAction {
   step: string;
   screen: OnboardingScreen;
   text: string;
-  hint: string;
+  hint: string | null;
 }
 
 export type StepStatus = 'done' | 'current' | 'pending' | 'failed' | 'blocked';
@@ -129,6 +136,7 @@ export interface OnboardingStep {
   title: string;
   status: StepStatus;
   at: string | null;
+  note?: string;
 }
 
 export type EligibilityStatus = 'Pending' | 'Eligible' | 'Not Eligible';
@@ -217,8 +225,12 @@ export interface CustomerDocument {
   name: string;
   required: boolean;
   status: DocumentStatus;
+  /** Short line under the name (what to photograph). */
+  meta?: string;
   documentId?: number;
   fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
   uploadedAt?: string;
 }
 
@@ -229,8 +241,12 @@ export interface Guardrail {
   note: string | null;
 }
 
+/**
+ * Bureau result. When the bureau could not be reached only `status: 'Failed'`, `message` and `checkedAt` are set:
+ * the other fields are then missing (see creditCheckDone).
+ */
 export interface CreditCheck {
-  status: string;
+  status: 'Completed' | 'Failed' | string;
   eligible: boolean;
   /** null for a new-to-credit customer: show "No score". */
   score: number | null;
@@ -242,12 +258,20 @@ export interface CreditCheck {
   /** Shown when not eligible. */
   title: string | null;
   description: string | null;
+  bureau?: string;
+  checkedAt?: string;
+  /** MOCK or LIVE. */
+  source?: string;
+  /** Why it failed (status Failed). */
+  message?: string;
 }
 
 export interface ApplicationRef {
   id: number;
   applicationNo: string;
+  /** Draft, Submitted, Cancelled, ... */
   status: string;
+  submittedAt?: string | null;
 }
 
 /** GET /customers/:id and every onboarding save return this. Steps not done yet are null. */
@@ -268,8 +292,52 @@ export interface CustomerFile {
   otherKyc: OtherKyc | null;
   documents: CustomerDocument[];
   creditCheck: CreditCheck | null;
+  /** 18. null until the first income save. */
+  income: IncomeAssessment | null;
   application: ApplicationRef | null;
+  /** Summaries of stages 3 to 6, null until done. Not documented field by field: every field is optional. */
+  loanApplication: LoanApplicationSummary | null;
+  center: CenterSummary | null;
+  group: GroupSummary | null;
+  confirmation: ConfirmationSummary | null;
   vendorMode: string;
+}
+
+/** Stage 3 in the file: the saved form (20) and its quote. */
+export interface LoanApplicationSummary {
+  productId?: number;
+  amount?: number;
+  tenureMonths?: number;
+  frequency?: string;
+  purpose?: string;
+  [key: string]: unknown;
+}
+
+/** Stage 4 in the file: the customer's center (26). */
+export interface CenterSummary {
+  id?: number;
+  code?: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+/** Stage 5 in the file: the customer's group (31). */
+export interface GroupSummary {
+  id?: number;
+  code?: string | null;
+  name?: string;
+  /** Forming, CGT, GRT requested, GRT scheduled, Active, GRT failed. */
+  status?: string;
+  [key: string]: unknown;
+}
+
+/** Stage 6 in the file: the accepted KFS (38). */
+export interface ConfirmationSummary {
+  kfsId?: number;
+  acceptedAt?: string;
+  language?: string;
+  sha256?: string;
+  [key: string]: unknown;
 }
 
 /** 5: 201 new, 200 with resumed true when this agent started the customer before. */

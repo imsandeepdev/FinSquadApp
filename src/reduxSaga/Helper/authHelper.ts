@@ -54,6 +54,8 @@ export const loginErrorText = (error: ApiError): string => {
         : error.message;
     case 'KYC_PENDING':
     case 'KYC_REJECTED':
+    case 'NO_PRODUCT':
+    case 'ACCOUNT_INACTIVE':
       return `${error.message} Please meet your branch manager.`;
     case 'RATE_LIMITED':
       return error.retryAfterSec !== undefined ? `${error.message} Try again in ${error.retryAfterSec}s.` : error.message;

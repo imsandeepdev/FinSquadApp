@@ -7,7 +7,7 @@ import { maskMobile } from '../../../../utils/format';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { fieldError, hasCode } from '../../../../reduxSaga/Helper/apiHelper';
 import { isFullPincode, toDropdownOptions } from '../../../../reduxSaga/Helper/masterHelper';
-import { nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { nextRoute, pinProblem } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
 import { onboardingActions, onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
@@ -63,7 +63,7 @@ const NewCustomerScreen = () => {
 
   const limits = { min: lookups?.limits.ageMin ?? AGE_POLICY.min, max: lookups?.limits.ageMax ?? AGE_POLICY.max };
   const genders = lookups?.gender.length ? toDropdownOptions(lookups.gender) : GENDERS;
-  const locks = source?.locked;
+  const locks = source ? source.locked : undefined;
 
   const age = ageOn(parseDate(dob), new Date());
   const ageOk = age !== null && age >= limits.min && age <= limits.max;
@@ -71,7 +71,7 @@ const NewCustomerScreen = () => {
   const mobileOk = MOBILE_RE.test(mobile);
   const panOk = !pan || PAN_RE.test(pan);
   const pinChecked = pincode?.pincode === pin ? pincode : null;
-  const pinServed = !!pinChecked?.servedByBranch;
+  const pinServed = !!pinChecked && !pinProblem(pinChecked);
   const villageOk = village.trim().length > 1;
 
   const serverField = (f: keyof CreateCustomerBody) => fieldError(serverError, f) || '';
@@ -82,7 +82,7 @@ const NewCustomerScreen = () => {
     !PIN_RE.test(pin) ? (tried ? 'Enter the 6-digit PIN code' : '')
       : pinCall?.loading ? ''
         : hasCode(pinCall?.error, 'PINCODE_UNKNOWN') ? pinCall!.error!.message
-          : pinChecked && !pinChecked.servedByBranch ? pinChecked.message : '');
+          : pinProblem(pinChecked) ?? '');
 
   const blank = missingHint([['Full name', name], ['Mobile', mobile], ['Gender', gender], ['Date of birth', dob], ['PIN code', pin], ['Village', village]]);
   const saving = call(edit ? 'updateCustomer' : 'createCustomer').loading;
@@ -195,6 +195,8 @@ const NewCustomerScreen = () => {
           autoCapitalize="characters"
           maxLength={10}
           value={pan}
+          // The PAN locks with the credit check.
+          locked={locks?.ids}
           onChangeText={t => setPan(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
           isError={!!serverField('pan') || (pan.length === 10 && !panOk)}
           errorMessage={serverField('pan') || 'PAN has 5 letters, 4 digits and 1 letter, like ABCDE1234F'}
@@ -210,6 +212,8 @@ const NewCustomerScreen = () => {
             keyboardType="number-pad"
             maxLength={6}
             value={pin}
+            // After Aadhaar the PIN and village change on the Address screen (PATCH answers FIELD_NOT_EDITABLE).
+            locked={locks?.nameAndDob}
             onChangeText={t => setPin(t.replace(/\D/g, ''))}
             verified={pinServed}
             isError={!!pinError}
@@ -220,6 +224,7 @@ const NewCustomerScreen = () => {
             required
             placeholder="Village"
             value={village}
+            locked={locks?.nameAndDob}
             onChangeText={setVillage}
             autoCapitalize="words"
             isError={!!serverField('village') || (tried && !villageOk)}
@@ -227,6 +232,7 @@ const NewCustomerScreen = () => {
           />
         </FormRow>
         {pinServed ? <FieldNote ok text={pinChecked!.message} /> : null}
+        {locks?.nameAndDob ? <FieldNote ok text="Aadhaar is verified: change the PIN and village on the Address screen." /> : null}
       </SectionCard>
     </ScreenLayout>
   );

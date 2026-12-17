@@ -138,7 +138,9 @@ const Login = () => {
             <View style={styles.welcome}>
               <AppText variant="title" style={{ color: c.white }}>{mustChange ? 'Set a new password' : 'Welcome back'}</AppText>
               <AppText variant="sm" style={{ color: c.inkMuted }}>
-                {mustChange ? 'First login on LoanSetu: choose your own password.' : 'Sign in to your LoanSetu agent account.'}
+                {mustChange
+                  ? auth.changeReason === 'expired' ? 'Your password is 90 days old: choose a new one.' : 'First login on LoanSetu: choose your own password.'
+                  : 'Sign in to your LoanSetu agent account.'}
               </AppText>
             </View>
           </Reveal>

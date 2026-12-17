@@ -1,63 +1,81 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
-import { AppButton, AppDropdown, AppIcon, AppText, Avatar, SectionCard, StatusChip } from '../../../../../components';
-import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { maskAadhaar, maskMobile } from '../../../../../utils/format';
-import { CO_APPLICANT } from '../../const';
-import { longDate } from '../utils';
-import { styles } from './styles';
+import { AppDatePicker, AppDropdown, AppTextInput, FieldRow, SectionCard } from '../../../../../components';
+import { DEMO_TODAY } from '../../const';
+import { ageOn } from '../utils';
 
-interface Props {
-  /** Edit and + Add both open the co-applicant form. */
-  onOpenForm: () => void;
+export interface CoApplicantValues {
+  name: string;
+  /** Server code (HUSBAND, ...). */
+  relation: string;
+  /** DD/MM/YYYY. */
+  dob: string;
+  /** Blank = the borrower's mobile. */
+  mobile: string;
 }
 
-const CHECKS = ['Consent', 'KYC', 'CB'];
+interface Props {
+  values: CoApplicantValues;
+  onChange: (patch: Partial<CoApplicantValues>) => void;
+  /** The relation codes of API 19. */
+  relations: string[];
+  /** Server messages per field (coApplicant.name, ...). */
+  errors?: Partial<Record<keyof CoApplicantValues, string>>;
+}
 
-/** The one required co-applicant: pick, edit or add, with the masked contact line and verification chips. */
-const CoApplicantCard: React.FC<Props> = ({ onOpenForm }) => {
-  const { theme: { themeColor } } = useTheme();
-  const { name, relation, dob, occupation, mobile, aadhaarLast4 } = CO_APPLICANT;
-  const option = `${name} (${relation.toLowerCase()})`;
+export const CO_APPLICANT_MIN_AGE = 18;
+export const CO_APPLICANT_MAX_AGE = 70;
+
+/** "FATHER_IN_LAW" -> "Father in law". */
+export const relationLabel = (code: string) => {
+  const t = code.toLowerCase().replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/** The one required co-applicant (18-70) of API 20. */
+const CoApplicantCard: React.FC<Props> = ({ values, onChange, relations, errors }) => {
+  const age = ageOn(values.dob, DEMO_TODAY);
+  const outOfRange = age !== null && (age < CO_APPLICANT_MIN_AGE || age > CO_APPLICANT_MAX_AGE);
   return (
-    <SectionCard
-      title="Co-applicant"
-      titleStyle="bold"
-      icon="users"
-      meta={
-        <Pressable onPress={onOpenForm} hitSlop={8}>
-          <AppText variant="sm" bold style={styles.edit}>Edit</AppText>
-        </Pressable>
-      }
-      bodyStyle={{ paddingTop: 2, gap: 0 }}>
-      <View style={styles.pick}>
-        <View style={{ flex: 1 }}>
-          <AppDropdown value={name} options={[{ label: option, value: name }]} onSelect={() => {}} sheetTitle="Co-applicant" />
-        </View>
-        <AppButton variant="secondary" icon="plus" title="Add" onPress={onOpenForm} />
-      </View>
-      <View style={styles.person}>
-        <Avatar name={name} size={40} />
-        <View style={{ flex: 1 }}>
-          <AppText variant="body" bold numberOfLines={1}>{name}</AppText>
-          <AppText variant="xs" tone="muted" numberOfLines={2}>{`${relation} · ${longDate(dob)} · ${occupation}`}</AppText>
-        </View>
-      </View>
-      <View style={styles.contacts}>
-        <View style={styles.contact}>
-          <AppIcon name="phone" size={18} color={themeColor.textMuted} />
-          <AppText variant="sm" num numberOfLines={1}>{maskMobile(mobile)}</AppText>
-        </View>
-        <View style={styles.contact}>
-          <AppIcon name="idcard" size={18} color={themeColor.textMuted} />
-          <AppText variant="sm" num numberOfLines={1}>{maskAadhaar(aadhaarLast4)}</AppText>
-        </View>
-      </View>
-      <View style={styles.chips}>
-        {CHECKS.map(label => (
-          <StatusChip key={label} label={label} tone="success" icon="check" size="sm" />
-        ))}
-      </View>
+    <SectionCard title="Co-applicant" titleStyle="bold" icon="users">
+      <AppTextInput
+        title="Full name"
+        required
+        placeholder="Co-applicant name"
+        autoCapitalize="words"
+        value={values.name}
+        onChangeText={name => onChange({ name })}
+        isError={!!errors?.name}
+        errorMessage={errors?.name}
+      />
+      <FieldRow>
+        <AppDropdown
+          title="Relationship *"
+          sheetTitle="Relationship"
+          value={values.relation}
+          options={relations.map(r => ({ label: relationLabel(r), value: r }))}
+          onSelect={relation => onChange({ relation })}
+        />
+        <AppDatePicker
+          title={`Date of birth${age !== null ? ` · ${age}` : ''} *`}
+          value={values.dob}
+          maxDate={DEMO_TODAY}
+          onChange={dob => onChange({ dob })}
+          isError={outOfRange || !!errors?.dob}
+          errorMessage={errors?.dob ?? `Must be ${CO_APPLICANT_MIN_AGE} to ${CO_APPLICANT_MAX_AGE}`}
+        />
+      </FieldRow>
+      <AppTextInput
+        title="Mobile"
+        optional
+        prefix="+91"
+        placeholder="Blank = borrower’s mobile"
+        keyboardType="number-pad"
+        maxLength={10}
+        value={values.mobile}
+        onChangeText={t => onChange({ mobile: t.replace(/\D/g, '') })}
+        isError={!!errors?.mobile}
+        errorMessage={errors?.mobile}
+      />
     </SectionCard>
   );
 };

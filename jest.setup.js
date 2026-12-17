@@ -40,3 +40,17 @@ jest.mock('react-native-keychain', () => {
     }),
   };
 });
+
+// The signature pad's PNG export is native (Svg.toDataURL -> RNSVGSvgViewModule): answer with a small fixed PNG body.
+const mockSvgViewModule = () => ({
+  __esModule: true,
+  default: { toDataURL: (_handle, _options, callback) => callback(`iVBORw0KGgo${'A'.repeat(400)}`) },
+});
+jest.mock('./node_modules/react-native-svg/src/fabric/NativeSvgViewModule', () => mockSvgViewModule());
+jest.mock('./node_modules/react-native-svg/lib/commonjs/fabric/NativeSvgViewModule', () => mockSvgViewModule());
+
+// GPS (center 23, CGT 34): a fix near the fake center, ±8 m.
+jest.mock('@react-native-community/geolocation', () => ({
+  getCurrentPosition: jest.fn(ok => ok({ coords: { latitude: 26.8512, longitude: 80.9496, accuracy: 8 }, mocked: false })),
+  requestAuthorization: jest.fn(),
+}), { virtual: true });

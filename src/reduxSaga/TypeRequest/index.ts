@@ -29,7 +29,19 @@ export type KnownErrorCode =
   | 'AADHAAR_INVALID' | 'AADHAAR_NOT_FOUND' | 'AADHAAR_MOBILE_NOT_LINKED' | 'AADHAAR_MISMATCH' | 'KYC_ATTEMPT_LIMIT'
   | 'FILE_REQUIRED' | 'FILE_TYPE_INVALID' | 'FILE_TOO_LARGE' | 'DUPLICATE_VOTER_ID'
   | 'STEP_OUT_OF_ORDER' | 'APPLICATION_STARTED' | 'IDENTITY_LOCKED' | 'VENDOR_UNAVAILABLE'
-  | 'NETWORK' | 'TIMEOUT' | 'UNKNOWN' | 'NO_CUSTOMER' | 'NO_AADHAAR_OTP' | 'NO_CHANGE_TOKEN';
+  // Also in the server's OpenAPI (/mobile-docs), not in the PDF's table
+  | 'NO_PRODUCT' | 'ACCOUNT_INACTIVE' | 'FORBIDDEN' | 'INVALID_FILTER' | 'NOT_YOUR_LEAD' | 'LEAD_EXPIRED' | 'LEAD_NOT_FOUND'
+  | 'CUSTOMER_NOT_FOUND' | 'ALREADY_VERIFIED' | 'VERIFICATION_NOT_FOUND' | 'VERIFICATION_NOT_PENDING' | 'IDENTITY_MISMATCH'
+  | 'FIELD_NOT_EDITABLE' | 'DOCUMENT_TYPE_UNKNOWN' | 'DOCUMENT_NOT_FOUND' | 'CONSENT_EXPIRED' | 'REJECT_COOLOFF'
+  // Income, application, center, group, confirmation (17 to 39)
+  | 'NOT_LEAD_OWNER' | 'DEVICE_SESSION_REQUIRED' | 'BUREAU_STALE' | 'APPLICATION_SUBMITTED' | 'STATE_CHANGED'
+  | 'MOCK_LOCATION' | 'NO_BRANCH' | 'NOT_MICROFINANCE_AGENT' | 'CENTER_NAME_TAKEN' | 'CENTER_NOT_FOUND'
+  | 'NOT_CENTER_OFFICER' | 'CENTER_IN_USE' | 'CENTER_OTHER_BRANCH' | 'CENTER_INACTIVE' | 'FREQUENCY_MISMATCH'
+  | 'GROUP_NAME_TAKEN' | 'GROUP_NOT_FOUND' | 'GROUP_LOCKED' | 'GROUP_SIZE' | 'GROUP_NOT_READY'
+  | 'MEMBER_NOT_READY' | 'MEMBER_IN_OTHER_GROUP' | 'MEMBER_OTHER_CENTER' | 'MEMBER_OTHER_BRANCH' | 'MEMBER_NOT_FOUND'
+  | 'CGT_TOO_SHORT' | 'CGT_LOCATION_MISMATCH' | 'CGT_ORDER' | 'CGT_SAME_DAY' | 'CGT_COMPLETE'
+  | 'GRT_ATTEMPTS_EXHAUSTED' | 'GRT_RETRY_TOO_SOON' | 'GRT_WINDOW_EXPIRED' | 'SUBMIT_BLOCKED'
+  | 'NETWORK' | 'TIMEOUT' | 'UNKNOWN' | 'NO_CUSTOMER' | 'NO_AADHAAR_OTP' | 'NO_CHANGE_TOKEN' | 'NO_GROUP' | 'NO_CENTER';
 
 /**
  * Every failure, network or server, in one shape. The server sends { error, code, fields?, ...extras }.
@@ -51,6 +63,8 @@ export interface ApiError {
   retryAfterSec?: number;
   /** STEP_OUT_OF_ORDER / AADHAAR_MISMATCH: the screen to send the agent back to. */
   screen?: string;
+  /** Extra detail: 31 `details.members` (per-customer codes), 38 SUBMIT_BLOCKED `details.errors`. */
+  details?: Record<string, unknown>;
   /** The raw error body. */
   data?: unknown;
 }

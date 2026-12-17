@@ -17,6 +17,7 @@ export const errorFromResponse = (status: number, body: unknown): ApiError => {
     triesLeft: num(b.triesLeft),
     retryAfterSec: num(b.retryAfterSec),
     screen: str(b.screen),
+    details: b.details && typeof b.details === 'object' ? (b.details as Record<string, unknown>) : undefined,
     data: body ?? undefined,
   };
 };
@@ -36,6 +37,21 @@ export const isSessionError = (error: ApiError) => error.status === 401 && error
 
 /** Message to show under one form field after a VALIDATION error. */
 export const fieldError = (error: ApiError | null | undefined, field: string) => error?.fields?.[field];
+
+/** DD/MM/YYYY (date pickers) -> YYYY-MM-DD (API dates: 23 meetingAnchorDate, 35 proposedDate); '' when incomplete. */
+export const toApiDate = (ddmmyyyy: string) => {
+  const [dd, mm, yyyy] = ddmmyyyy.split('/');
+  return yyyy && mm && dd ? `${yyyy}-${mm}-${dd}` : '';
+};
+
+/** YYYY-MM-DD -> DD/MM/YYYY for a date picker; '' when missing. */
+export const fromApiDate = (iso: string | null | undefined) => {
+  const [yyyy, mm, dd] = (iso ?? '').slice(0, 10).split('-');
+  return yyyy && mm && dd ? `${dd}/${mm}/${yyyy}` : '';
+};
+
+/** YYYY-MM-DD -> a local Date (picker min / max); undefined when missing. */
+export const apiDateToDate = (iso: string | null | undefined) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00`) : undefined);
 
 /** True when there is no response at all (offline / timeout): offer Retry. */
 export const isNetworkError = (error: ApiError | null | undefined) => !!error && error.status === 0;

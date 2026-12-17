@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { Callout, EmptyState, ScreenLayout, SkeletonList } from '../../../components';
 import { TABS, goToTab } from '../const';
+import { isNetworkError } from '../../../reduxSaga/Helper/apiHelper';
 import { ApiError } from '../../../reduxSaga/TypeRequest';
 
 interface Props {
@@ -9,10 +10,14 @@ interface Props {
   loading?: boolean;
   error?: ApiError | null;
   onRetry?: () => void;
+  /** Title of the error callout (default "Could not load the customer"). */
+  errorTitle?: string;
+  /** Replaces Retry when the error names the step to finish first (STEP_OUT_OF_ORDER `screen`). */
+  fix?: { label: string; onPress: () => void };
 }
 
-/** Shown by an onboarding screen while it has no customer file: loading, failed (Retry), or none opened. */
-const FileGate: React.FC<Props> = ({ title, loading, error, onRetry }) => {
+/** Shown by an onboarding or loan-stage screen while its data is missing: loading, failed (Retry), or no customer opened. */
+const FileGate: React.FC<Props> = ({ title, loading, error, onRetry, errorTitle = 'Could not load the customer', fix }) => {
   const navigation = useNavigation<any>();
   return (
     <ScreenLayout title={title}>
@@ -20,11 +25,11 @@ const FileGate: React.FC<Props> = ({ title, loading, error, onRetry }) => {
         <SkeletonList count={4} />
       ) : error ? (
         <Callout
-          tone={error.status === 0 ? 'warning' : 'danger'}
-          icon={error.status === 0 ? 'wifiOff' : 'xCircle'}
-          title="Could not load the customer"
+          tone={isNetworkError(error) ? 'warning' : 'danger'}
+          icon={isNetworkError(error) ? 'wifiOff' : 'xCircle'}
+          title={errorTitle}
           description={error.message}
-          action={onRetry ? { label: 'Retry', onPress: onRetry } : undefined}
+          action={fix ?? (onRetry ? { label: 'Retry', onPress: onRetry } : undefined)}
         />
       ) : (
         <EmptyState

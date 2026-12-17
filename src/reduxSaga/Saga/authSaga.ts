@@ -32,7 +32,7 @@ function* handleLoginResponse(res: LoginResponse) {
     yield call(saveAuthToken, res.token);
     yield put(authActions.loggedIn(res.user));
   } else {
-    yield put(authActions.passwordChangeRequired(res.changeToken));
+    yield put(authActions.passwordChangeRequired({ token: res.changeToken, reason: res.reason }));
   }
 }
 

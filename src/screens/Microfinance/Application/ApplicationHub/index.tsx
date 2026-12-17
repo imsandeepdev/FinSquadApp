@@ -1,50 +1,61 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppIcon, AppText, Card, ListRow, NextStepCard, ProgressAvatar, ScreenLayout, StatusChip,
+  ActionBar, ActionBarAction, AppIcon, AppText, Callout, Card, ListRow, NextStepCard, ProgressAvatar, ScreenLayout, StatusChip,
 } from '../../../../components';
 import { bandOf } from '../../../../components/Gauge';
 import { ListRowProps } from '../../../../components/ListRow';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { MFI_ROUTES } from '../../../../utils/const';
-import { STAGES, TOTAL_STAGES, stageProps } from '../../const';
-import { PEOPLE } from '../../mock';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
+import { STAGES, TABS, TOTAL_STAGES, goToTab, stageProps } from '../../const';
+import FileGate from '../../Onboarding/FileGate';
+import { useOnboarding } from '../../Onboarding/useOnboarding';
 import PhaseCard from './PhaseCard';
 import StepNode from './StepNode';
-import { AFTER_SEND, HUB, HubProgress, HubRow, NEXT, PHASES } from './const';
+import { AFTER_SEND, HubRow, PHASES, hubOf } from './const';
 import { getStyles } from './styles';
 
-const PROGRESS: HubProgress[] = ['income', 'apply', 'later', 'ready'];
 /** Steps 1-6 are the field officer's; the credit, operations and finance teams handle 7-10. */
 const MY_STEPS = 6;
 
 /**
- * S31 application hub = "mission control" for one application. Route params:
- *  - `progress`: 'income' (default, right after onboarding: assess the household income), 'apply' (income saved: fill
- *    the loan application), 'later' (application saved: form the group) or 'ready' (steps 1-5 done, confirm the loan).
- * Rows open their screen; a locked row says which stage to finish first. The primary is always the current stage.
+ * Application hub = "mission control" for one application, built from the customer file (GET /customers/:id):
+ * one row per stage from file.steps, the primary from file.nextAction. Refreshed every time it comes into view,
+ * so a GRT passed on the Branch Manager's panel shows up here.
  */
 const ApplicationHubScreen = () => {
   const navigation = useNavigation<any>();
-  const route = useRoute<any>();
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const toast = useToast();
+  const { dispatch, file, customerId, call } = useOnboarding();
+  const refresh = call('getCustomer');
   const [afterOpen, setAfterOpen] = useState(false);
 
-  const progress: HubProgress = PROGRESS.includes(route.params?.progress) ? route.params.progress : 'income';
-  const hub = HUB[progress];
-  const person = PEOPLE.sunita;
-  const next = NEXT[progress];
-  const description = next.description;
+  useFocusEffect(
+    useCallback(() => {
+      if (customerId) dispatch(onboardingRequests.getCustomer(customerId));
+    }, [customerId, dispatch]),
+  );
+
+  if (!file) return <FileGate title="Application" />;
+  const hub = hubOf(file);
+  const { customer, application } = file;
   const done = hub.rows.filter(r => r.state === 'done').length;
+  const step = Math.min(hub.step, TOTAL_STAGES);
+  const score = file.creditCheck?.score;
 
   // `pop` returns to the screen when it is already in the stack instead of piling up a second copy.
-  const go = (to: { route: keyof typeof MFI_ROUTES; params?: object }) => navigation.navigate(MFI_ROUTES[to.route], to.params, { pop: true });
-  const locked = (reason?: string) =>
-    toast.show(reason ? `Locked · ${reason}` : `Locked · finish stage ${hub.step} (${STAGES[hub.step - 1].title}) first`, { tone: 'warning', icon: 'lock' });
+  const go = (to: { route: string; params?: object }) => navigation.navigate(to.route, to.params, { pop: true });
+  const locked = (r: HubRow) => {
+    const open = hub.rows.find(x => x.state === 'current');
+    toast.show(
+      r.reason ? `Locked · ${r.reason}` : open ? `Locked · finish stage ${open.step} (${STAGES[open.step - 1].title}) first` : 'Locked',
+      { tone: 'warning', icon: 'lock' },
+    );
+  };
 
   const chipOf = (r: HubRow) =>
     r.state === 'done' ? <StatusChip label="Done" tone="success" icon="check" size="sm" />
@@ -58,56 +69,74 @@ const ApplicationHubScreen = () => {
     leading: <StepNode n={r.step} state={r.state} />,
     right: chipOf(r),
     chevron: !chipOf(r),
-    onPress: () => (r.state === 'locked' ? locked(r.reason) : go(r)),
+    onPress: () => (r.state === 'locked' ? locked(r) : go(r)),
   });
 
-  const current = hub.rows.find(r => r.state === 'current') ?? hub.rows[0];
-  const actions: ActionBarAction[] = [{ label: next.label, icon: next.icon, onPress: () => go(current) }];
+  const actions: ActionBarAction[] = hub.next
+    ? [{ label: hub.next.label, icon: hub.next.icon, onPress: () => go(hub.next!) }]
+    : [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }];
+  const submitted = application?.status === 'Submitted';
+  const stopped = !hub.next && !submitted;
 
   return (
     <ScreenLayout
-      title={`Application · ${person.appId}`}
-      subtitle={`Step ${hub.step} of 10 · ${person.name} · Draft`}
-      stage={stageProps(hub.step)}
-      headerRight={[{ icon: 'more', onPress: () => toast.show('More options coming soon', { tone: 'info' }) }]}
-      footer={<ActionBar actions={actions} next={next.next} />}>
+      title={`Application · ${application?.applicationNo ?? customer.customerNo}`}
+      subtitle={`Step ${step} of ${TOTAL_STAGES} · ${customer.name} · ${application?.status ?? 'Draft'}`}
+      stage={stageProps(step)}
+      footer={<ActionBar actions={actions} next={hub.next ? `Step ${step} of ${TOTAL_STAGES} · ${STAGES[step - 1]?.title}` : undefined} />}>
       <Card variant="ink" padded={16} style={s.hero}>
         <View style={s.heroTop}>
           <View style={s.avatar}>
-            <ProgressAvatar name={person.name} step={hub.step} size={52} />
+            <ProgressAvatar name={customer.name} step={step} size={52} />
           </View>
           <View style={s.heroText}>
-            <AppText variant="h" tone="inverse" numberOfLines={1}>{person.name}</AppText>
-            <AppText variant="xs" style={s.muted} numberOfLines={2}>{hub.summary}</AppText>
-            {progress === 'income' && person.score ? (
+            <AppText variant="h" tone="inverse" numberOfLines={1}>{customer.name}</AppText>
+            <AppText variant="xs" style={s.muted} numberOfLines={2}>{`Microfinance (JLG) · ${customer.customerNo}`}</AppText>
+            {score ? (
               <View style={s.score}>
-                <View style={[s.scoreDot, { backgroundColor: themeColor.cibil[bandOf(person.score).key] }]} />
-                <AppText variant="xs" bold num tone="inverse">{person.score}</AppText>
+                <View style={[s.scoreDot, { backgroundColor: themeColor.cibil[bandOf(score).key] }]} />
+                <AppText variant="xs" bold num tone="inverse">{score}</AppText>
               </View>
             ) : null}
           </View>
         </View>
         <AppText variant="sm" tone="inverse">
-          {`You are on step ${hub.step} of ${TOTAL_STAGES}. Your part: steps 1–${MY_STEPS}. Credit, operations and finance handle 7–${TOTAL_STAGES}.`}
+          {`You are on step ${step} of ${TOTAL_STAGES}. Your part: steps 1–${MY_STEPS}. Credit, operations and finance handle 7–${TOTAL_STAGES}.`}
         </AppText>
         <View style={s.bar}>
           {Array.from({ length: MY_STEPS }).map((_, i) => (
             <View
               key={i}
-              style={[s.seg, { backgroundColor: i + 1 < hub.step ? themeColor.white : i + 1 === hub.step ? themeColor.appColor : themeColor.ink2 }]}
+              style={[s.seg, { backgroundColor: i + 1 < step ? themeColor.white : i + 1 === step ? themeColor.appColor : themeColor.ink2 }]}
             />
           ))}
         </View>
       </Card>
 
-      <NextStepCard
-        title={next.title}
-        description={description}
-        progress={{ done, total: MY_STEPS, label: `${done} of ${MY_STEPS} steps done` }}
-      />
+      {refresh.error && !refresh.loading ? (
+        <Callout
+          tone={refresh.error.status === 0 ? 'warning' : 'danger'}
+          icon="alert"
+          title="Could not refresh"
+          description={refresh.error.message}
+          action={{ label: 'Retry', onPress: () => dispatch(onboardingRequests.getCustomer(customer.id)) }}
+        />
+      ) : null}
+
+      {hub.next ? (
+        <NextStepCard
+          title={hub.next.title}
+          description={hub.next.description}
+          progress={{ done, total: MY_STEPS, label: `${done} of ${MY_STEPS} steps done` }}
+        />
+      ) : submitted ? (
+        <NextStepCard state="waiting" who="Credit team" title="Sent to credit" description="The credit team reviews and sanctions the loan." />
+      ) : stopped ? (
+        <Callout tone="danger" icon="xOct" title="This application cannot go ahead" description={file.creditCheck?.description ?? 'Open the customer to see why.'} />
+      ) : null}
 
       {PHASES.map(p => (
-        <PhaseCard key={p.key} letter={p.key} title={p.title} meta={p.meta} anyOrder={p.anyOrder}>
+        <PhaseCard key={p.key} letter={p.key} title={p.title} meta={p.meta}>
           {hub.rows
             .filter(r => p.steps.includes(r.step))
             .map((r, i) => (
@@ -133,7 +162,7 @@ const ApplicationHubScreen = () => {
                 title={STAGES[a.step - 1].title}
                 subtitle={`${a.owner} ${a.line}`}
                 right={<StatusChip label="Locked" icon="lock" size="sm" />}
-                onPress={() => locked()}
+                onPress={() => toast.show(`Locked · ${a.owner} ${a.line}`, { tone: 'warning', icon: 'lock' })}
               />
             ))
           : null}

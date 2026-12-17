@@ -4,8 +4,8 @@ import {
   AppDatePicker, AppDropdown, AppText, AppTextInput, Callout, ChipGroup, Field, FieldRow, SectionCard, StatusChip, Toggle,
 } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { maskAadhaar, maskMobile } from '../../../../../utils/format';
-import { CO_APPLICANT, DEMO_TODAY } from '../../const';
+import { maskMobile } from '../../../../../utils/format';
+import { DEMO_TODAY } from '../../const';
 import { GUARDIAN_RELATIONS, NOMINEE_RELATIONS } from '../const';
 import { Nominee } from '../types';
 import { ageOn, longDate } from '../utils';
@@ -17,12 +17,14 @@ interface Props {
   onSameChange: (v: boolean) => void;
   nominee: Nominee;
   onChange: (patch: Partial<Nominee>) => void;
+  /** Shown read-only when the co-applicant is the nominee. */
+  coApplicant: { name: string; relation: string; dob: string; mobile: string };
 }
 
 const copied = (title: string, value: string) => <AppTextInput title={title} showTitle titleMessage={value} />;
 
 /** Nominee: copied read-only from the co-applicant, or entered by hand (a minor needs a guardian). */
-const NomineeSection: React.FC<Props> = ({ sameAsCoApplicant, onSameChange, nominee, onChange }) => {
+const NomineeSection: React.FC<Props> = ({ sameAsCoApplicant, onSameChange, nominee, onChange, coApplicant }) => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const age = ageOn(nominee.dob, DEMO_TODAY);
@@ -47,14 +49,13 @@ const NomineeSection: React.FC<Props> = ({ sameAsCoApplicant, onSameChange, nomi
         {sameAsCoApplicant ? (
           <>
             <FieldRow>
-              {copied('Full name', CO_APPLICANT.name)}
-              {copied('Relation', CO_APPLICANT.relation)}
+              {copied('Full name', coApplicant.name || '–')}
+              {copied('Relation', coApplicant.relation || '–')}
             </FieldRow>
             <FieldRow>
-              {copied('Date of birth', longDate(CO_APPLICANT.dob))}
-              {copied('Mobile', maskMobile(CO_APPLICANT.mobile))}
+              {copied('Date of birth', longDate(coApplicant.dob) || '–')}
+              {copied('Mobile', coApplicant.mobile ? maskMobile(coApplicant.mobile) : 'Borrower’s mobile')}
             </FieldRow>
-            {copied('Aadhaar', maskAadhaar(CO_APPLICANT.aadhaarLast4))}
             <AppText variant="xs" tone="muted" style={s.hint}>Copied from co-applicant. Untick to enter a different nominee.</AppText>
           </>
         ) : (

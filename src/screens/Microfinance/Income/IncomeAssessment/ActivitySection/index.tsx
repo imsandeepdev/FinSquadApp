@@ -48,7 +48,7 @@ const ActivitySection: React.FC<Props> = ({ activities, current, nameOf, lookups
 
   const field = (k: DetailKey) => {
     const f = DETAIL_FIELDS[k];
-    const common = { title: f.label, value: d[k], required: !f.level || rules.needed(f.level), isError: !!errors?.[k], errorMessage: errors?.[k] };
+    const common = { title: f.label, value: d[k], required: !f.hint && (!f.level || rules.needed(f.level)), isError: !!errors?.[k], errorMessage: errors?.[k] };
     return (
       <View key={k} style={{ flex: f.flex ?? 1 }}>
         {f.kind === 'select' ? (
@@ -59,7 +59,7 @@ const ActivitySection: React.FC<Props> = ({ activities, current, nameOf, lookups
             onSelect={v => onDetail(k, v)}
           />
         ) : (
-          <AppTextInput {...common} onChangeText={v => onDetail(k, v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={2} />
+          <AppTextInput {...common} onChangeText={v => onDetail(k, v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={2} helperText={f.hint} />
         )}
       </View>
     );

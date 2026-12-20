@@ -190,7 +190,7 @@ describe('stages 1-4 · entry points', () => {
 
     const home = await launch();
     await home.press('KYC pending');
-    home.expectRoute(R.WORKLIST);
+    home.expectRoute('Customers');
     await home.unmount();
   });
 });

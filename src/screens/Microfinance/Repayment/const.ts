@@ -76,3 +76,6 @@ export const DEMO_RECEIPT: Receipt = {
   nextDue: '12 Jan · ₹1,586 + ₹586',
   sms: true,
 };
+
+/** Demo day of the Home tab and the close-meeting screen. */
+export const CASH_IN_HAND = { amount: 11240, limit: 50000, note: 'Bhatpur C01 · deposit by 18:00' };

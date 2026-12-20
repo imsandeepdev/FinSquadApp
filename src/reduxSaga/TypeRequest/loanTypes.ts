@@ -361,6 +361,18 @@ export interface RevisedTerms {
   tenureMonths: number;
 }
 
+/** 36: the same KFS as ready rows in the asked language. The app draws these and adds no labels of its own. */
+export interface KfsText {
+  language: string;
+  version: string;
+  title: string;
+  /** A warning to show on top; null when there is none. */
+  notice: string | null;
+  sections: { title: string; rows: { label: string; value: string; strong: boolean }[] }[];
+  /** columns: no, instalment, principal, interest, balance. */
+  schedule: { title: string; columns: string[] };
+}
+
 /** 36. ready is true once the group has passed its GRT and nothing else is open. */
 export interface ConfirmationView {
   customerId: number;
@@ -370,14 +382,17 @@ export interface ConfirmationView {
   revised: RevisedTerms | null;
   errors: ConfirmationBlocker[];
   kfs: Kfs | null;
+  kfsText?: KfsText | null;
   consents: LoanConsentText[];
   borrower: { name: string; mobile: string };
   /** null: the loan has none, only the borrower signs. */
   coApplicant: { name: string; relation: string } | null;
   languages: { value: string; label: string }[];
   declineReasons: { code: DeclineReason; label: string }[];
-  /** After confirming: kfsId, acceptedAt, language, sha256, signatures. */
-  confirmation: Record<string, unknown> | null;
+  /** Credit sent the loan back: show the reason and ask what was fixed (38 `fixNote`). */
+  sentBack?: { reason: string; at: string } | null;
+  /** After confirming. docLink: the KFS page the customer also got by SMS, valid 7 days; null when there is none. */
+  confirmation: { acceptedAt?: string; docLink?: { url: string; expiresAt: string } | null } | null;
 }
 
 /** 37. The OTP is bound to the KFS hash: changed terms need a new OTP. */
@@ -391,7 +406,10 @@ export interface ConfirmationOtpResponse {
 export interface ConfirmBody {
   language: string;
   otp: string;
+  /** Must be true for Hindi or any THUMB; the officer ticks it, never the app. */
   readAloud?: boolean;
+  /** What was fixed on a loan credit sent back, up to 300 characters; credit reads it. */
+  fixNote?: string;
   consents: { type: string; version: string }[];
   signatures: { borrower: PadSignature; coApplicant?: PadSignature };
   latitude?: number;

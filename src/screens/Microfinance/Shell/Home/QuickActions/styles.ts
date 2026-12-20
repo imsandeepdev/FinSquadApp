@@ -7,6 +7,8 @@ export const getStyles = (c: ThemeColorType) =>
     row: { flexDirection: 'row', gap: rs(8) },
     cell: { flex: 1 },
     tile: {
+      // Room for a two-line label, so all tiles are equally high.
+      minHeight: rs(112),
       alignItems: 'center',
       gap: rs(8),
       paddingVertical: rs(12),

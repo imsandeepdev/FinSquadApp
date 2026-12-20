@@ -1,13 +1,13 @@
 import { PayloadAction } from '@reduxjs/toolkit';
 import { call, put, select, takeEvery, takeLatest, takeLeading } from 'redux-saga/effects';
-import { customersApi } from '../Request/customersApi';
+import { isSessionError } from '../Helper/apiHelper';
 import { groupApi } from '../Request/groupApi';
 import { groupActions, GroupApiKey, groupRequests } from '../Slice/groupSlice';
 import type { RootState } from '../Store';
 import { ApiError, ApiRequestAction } from '../TypeRequest';
 import { ListResponse } from '../TypeRequest/centerTypes';
-import { CustomerListItem, CustomerListResponse } from '../TypeRequest/customersTypes';
 import {
+  CandidateList,
   CgtBody,
   CgtResponse,
   Group,
@@ -77,22 +77,11 @@ function* recordCgt(action: ApiRequestAction<CgtBody, CgtResponse>) {
   });
 }
 
-/** Ready for a group: the application is saved (next screen CENTER or GROUP) and the customer is in no group. */
-const READY_SCREENS = ['CENTER', 'GROUP'];
-
-function* fetchCandidates(action: ApiRequestAction<void, CustomerListItem[]>) {
+function* fetchCandidates(action: ApiRequestAction<number, CandidateList>) {
   yield* runApi(groupActions, 'fetchCandidates', action.meta, function* () {
-    const items: CustomerListItem[] = [];
-    let before: number | undefined;
-    // shortcut: at most 10 pages (500 customers); use a server filter for "ready for a group" when an agent has more.
-    for (let n = 0; n < 10; n++) {
-      const page: CustomerListResponse = yield call(customersApi.list, { segment: 'applications', status: 'draft', limit: 50, before });
-      items.push(...(page?.items ?? []).filter(i => READY_SCREENS.includes(i.screen) && !i.group));
-      if (!page?.nextCursor) break;
-      before = page.nextCursor;
-    }
-    yield put(groupActions.candidatesLoaded(items));
-    return items;
+    const res: CandidateList = yield call(groupApi.getCandidates, action.payload);
+    yield put(groupActions.candidatesLoaded({ ...res, groupId: action.payload }));
+    return res;
   });
 }
 
@@ -118,8 +107,16 @@ const signPledge = groupSave<PledgeBody>('signPledge', async (id, body) => group
 });
 const requestGrt = groupSave<GrtRequestBody>('requestGrt', groupApi.requestGrt);
 
-/** The group is at another stage now (30 to 35): read it again (29). */
+/** The group is at another stage now (30 to 35): read it again (29). A failed 31 may have added them: read group and list again. */
 function* refreshStaleGroup({ payload }: PayloadAction<{ key: GroupApiKey; error: ApiError }>) {
+  if (payload.key === 'addMembers' && !isSessionError(payload.error)) {
+    const open: number | null = yield select((s: RootState) => s.group.groupId);
+    if (open !== null) {
+      yield put(groupRequests.fetchGroup(open));
+      yield put(groupRequests.fetchCandidates(open));
+    }
+    return;
+  }
   if (!['GROUP_LOCKED', 'GROUP_NOT_READY', 'CGT_COMPLETE', 'MEMBER_NOT_FOUND'].includes(payload.error.code)) return;
   const id: number | null = yield select((s: RootState) => s.group.groupId);
   if (id !== null) yield put(groupRequests.fetchGroup(id));

@@ -71,5 +71,5 @@ export const TABS = { HOME: 'Home', CUSTOMERS: 'Customers', CENTERS: 'Centers', 
  * Uses popTo so an already-open MainApp is reused (Back does not return to stale stack screens);
  * if MainApp is not in the stack yet it is pushed.
  */
-export const goToTab = (navigation: { dispatch: (action: any) => void }, tab: (typeof TABS)[keyof typeof TABS]) =>
-  navigation.dispatch(StackActions.popTo('MainApp', { screen: tab }));
+export const goToTab = (navigation: { dispatch: (action: any) => void }, tab: (typeof TABS)[keyof typeof TABS], params?: object) =>
+  navigation.dispatch(StackActions.popTo('MainApp', { screen: tab, params }));

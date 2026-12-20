@@ -9,7 +9,7 @@ import { IncomeLookups, LookupOption } from '../../../../reduxSaga/TypeRequest/m
 import { BureauSummary, IncomeActivity, IncomeAssessment, IncomeBody, IncomeCategory, IncomeLine, IncomePeriod, IncomeResult } from '../../../../reduxSaga/TypeRequest/loanTypes';
 import { BLANK_DETAILS, CATEGORIES } from './const';
 import { Activity, Assessment, BureauRow, Category, DetailKey, LineDef, Values } from './types';
-import { activityTotals, num } from './utils';
+import { activeMonths, activityTotals, num } from './utils';
 
 const CATEGORY_NAME: Record<Category, IncomeCategory> = {
   agriculture: 'Agriculture',
@@ -98,8 +98,9 @@ const activityToApi = (a: Activity, rules: FieldRules): IncomeActivity => {
     ...Object.entries(LINES[a.category]).map(([key, m]) => ({ item: m.item, amount: num(v[key]), period: m.period, ...(m.timesPerYear ? { timesPerYear: m.timesPerYear } : {}) })),
     ...Object.keys(v).filter(k => /^(in|ex):/.test(k)).map(k => ({ item: k.slice(3), amount: num(v[k]), period: 'MONTH' as IncomePeriod })),
   ].filter(l => l.amount > 0);
-  // Daily sales: working days in the form are per month, the server wants them per year.
-  const days = Math.min(366, Math.round(num(v.workingDays) * 12));
+  // Daily sales: working days in the form are per active month, the server wants them per year.
+  const months = activeMonths(a);
+  const days = Math.min(366, Math.round(num(v.workingDays) * months));
   if (a.category === 'trading' && num(v.dailySales) > 0) {
     lines.unshift({ item: 'SALES', amount: num(v.dailySales), period: 'DAY', timesPerYear: days, marginPct: num(v.margin) || undefined });
   }
@@ -115,6 +116,7 @@ const activityToApi = (a: Activity, rules: FieldRules): IncomeActivity => {
       rules,
     ),
     ...(a.category === 'agriculture' && land >= 0.1 ? { landAcres: Math.min(50, land) } : {}),
+    ...(months < 12 ? { activeMonthsPerYear: months } : {}),
     lines: merge(lines),
   };
 };
@@ -129,7 +131,7 @@ export const toIncomeBody = (activities: Activity[], otherIncome: Values, househ
   declaredOtherEmi: num(notInBureau),
 });
 
-const DETAIL_OF: Record<string, DetailKey> = { activityType: 'type', placeOfBusiness: 'place', yearsInActivity: 'years', workers: 'workers', seasonality: 'seasonality' };
+const DETAIL_OF: Record<string, DetailKey> = { activityType: 'type', placeOfBusiness: 'place', yearsInActivity: 'years', workers: 'workers', seasonality: 'seasonality', activeMonthsPerYear: 'months' };
 
 /**
  * 18 VALIDATION `fields` (flat keys) -> the form: which activity, and the message under its line or detail.
@@ -173,7 +175,7 @@ export const fromIncomeAssessment = (saved: IncomeAssessment, lookups: IncomeLoo
       const period = l.period ?? 'MONTH';
       if (l.item === 'SALES' && period === 'DAY' && (category === 'trading' || category === 'service')) {
         values[category === 'trading' ? 'dailySales' : 'dailyEarnings'] = String(l.amount);
-        if (l.timesPerYear) values.workingDays = String(Math.round(l.timesPerYear / 12));
+        if (l.timesPerYear) values.workingDays = String(Math.round(l.timesPerYear / (a.activeMonthsPerYear || 12)));
         if (category === 'trading') values.margin = String(l.marginPct ?? 100);
         return;
       }
@@ -196,6 +198,7 @@ export const fromIncomeAssessment = (saved: IncomeAssessment, lookups: IncomeLoo
         seasonality: a.seasonality ?? '',
         years: a.yearsInActivity != null ? String(a.yearsInActivity) : '',
         workers: a.workers != null ? String(a.workers) : '',
+        months: a.activeMonthsPerYear && a.activeMonthsPerYear !== 12 ? String(a.activeMonthsPerYear) : '',
       },
       values,
     };

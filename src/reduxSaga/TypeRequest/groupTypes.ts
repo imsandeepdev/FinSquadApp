@@ -7,6 +7,16 @@ export type CheckKey = 'relatives' | 'distance' | 'household' | 'pledge' | 'freq
 export type CheckStatus = 'passed' | 'warning' | 'failed' | 'pending';
 export type GroupNextKey = 'add_members' | 'fix_checks' | 'cgt' | 'pledge' | 'request_grt' | 'wait_grt' | 'done' | 'none';
 
+/** One of a member's five checks (aadhaar, live_photo, distance, voter_id, credit). */
+export interface MemberCheck {
+  key: string;
+  label: string;
+  status: 'passed' | 'warning' | 'pending';
+  detail: string | null;
+  /** The screen of her file that completes it. */
+  screen: string | null;
+}
+
 export interface GroupMember {
   customerId: number;
   name: string;
@@ -15,6 +25,33 @@ export interface GroupMember {
   frequency: string;
   pledgeSigned: Record<string, unknown> | null;
   distanceM: number | null;
+  verify?: MemberCheck[];
+}
+
+/** A customer who may join the group, or why not. Those who can come first. */
+export interface Candidate {
+  customerId: number;
+  customerNo: string;
+  name: string;
+  applicationNo: string | null;
+  amount: number | null;
+  frequencyText: string | null;
+  /** KYC done. */
+  verified: boolean;
+  /** Live photo to center; more than 1,000 m is a warning, not a refusal. */
+  distanceM: number | null;
+  canJoin: boolean;
+  code: string | null;
+  reason: string | null;
+  /** Others of the list who cannot join together with her. */
+  clashes: { customerId: number; code: string; reason: string }[];
+}
+
+export interface CandidateList {
+  size: { min: number; max: number; members: number };
+  /** More than the 200 shown. */
+  more: boolean;
+  items: Candidate[];
 }
 
 export interface GroupCheck {
@@ -107,6 +144,7 @@ export interface CgtBody {
   attendance: { customerId: number; present: boolean }[];
   latitude: number;
   longitude: number;
+  isMockLocation?: boolean;
   notes?: string;
 }
 

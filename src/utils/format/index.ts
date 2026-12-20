@@ -26,3 +26,20 @@ export const initialsOf = (name: string): string =>
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+/** Rupees to whole paise, so 0.1 + 0.2 style rounding never decides whether cash "matches". */
+export const paise = (rupees: number) => Math.round(rupees * 100);
+
+/** ₹1,234 or ₹1,234.50: what is really owed, never rounded. */
+export const formatMoney = (n: number) => {
+  const p = Math.abs(paise(n));
+  const rupees = formatINR(Math.floor(p / 100));
+  const text = p % 100 ? `${rupees}.${String(p % 100).padStart(2, '0')}` : rupees;
+  return n < 0 ? `−${text}` : text;
+};
+
+/** "1234.5" typed in an amount field: digits and one dot, at most 2 decimals. */
+export const cleanAmount = (text: string) => {
+  const [whole, ...rest] = text.replace(/[^\d.]/g, '').split('.');
+  return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
+};

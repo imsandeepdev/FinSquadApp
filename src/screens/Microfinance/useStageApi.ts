@@ -1,9 +1,12 @@
-/** Store access for stages 2 to 6 (income, application, center, group, confirmation), like useOnboarding for stage 1. */
+/** Store access for the stages after onboarding (income to repayment), like useOnboarding for stage 1. */
 import { useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { callState } from '../../reduxSaga/Slice/apiStatus';
 import { CenterApiKey } from '../../reduxSaga/Slice/centerSlice';
+import { CollectApiKey } from '../../reduxSaga/Slice/collectSlice';
 import { GroupApiKey } from '../../reduxSaga/Slice/groupSlice';
 import { LoanApiKey } from '../../reduxSaga/Slice/loanSlice';
+import { PayoutApiKey, payoutRequests } from '../../reduxSaga/Slice/payoutSlice';
 import { useAppDispatch, useAppSelector } from '../../reduxSaga/Store';
 
 /** Income, application and confirmation of the open customer (onboarding.file). */
@@ -29,4 +32,29 @@ export const useGroupApi = () => {
   const group = useAppSelector(s => s.group);
   const call = useCallback((key: GroupApiKey) => callState(group.status, key), [group.status]);
   return { dispatch, file, group, call };
+};
+
+export const usePayoutApi = () => {
+  const dispatch = useAppDispatch();
+  const payout = useAppSelector(s => s.payout);
+  const call = useCallback((key: PayoutApiKey) => callState(payout.status, key), [payout.status]);
+  return { dispatch, payout, call };
+};
+
+/** The payout checklist (47) of one customer, read each time the screen comes into view. */
+export const usePapers = (customerId: number) => {
+  const { dispatch, payout, call } = usePayoutApi();
+  const load = useCallback(() => {
+    dispatch(payoutRequests.fetchPapers(customerId));
+  }, [dispatch, customerId]);
+  useFocusEffect(load);
+  const papers = payout.papers?.customerId === customerId ? payout.papers : null;
+  return { dispatch, papers, read: call('fetchPapers'), load, call };
+};
+
+export const useCollectApi = () => {
+  const dispatch = useAppDispatch();
+  const collect = useAppSelector(s => s.collect);
+  const call = useCallback((key: CollectApiKey) => callState(collect.status, key), [collect.status]);
+  return { dispatch, collect, call };
 };

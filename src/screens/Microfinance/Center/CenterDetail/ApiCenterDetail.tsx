@@ -17,6 +17,7 @@ import { ApiError } from '../../../../reduxSaga/TypeRequest';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useCenterApi } from '../../useStageApi';
+import CallButton from '../../CallButton';
 import MapPreview from '../MapPreview';
 import { getStyles } from './styles';
 
@@ -46,6 +47,7 @@ const ApiCenterDetail = () => {
   const openNext = useOpenNext();
   const { dispatch, file, center: state, call } = useCenterApi();
   const groups = useAppSelector(st => st.group.byCenter[centerId] ?? NO_GROUPS);
+  const myId = useAppSelector(st => st.auth.user?.id);
   const read = call('fetchCenter');
   const assigning = call('assignCenter');
   const center = state.center?.id === centerId ? state.center : state.centers.find(c => c.id === centerId) ?? null;
@@ -97,7 +99,7 @@ const ApiCenterDetail = () => {
     <ScreenLayout
       title={center.name}
       subtitle={`${center.code} · ${center.village?.name ?? ''} · ${center.status}`}
-      headerRight={[{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.CENTER_FORM, { centerId }) }]}
+      headerRight={center.status === 'Inactive' || (center.officer && center.officer.id !== myId) ? undefined : [{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.CENTER_FORM, { centerId }) }]}
       footer={<ActionBar next={next} actions={actions} />}>
       {choosing && customer ? (
         <NextStepCard
@@ -158,7 +160,7 @@ const ApiCenterDetail = () => {
       ) : null}
       {center.leader ? (
         <Card padded={false}>
-          <ListRow leading={<Avatar name={center.leader.name} size={36} />} title={center.leader.name} subtitle="Center leader" />
+          <ListRow leading={<Avatar name={center.leader.name} size={36} />} title={center.leader.name} subtitle="Center leader" right={center.leader.mobile ? <CallButton phone={center.leader.mobile} /> : undefined} />
         </Card>
       ) : null}
       {center.farFromBranch ? <Callout tone="neutral" icon="info" description="More than 25 km from the branch." /> : null}

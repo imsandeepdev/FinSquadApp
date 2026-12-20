@@ -1,0 +1,1033 @@
+{
+ "papers": {
+  "customerId": 900794,
+  "customer": {
+   "name": "Sunita Devi"
+  },
+  "repaymentModes": [
+   {
+    "value": "CASH",
+    "label": "Cash at the center meeting"
+   },
+   {
+    "value": "UPI",
+    "label": "UPI at the center meeting"
+   },
+   {
+    "value": "AUTOPAY",
+    "label": "Autopay from the bank account"
+   }
+  ],
+  "nameMatchNeeded": 80,
+  "application": {
+   "id": 593,
+   "applicationNo": "APP-26-00593",
+   "status": "Sanctioned"
+  },
+  "items": [
+   {
+    "key": "approval",
+    "label": "Approval still valid",
+    "owner": "credit",
+    "status": "done",
+    "detail": "Valid till 2027-01-19",
+    "action": null
+   },
+   {
+    "key": "kfs",
+    "label": "Customer accepted the KFS on the approved terms",
+    "owner": "officer",
+    "status": "done",
+    "detail": "Version 2",
+    "action": null
+   },
+   {
+    "key": "co_applicant",
+    "label": "Co-applicant verified",
+    "owner": "credit",
+    "status": "done",
+    "detail": "Ramesh Yadav · consent, Aadhaar and credit report done",
+    "action": null
+   },
+   {
+    "key": "bank",
+    "label": "Bank account checked with ₹1",
+    "owner": "officer",
+    "status": "todo",
+    "detail": "Add the customer’s own account",
+    "action": "BANK_ACCOUNT"
+   },
+   {
+    "key": "agreement",
+    "label": "Loan agreement signed",
+    "owner": "officer",
+    "status": "todo",
+    "detail": "Send it to the borrower and the co-applicant",
+    "action": "AGREEMENT"
+   },
+   {
+    "key": "center_declaration",
+    "label": "Center declaration signed",
+    "owner": "officer",
+    "status": "todo",
+    "detail": "Sunita Devi signs it at the center meeting",
+    "action": "CENTER_DECLARATION"
+   }
+  ],
+  "done": 3,
+  "total": 6,
+  "ready": false,
+  "payoutStarted": false,
+  "payout": {
+   "netAmount": 14823,
+   "loanAmount": 15000,
+   "fees": 177,
+   "instalment": 182,
+   "instalments": 104,
+   "frequency": "WEEKLY"
+  },
+  "bankAccount": null,
+  "lastTried": null,
+  "repaymentMode": "CASH",
+  "agreement": null,
+  "mandate": null,
+  "coApplicant": {
+   "partyId": 19,
+   "name": "Ramesh Yadav",
+   "relation": "Husband",
+   "dob": "1985-01-01",
+   "mobile": "XXXXXX8967",
+   "sharesBorrowerMobile": false,
+   "consent": {
+    "done": true,
+    "at": "2026-12-20T13:16:55.251Z",
+    "language": "en"
+   },
+   "aadhaar": {
+    "done": true,
+    "at": "2026-12-20T13:16:55.432Z",
+    "last4": "1601",
+    "problem": null,
+    "nameOnAadhaar": "RAMESH YADAV"
+   },
+   "credit": {
+    "done": true,
+    "reportId": 613,
+    "at": "2026-12-20T13:16:55.498Z",
+    "score": 699,
+    "lenders": 1,
+    "outstanding": 21000,
+    "instalmentPerMonth": 1091,
+    "overdue": 0,
+    "maxDpd24m": 0,
+    "writeOff24m": false,
+    "passed": true,
+    "reasons": [],
+    "accepted": true,
+    "waitingForCredit": false
+   },
+   "done": true,
+   "next": null
+  },
+  "center": {
+   "id": 7,
+   "name": "Center PZN716"
+  },
+  "centerDeclaration": null,
+  "insurance": null,
+  "schedule": [
+   {
+    "no": 1,
+    "date": "2026-12-30",
+    "instalment": 182
+   },
+   {
+    "no": 2,
+    "date": "2027-01-06",
+    "instalment": 182
+   },
+   {
+    "no": 3,
+    "date": "2027-01-13",
+    "instalment": 182
+   }
+  ],
+  "payoutStatus": {
+   "state": "PAPERS",
+   "owner": "officer",
+   "text": "Bank account checked with ₹1: Add the customer’s own account",
+   "action": "BANK_ACCOUNT",
+   "attemptNo": null,
+   "netAmount": null,
+   "mode": null,
+   "utr": null,
+   "requestedAt": null,
+   "paidAt": null
+  },
+  "loanAccountId": null
+ },
+ "coApplicant": {
+  "coApplicant": {
+   "partyId": 19,
+   "name": "Ramesh Yadav",
+   "relation": "Husband",
+   "dob": "1985-01-01",
+   "mobile": "XXXXXX8967",
+   "sharesBorrowerMobile": false,
+   "consent": {
+    "done": false,
+    "at": null,
+    "language": null
+   },
+   "aadhaar": {
+    "done": false,
+    "at": null,
+    "last4": null,
+    "problem": null,
+    "nameOnAadhaar": null
+   },
+   "credit": {
+    "done": false,
+    "reportId": null,
+    "at": null,
+    "score": null,
+    "lenders": null,
+    "outstanding": null,
+    "instalmentPerMonth": null,
+    "overdue": null,
+    "maxDpd24m": null,
+    "writeOff24m": null,
+    "passed": null,
+    "reasons": [],
+    "accepted": false,
+    "waitingForCredit": false
+   },
+   "done": false,
+   "next": "CONSENT"
+  },
+  "consents": {
+   "en": [
+    {
+     "type": "co_applicant",
+     "version": "coapp-v1",
+     "title": "Joining as co-applicant",
+     "text": "I agree to join this loan application with LoanSetu and its lending partner as a co-applicant. I understand that if the loan is sanctioned I will be jointly and severally liable to repay it, and that my information will be used to assess this application."
+    },
+    {
+     "type": "bureau_pull",
+     "version": "bureau-mf-v1",
+     "title": "Credit bureau check",
+     "text": "I allow LoanSetu to get my credit report, including microfinance loans, from credit information companies using my name, date of birth, mobile number, Aadhaar reference and Voter ID, and to verify my PAN if I give it, only to decide on my loan."
+    },
+    {
+     "type": "aadhaar_ekyc",
+     "version": "aadhaar-ekyc-v1",
+     "title": "Aadhaar e-KYC (OTP)",
+     "text": "I voluntarily give my Aadhaar number to LoanSetu and its lending partner and consent to authenticate it with UIDAI using a one-time password sent to my Aadhaar-linked mobile, and to receive my name, date of birth, gender, address and photograph from UIDAI, solely to verify my identity (KYC) for this loan. I understand that my Aadhaar number will not be stored, that I may instead complete KYC through DigiLocker or a video call, and that a loan opened with OTP e-KYC is limited in amount until full KYC is done. I declare that I have not opened, and will not open, any other loan or account with any other regulated entity using OTP-based e-KYC in non-face-to-face mode."
+    },
+    {
+     "type": "terms",
+     "version": "terms-v1",
+     "title": "Terms of use",
+     "text": "I confirm that the information I have provided is true and complete, and I agree to the Terms of Use of the LoanSetu loan application process."
+    },
+    {
+     "type": "privacy",
+     "version": "privacy-v1",
+     "title": "Privacy notice",
+     "text": "I have read the Privacy Notice. I consent to LoanSetu collecting and processing my personal data, including identity and contact details, for evaluating and servicing my loan application, and understand I may withdraw this consent as described in the notice."
+    }
+   ],
+   "hi": [
+    {
+     "type": "co_applicant",
+     "version": "coapp-hi-v1",
+     "title": "सह-आवेदक के रूप में जुड़ना",
+     "text": "मैं LoanSetu और उसके ऋण साझेदार के इस ऋण आवेदन में सह-आवेदक के रूप में जुड़ने के लिए सहमत हूँ। मैं समझता/समझती हूँ कि ऋण स्वीकृत होने पर उसे चुकाने की जिम्मेदारी मेरी भी होगी, और मेरी जानकारी का उपयोग इस आवेदन की जांच के लिए किया जाएगा।"
+    },
+    {
+     "type": "bureau_pull",
+     "version": "bureau-mf-hi-v1",
+     "title": "क्रेडिट रिपोर्ट की जांच",
+     "text": "मैं LoanSetu को अनुमति देता/देती हूँ कि वह मेरे नाम, जन्म तिथि, मोबाइल नंबर, आधार संदर्भ और वोटर आईडी से क्रेडिट सूचना कंपनियों से मेरी क्रेडिट रिपोर्ट ले, जिसमें सूक्ष्म ऋण भी शामिल हैं, और यदि मैं पैन दूँ तो उसकी जांच करे। इसका उपयोग केवल मेरे ऋण का निर्णय लेने के लिए होगा।"
+    },
+    {
+     "type": "aadhaar_ekyc",
+     "version": "aadhaar-ekyc-hi-v1",
+     "title": "आधार e-KYC (OTP)",
+     "text": "मैं अपनी इच्छा से अपना आधार नंबर LoanSetu और उसके ऋण साझेदार को देता/देती हूँ। मैं सहमति देता/देती हूँ कि वे मेरे आधार से जुड़े मोबाइल पर भेजे गए OTP से UIDAI से इसकी जांच करें और UIDAI से मेरा नाम, जन्म तिथि, लिंग, पता और फोटो लें, केवल इस ऋण के लिए मेरी पहचान (KYC) जांचने के लिए। मैं समझता/समझती हूँ कि मेरा आधार नंबर सहेजा नहीं जाएगा, कि मैं इसके बजाय डिजिलॉकर या वीडियो कॉल से KYC कर सकता/सकती हूँ, और कि OTP e-KYC से खुले ऋण की राशि पूरी KYC होने तक सीमित रहती है। मैं घोषणा करता/करती हूँ कि मैंने किसी अन्य संस्था में OTP e-KYC से बिना आमने-सामने मिले कोई ऋण या खाता नहीं खोला है और न खोलूँगा/खोलूँगी।"
+    },
+    {
+     "type": "terms",
+     "version": "terms-hi-v1",
+     "title": "उपयोग की शर्तें",
+     "text": "मैं पुष्टि करता/करती हूँ कि मेरी दी हुई जानकारी सही और पूरी है, और मैं LoanSetu की ऋण आवेदन प्रक्रिया की उपयोग की शर्तें मानता/मानती हूँ।"
+    },
+    {
+     "type": "privacy",
+     "version": "privacy-hi-v1",
+     "title": "निजता सूचना",
+     "text": "मैंने निजता सूचना पढ़ ली है या मुझे पढ़कर सुनाई गई है। मैं सहमति देता/देती हूँ कि LoanSetu मेरे ऋण आवेदन की जांच और सेवा के लिए मेरी पहचान और संपर्क सहित निजी जानकारी ले और उसका उपयोग करे। मैं समझता/समझती हूँ कि सूचना में बताए तरीके से मैं यह सहमति वापस ले सकता/सकती हूँ।"
+    }
+   ]
+  }
+ },
+ "declaration": {
+  "center": {
+   "id": 15,
+   "name": "Center RSP688",
+   "code": "BAN-C15"
+  },
+  "leader": {
+   "customerId": 900819,
+   "name": "Sunita Devi"
+  },
+  "texts": {
+   "en": {
+    "version": "centre-decl-v1",
+    "points": [
+     "We attend every center meeting and repay on the meeting day.",
+     "The loan is paid only into the member’s own bank account. Nobody else may take it.",
+     "We pay no one without a LoanSetu receipt, and pay no commission or gift to anyone for a loan.",
+     "Each group is jointly liable: when a member cannot repay, the group repays for them."
+    ]
+   },
+   "hi": {
+    "version": "centre-decl-hi-v1",
+    "points": [
+     "हम हर केंद्र बैठक में आएंगे और बैठक के दिन किस्त देंगे।",
+     "ऋण केवल सदस्य के अपने बैंक खाते में जाएगा। इसे कोई और नहीं ले सकता।",
+     "हम LoanSetu की रसीद के बिना किसी को पैसे नहीं देंगे, और ऋण के लिए किसी को कमीशन या उपहार नहीं देंगे।",
+     "हर समूह की जिम्मेदारी साझी है: सदस्य किस्त न दे पाए तो समूह उसकी ओर से देगा।"
+    ]
+   }
+  },
+  "members": [
+   {
+    "customerId": 900819,
+    "name": "Sunita Devi",
+    "group": "Durga IXB",
+    "leader": true
+   },
+   {
+    "customerId": 900821,
+    "name": "Rekha Yadav",
+    "group": "Durga IXB",
+    "leader": false
+   },
+   {
+    "customerId": 900822,
+    "name": "Meena Kumari",
+    "group": "Durga IXB",
+    "leader": false
+   }
+  ],
+  "needed": true,
+  "loans": [
+   {
+    "applicationId": 609,
+    "applicationNo": "APP-26-00609",
+    "name": "Sunita Devi",
+    "amount": 15000,
+    "covered": false
+   }
+  ],
+  "last": null
+ },
+ "payouts": {
+  "items": [
+   {
+    "customerId": 900794,
+    "name": "Sunita Devi",
+    "applicationNo": "APP-26-00593",
+    "group": "Durga LWO",
+    "center": "Center PZN716",
+    "netAmount": 14823,
+    "state": "READY",
+    "owner": "operations",
+    "text": "All papers are done: Operations pays the loan",
+    "action": null,
+    "paidAt": null,
+    "loanAccountId": null,
+    "loanNo": null
+   },
+   {
+    "customerId": 900800,
+    "name": "Sunita Devi",
+    "applicationNo": "APP-26-00597",
+    "group": "Durga GAE",
+    "center": "Center LYM659",
+    "netAmount": 14823,
+    "state": "PAPERS",
+    "owner": "officer",
+    "text": "A payout to ••8765 did not go through — add another account",
+    "action": "BANK_ACCOUNT",
+    "paidAt": null,
+    "loanAccountId": null,
+    "loanNo": null
+   }
+  ],
+  "counts": {
+   "pending": 2,
+   "completed": 1
+  },
+  "pendingAmount": 29646,
+  "today": {
+   "count": 1,
+   "amount": 14823
+  }
+ },
+ "payoutsDone": {
+  "items": [
+   {
+    "customerId": 900794,
+    "name": "Sunita Devi",
+    "applicationNo": "APP-26-00593",
+    "group": "Durga LWO",
+    "center": "Center PZN716",
+    "netAmount": 14823,
+    "state": "PAID",
+    "owner": null,
+    "text": "Paid · UTR MOCK952208755923",
+    "action": null,
+    "paidAt": "2026-12-20T13:16:59.815Z",
+    "loanAccountId": 8,
+    "loanNo": "LS0000000008"
+   },
+   {
+    "customerId": 900807,
+    "name": "Sunita Devi",
+    "applicationNo": "APP-26-00601",
+    "group": "Durga AVS",
+    "center": "Center ZFY201",
+    "netAmount": 14823,
+    "state": "PAID",
+    "owner": null,
+    "text": "Paid · UTR MOCK530396011415",
+    "action": null,
+    "paidAt": "2026-12-20T12:20:25.852Z",
+    "loanAccountId": 3,
+    "loanNo": "LS0000000003"
+   }
+  ],
+  "counts": {
+   "pending": 1,
+   "completed": 2
+  },
+  "pendingAmount": 14823,
+  "today": {
+   "count": 2,
+   "amount": 29646
+  }
+ },
+ "loans": {
+  "customerId": 900794,
+  "items": [
+   {
+    "applicationId": 593,
+    "applicationNo": "APP-26-00593",
+    "loanNo": "LS0000000008",
+    "product": "Agri / Kisan",
+    "loanType": "JLG",
+    "status": "OVERDUE",
+    "amount": 15000,
+    "interestRate": 24,
+    "tenureMonths": 24,
+    "frequency": "WEEKLY",
+    "instalment": 182,
+    "instalmentPerMonth": 788.67,
+    "disbursedOn": "2026-12-03",
+    "lastDueDate": "2028-12-20",
+    "closedAt": null,
+    "instalments": 104,
+    "instalmentsPaid": 0,
+    "paid": 0,
+    "outstanding": 15000,
+    "leftToPay": 18918.84,
+    "overdue": 182,
+    "overdueSince": "2026-12-13",
+    "nextDueDate": "2026-12-20",
+    "officer": "Pinky Sharma",
+    "branch": "Lucknow Branch"
+   }
+  ],
+  "totals": {
+   "running": 1,
+   "amount": 15000,
+   "outstanding": 15000,
+   "overdue": 182,
+   "instalmentPerMonth": 788.67,
+   "individualPerMonth": 0
+  },
+  "otherLenders": {
+   "lenders": 1,
+   "outstanding": 14000,
+   "instalmentPerMonth": 1250,
+   "overdue": 0,
+   "checkedAt": "2026-12-20T12:04:48.206Z"
+  }
+ },
+ "collections": {
+  "today": "2026-12-20",
+  "summary": {
+   "collectedToday": 18754,
+   "receiptsToday": 109,
+   "cash": 1,
+   "upi": 18753,
+   "autopay": 0,
+   "dueToday": 182,
+   "overdue": 182,
+   "outstanding": 15164.84,
+   "loans": 2
+  },
+  "counts": {
+   "today": 2,
+   "overdue": 1,
+   "upcoming": 1,
+   "all": 2
+  },
+  "late": {
+   "1-30": 1,
+   "31-60": 0,
+   "61-90": 0,
+   "90+": 0
+  },
+  "more": 0,
+  "items": [
+   {
+    "loanId": 8,
+    "loanNo": "LS0000000008",
+    "customerId": 900794,
+    "name": "Sunita Devi",
+    "mobile": "XXXXXX9856",
+    "phone": "9814429856",
+    "group": "Durga LWO",
+    "center": "Center PZN716",
+    "meetingTime": "10:00:00",
+    "officer": "Pinky Sharma",
+    "branch": "Lucknow Branch",
+    "overdue": 182,
+    "missed": 1,
+    "daysLate": 7,
+    "dueToday": 182,
+    "paidToday": 0,
+    "paidTodayBy": null,
+    "nextDueDate": "2026-12-20",
+    "nextAmount": 182,
+    "outstanding": 15000,
+    "instalments": 104,
+    "instalmentsPaid": 0
+   },
+   {
+    "loanId": 3,
+    "loanNo": "LS0000000003",
+    "customerId": 900807,
+    "name": "Sunita Devi",
+    "mobile": "XXXXXX2627",
+    "phone": "9837212627",
+    "group": "Durga AVS",
+    "center": "Center ZFY201",
+    "meetingTime": "10:00:00",
+    "officer": "Pinky Sharma",
+    "branch": "Lucknow Branch",
+    "overdue": 0,
+    "missed": 0,
+    "daysLate": 0,
+    "dueToday": 0,
+    "paidToday": 18754,
+    "paidTodayBy": "CASH,UPI",
+    "nextDueDate": "2028-11-26",
+    "nextAmount": 164.84,
+    "outstanding": 164.84,
+    "instalments": 104,
+    "instalmentsPaid": 103
+   }
+  ]
+ },
+ "loan": {
+  "loanId": 8,
+  "loanNo": "LS0000000008",
+  "status": "OVERDUE",
+  "applicationId": 593,
+  "customer": {
+   "id": 900794,
+   "name": "Sunita Devi",
+   "mobile": "XXXXXX9856"
+  },
+  "group": "Durga LWO",
+  "center": "Center PZN716",
+  "frequency": "WEEKLY",
+  "repaymentMode": "AUTOPAY",
+  "principal": 15000,
+  "instalment": 182,
+  "interestRate": 24,
+  "disbursedOn": "2026-12-03",
+  "lastDueDate": "2028-12-20",
+  "closedAt": null,
+  "instalments": 104,
+  "instalmentsPaid": 0,
+  "paid": 0,
+  "overdue": 182,
+  "missed": 1,
+  "overdueSince": "2026-12-13",
+  "daysLate": 7,
+  "dueToday": 182,
+  "dueNow": 364,
+  "next": {
+   "no": 2,
+   "date": "2026-12-20",
+   "amount": 182
+  },
+  "most": 546,
+  "leftToPay": 18918.84,
+  "outstanding": 15000,
+  "canCollect": true,
+  "blocked": null,
+  "schedule": [
+   {
+    "no": 1,
+    "dueDate": "2026-12-13",
+    "amount": 182,
+    "principal": 112.77,
+    "interest": 69.23,
+    "paid": 0,
+    "left": 182,
+    "paidOn": null,
+    "status": "OVERDUE"
+   },
+   {
+    "no": 2,
+    "dueDate": "2026-12-20",
+    "amount": 182,
+    "principal": 113.29,
+    "interest": 68.71,
+    "paid": 0,
+    "left": 182,
+    "paidOn": null,
+    "status": "DUE"
+   },
+   {
+    "no": 3,
+    "dueDate": "2026-12-27",
+    "amount": 182,
+    "principal": 113.81,
+    "interest": 68.19,
+    "paid": 0,
+    "left": 182,
+    "paidOn": null,
+    "status": "UPCOMING"
+   }
+  ],
+  "receipts": [],
+  "modes": [
+   {
+    "value": "CASH",
+    "label": "Cash"
+   },
+   {
+    "value": "UPI",
+    "label": "UPI"
+   }
+  ],
+  "paidByOptions": [
+   {
+    "value": "SELF",
+    "label": "Self"
+   },
+   {
+    "value": "CO_APPLICANT",
+    "label": "Co-applicant"
+   },
+   {
+    "value": "GROUP_MEMBER",
+    "label": "Group member"
+   }
+  ],
+  "notes": [
+   500,
+   200,
+   100,
+   50,
+   20,
+   10
+  ],
+  "statementPath": "/mobile/loans/8/statement"
+ },
+ "cash": {
+  "cashInHand": 100,
+  "fromEarlierDays": 0,
+  "collectedToday": 312.5,
+  "waiting": 0,
+  "limit": 50000,
+  "overLimit": false,
+  "cashiers": [
+   {
+    "id": 10,
+    "name": "Manoj Pandey",
+    "role": "Operations Executive"
+   },
+   {
+    "id": 6,
+    "name": "Rajesh Tiwari",
+    "role": "Branch Manager"
+   }
+  ],
+  "depositTo": [
+   {
+    "value": "CASHIER",
+    "label": "Branch cashier"
+   },
+   {
+    "value": "BANK",
+    "label": "Bank"
+   }
+  ],
+  "notes": [
+   500,
+   200,
+   100,
+   50,
+   20,
+   10
+  ],
+  "deposits": [
+   {
+    "id": 90,
+    "depositNo": "DEP-00000090",
+    "amount": 40,
+    "cashBefore": 100,
+    "left": 60,
+    "reason": "Kept change for tomorrow",
+    "denominations": {
+     "10": 4
+    },
+    "to": "CASHIER",
+    "receivedBy": {
+     "id": 6,
+     "name": "Rajesh Tiwari"
+    },
+    "reference": null,
+    "hasSlip": false,
+    "slipMimeType": null,
+    "officer": {
+     "id": 19,
+     "name": "Pinky Sharma"
+    },
+    "branch": "Lucknow Branch",
+    "depositedAt": "2026-12-20T15:31:15.409Z",
+    "status": "REJECTED",
+    "checkedBy": "Rajesh Tiwari",
+    "checkedAt": "2026-12-20T15:31:15.479Z",
+    "note": "One ₹10 note is missing"
+   },
+   {
+    "id": 89,
+    "depositNo": "DEP-00000089",
+    "amount": 122.5,
+    "cashBefore": 122.5,
+    "left": 0,
+    "reason": null,
+    "denominations": {
+     "20": 1,
+     "100": 1,
+     "coins": 2.5
+    },
+    "to": "BANK",
+    "receivedBy": null,
+    "reference": "SL-1797780570967",
+    "hasSlip": true,
+    "slipMimeType": "image/png",
+    "officer": {
+     "id": 19,
+     "name": "Pinky Sharma"
+    },
+    "branch": "Lucknow Branch",
+    "depositedAt": "2026-12-20T15:29:30.983Z",
+    "status": "VERIFIED",
+    "checkedBy": "Manoj Pandey",
+    "checkedAt": "2026-12-20T15:29:31.154Z",
+    "note": null
+   }
+  ]
+ },
+ "condition": {
+  "customerId": 900784,
+  "customer": {
+   "name": "Geeta Verma"
+  },
+  "repaymentModes": [
+   {
+    "value": "CASH",
+    "label": "Cash at the center meeting"
+   },
+   {
+    "value": "UPI",
+    "label": "UPI at the center meeting"
+   },
+   {
+    "value": "AUTOPAY",
+    "label": "Autopay from the bank account"
+   }
+  ],
+  "nameMatchNeeded": 80,
+  "application": {
+   "id": 586,
+   "applicationNo": "APP-26-00586",
+   "status": "Sanctioned"
+  },
+  "items": [
+   {
+    "key": "approval",
+    "label": "Approval still valid",
+    "owner": "credit",
+    "status": "done",
+    "detail": "Valid till 2027-01-19",
+    "action": null
+   },
+   {
+    "key": "kfs",
+    "label": "Customer accepted the KFS on the approved terms",
+    "owner": "officer",
+    "status": "done",
+    "detail": "Version 1",
+    "action": null
+   },
+   {
+    "key": "co_applicant",
+    "label": "Co-applicant verified",
+    "owner": "credit",
+    "status": "done",
+    "detail": "Dinesh Verma · consent, Aadhaar and credit report done",
+    "action": null
+   },
+   {
+    "key": "bank",
+    "label": "Bank account checked with ₹1",
+    "owner": "officer",
+    "status": "done",
+    "detail": "State Bank of India ••4444 · GEETA VERMA",
+    "action": "BANK_ACCOUNT"
+   },
+   {
+    "key": "agreement",
+    "label": "Loan agreement signed",
+    "owner": "customer",
+    "status": "todo",
+    "detail": "0 of 2 signed · they sign on their phones with Aadhaar eSign",
+    "action": "AGREEMENT"
+   },
+   {
+    "key": "mandate",
+    "label": "Autopay approved",
+    "owner": "customer",
+    "status": "todo",
+    "detail": "The customer opens the SMS link and approves",
+    "action": "MANDATE"
+   },
+   {
+    "key": "condition:4",
+    "label": "Photo of the buffalo shed",
+    "owner": "operations",
+    "status": "todo",
+    "detail": "Photo sent · Operations checks it",
+    "action": "CONDITION",
+    "conditionId": 4,
+    "evidence": {
+     "documentId": 2669,
+     "name": "photo.png",
+     "type": null,
+     "mimeType": "image/png"
+    },
+    "resolution": null
+   },
+   {
+    "key": "center_declaration",
+    "label": "Center declaration signed",
+    "owner": "officer",
+    "status": "done",
+    "detail": "Sunita Devi · 4 members present",
+    "action": null
+   }
+  ],
+  "done": 5,
+  "total": 8,
+  "ready": false,
+  "payoutStarted": false,
+  "payout": {
+   "netAmount": 19764,
+   "loanAmount": 20000,
+   "fees": 236,
+   "instalment": 243,
+   "instalments": 104,
+   "frequency": "WEEKLY"
+  },
+  "bankAccount": {
+   "id": 576,
+   "last4": "4444",
+   "maskedNumber": "XXXXXX4444",
+   "ifsc": "SBIN0001234",
+   "bankName": "State Bank of India",
+   "accountType": "Savings",
+   "holderNameEntered": "Geeta Verma",
+   "beneficiaryName": "GEETA VERMA",
+   "nameMatchScore": 100,
+   "status": "Verified",
+   "failureReason": null,
+   "attempts": 1,
+   "source": "MOCK",
+   "verifiedAt": "2026-12-20T13:47:32.945Z",
+   "createdAt": "2026-12-20T13:47:32.934Z"
+  },
+  "lastTried": {
+   "id": 581,
+   "last4": "0000",
+   "maskedNumber": "XXXXXX0000",
+   "ifsc": "SBIN0001234",
+   "bankName": "State Bank of India",
+   "accountType": "Savings",
+   "holderNameEntered": "Geeta Verma",
+   "beneficiaryName": null,
+   "nameMatchScore": null,
+   "status": "Failed",
+   "failureReason": "INVALID_ACCOUNT",
+   "attempts": 1,
+   "source": "MOCK",
+   "verifiedAt": null,
+   "createdAt": "2026-12-20T13:51:37.871Z"
+  },
+  "repaymentMode": "AUTOPAY",
+  "agreement": {
+   "id": 21,
+   "version": 2,
+   "status": "Pending",
+   "createdAt": "2026-12-20T13:54:17.537Z",
+   "expiresAt": "2026-12-21T13:54:17.537Z",
+   "signedAt": null,
+   "failureReason": null,
+   "problem": null,
+   "documentPath": "/loan-applications/586/loan-docs/agreement/file?agreementId=21",
+   "signedDocumentPath": null,
+   "signers": [
+    {
+     "name": "Geeta Verma",
+     "role": "Applicant",
+     "status": "Pending",
+     "signedAt": null,
+     "mobileLast4": "0682",
+     "aadhaarLast4": null,
+     "failureReason": null,
+     "signUrl": "https://<link>"
+    },
+    {
+     "name": "Dinesh Verma",
+     "role": "Co-applicant",
+     "status": "Pending",
+     "signedAt": null,
+     "mobileLast4": "1371",
+     "aadhaarLast4": null,
+     "failureReason": null,
+     "signUrl": "https://<link>"
+    }
+   ]
+  },
+  "mandate": {
+   "id": 29,
+   "type": "UPI_AUTOPAY",
+   "status": "Initiated",
+   "umrn": null,
+   "maxAmount": 300,
+   "startDate": "2026-12-20",
+   "endDate": "2029-03-20",
+   "bankLast4": "4444",
+   "vpa": "sunita@okaxis",
+   "failureReason": null,
+   "lastLinkSentAt": "2026-12-20T13:55:21.129Z",
+   "authUrl": "https://<link>"
+  },
+  "coApplicant": {
+   "partyId": 16,
+   "name": "Dinesh Verma",
+   "relation": "Husband",
+   "dob": "1985-03-02",
+   "mobile": "XXXXXX1371",
+   "sharesBorrowerMobile": false,
+   "consent": {
+    "done": true,
+    "at": "2026-12-20T13:41:57.100Z",
+    "language": "hi"
+   },
+   "aadhaar": {
+    "done": true,
+    "at": "2026-12-20T13:44:35.595Z",
+    "last4": "6100",
+    "problem": null,
+    "nameOnAadhaar": "DINESH VERMA"
+   },
+   "credit": {
+    "done": true,
+    "reportId": 625,
+    "at": "2026-12-20T13:44:35.691Z",
+    "score": 700,
+    "lenders": 1,
+    "outstanding": 19000,
+    "instalmentPerMonth": 644,
+    "overdue": 0,
+    "maxDpd24m": 0,
+    "writeOff24m": false,
+    "passed": true,
+    "reasons": [],
+    "accepted": true,
+    "waitingForCredit": false
+   },
+   "done": true,
+   "next": null
+  },
+  "center": {
+   "id": 6,
+   "name": "Walk 0550"
+  },
+  "centerDeclaration": {
+   "id": 10,
+   "signedAt": "2026-12-20T13:44:57.531Z",
+   "signedBy": "Sunita Devi",
+   "mode": "SIGN",
+   "witness": null,
+   "language": "hi",
+   "version": "centre-decl-hi-v1",
+   "membersPresent": 4,
+   "memberCount": 4,
+   "recordedBy": "Arvind Kumar"
+  },
+  "insurance": null,
+  "schedule": [
+   {
+    "no": 1,
+    "date": "2026-12-30",
+    "instalment": 243
+   },
+   {
+    "no": 2,
+    "date": "2027-01-06",
+    "instalment": 243
+   },
+   {
+    "no": 3,
+    "date": "2027-01-13",
+    "instalment": 243
+   }
+  ],
+  "payoutStatus": {
+   "state": "PAPERS",
+   "owner": "customer",
+   "text": "Loan agreement signed: 0 of 2 signed · they sign on their phones with Aadhaar eSign",
+   "action": "AGREEMENT",
+   "attemptNo": null,
+   "netAmount": null,
+   "mode": null,
+   "utr": null,
+   "requestedAt": null,
+   "paidAt": null
+  },
+  "loanAccountId": null
+ }
+}

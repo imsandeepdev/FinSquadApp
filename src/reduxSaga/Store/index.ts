@@ -4,13 +4,16 @@ import createSagaMiddleware from 'redux-saga';
 import rootSaga from '../Saga';
 import auth from '../Slice/authSlice';
 import center from '../Slice/centerSlice';
+import collect from '../Slice/collectSlice';
 import customers from '../Slice/customersSlice';
 import group from '../Slice/groupSlice';
+import home from '../Slice/homeSlice';
 import loan from '../Slice/loanSlice';
 import master from '../Slice/masterSlice';
 import onboarding from '../Slice/onboardingSlice';
+import payout from '../Slice/payoutSlice';
 
-const rootReducer = combineReducers({ auth, master, onboarding, customers, loan, center, group });
+const rootReducer = combineReducers({ auth, master, onboarding, customers, loan, center, group, payout, collect, home });
 
 const sagaMiddleware = createSagaMiddleware();
 

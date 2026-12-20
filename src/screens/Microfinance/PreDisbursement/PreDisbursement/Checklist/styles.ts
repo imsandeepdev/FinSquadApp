@@ -21,5 +21,6 @@ export const getStyles = (c: ThemeColorType) =>
     // The row waiting on the agent right now: the one crimson mark on the card.
     dotCurrent: { backgroundColor: c.cardColor, borderColor: c.appColor, borderWidth: 2 },
     dotPending: { backgroundColor: c.surface2, borderColor: c.borderStrong },
+    dotFailed: { backgroundColor: c.tone.danger.bg, borderColor: c.tone.danger.border },
     dotSkip: { backgroundColor: 'transparent', borderColor: c.borderStrong, borderStyle: 'dashed' },
   });

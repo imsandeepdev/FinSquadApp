@@ -34,6 +34,7 @@ const CoApplicantCard: React.FC<Props> = ({ values, onChange, asks, relations, o
     <SectionCard title="Co-applicant" titleStyle="bold" icon="users" meta={rules.needed('coApplicant') ? undefined : 'Optional'}>
       <AppTextInput
         title="Full name"
+        maxLength={200}
         required
         placeholder="Co-applicant name"
         autoCapitalize="words"

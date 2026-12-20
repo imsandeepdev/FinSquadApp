@@ -4,17 +4,14 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import {
   AppButton, Callout, ChipGroup, EmptyState, ScreenLayout, SearchBar, SegmentedControl, SkeletonList, TabHeader,
 } from '../../../../components';
-import { ICONS, IconName } from '../../../../components/AppIcon/icons';
-import { StatusChipProps } from '../../../../components/StatusChip';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { useToast } from '../../../../utils/provider/toastProvider';
-import { hasMoreCustomers, targetForCustomer } from '../../../../reduxSaga/Helper/customersHelper';
+import { hasMoreCustomers } from '../../../../reduxSaga/Helper/customersHelper';
 import { callState } from '../../../../reduxSaga/Slice/apiStatus';
 import { customersRequests } from '../../../../reduxSaga/Slice/customersSlice';
-import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
-import { CustomerChip, CustomerListItem } from '../../../../reduxSaga/TypeRequest/customersTypes';
+import { toChip } from '../chip';
+import { useOpenCustomer } from '../useOpenCustomer';
 import LeadCard from './LeadCard';
 import { FILTERS, SEGMENTS } from './const';
 import { styles } from './styles';
@@ -22,28 +19,23 @@ import { AppFilter, Segment } from './types';
 
 const PAGE = 20;
 const SEARCH_DELAY_MS = 350;
-const TONES = ['success', 'warning', 'danger', 'info', 'neutral', 'brand'];
-
-/** Server chip ({ label, tone, icon }) to a StatusChip; unknown tones / icons fall back safely. */
-const toChip = (chip: CustomerChip): StatusChipProps => ({
-  label: chip.label,
-  tone: (TONES.includes(chip.tone) ? chip.tone : 'neutral') as StatusChipProps['tone'],
-  icon: chip.icon in ICONS ? (chip.icon as IconName) : undefined,
-});
-
 /**
  * Customers tab (GET /mobile/customers). Route param `segment` ('onboarding' default | 'applications') picks
- * the tab; search (q) on Onboarding, status chips with counts on Applications; Load more pages with nextCursor.
+ * the tab, `status` its first chip; search (q) on Onboarding, status chips with counts on Applications; Load more pages with nextCursor.
  * Tapping a card opens the screen the server names for it, with that customer's file loaded.
  */
 const CustomersScreen = () => {
   const navigation = useNavigation<any>();
-  const toast = useToast();
   const dispatch = useAppDispatch();
-  const segment: Segment = useRoute<any>().params?.segment === 'applications' ? 'applications' : 'onboarding';
+  const params = useRoute<any>().params;
+  const segment: Segment = params?.segment === 'applications' ? 'applications' : 'onboarding';
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<AppFilter>('all');
-  const [opening, setOpening] = useState<number | null>(null);
+  const [filter, setFilter] = useState<AppFilter>(params?.status ?? 'all');
+  const { open, opening } = useOpenCustomer();
+  // The tab stays mounted: each visit from Home brings its own chip.
+  useEffect(() => {
+    if (params?.status) setFilter(params.status);
+  }, [params]);
   const list = useAppSelector(s => s.customers);
   const first = callState(list.status, 'fetchCustomers');
   const more = callState(list.status, 'fetchMoreCustomers');
@@ -67,21 +59,6 @@ const CustomersScreen = () => {
     return () => clearTimeout(t);
   }, [load]);
 
-  const open = (item: CustomerListItem) => {
-    setOpening(item.id);
-    dispatch(onboardingRequests.getCustomer(item.id, {
-      onSuccess: file => {
-        setOpening(null);
-        const { route, params } = targetForCustomer(item, file);
-        navigation.navigate(route, params);
-      },
-      onError: e => {
-        setOpening(null);
-        toast.show(e.message, { tone: 'danger' });
-      },
-    }));
-  };
-
   const filterOptions = FILTERS.map(f => ({ ...f, count: list.counts?.[f.value] }));
   // The list in the store may belong to the other tab until the new one answers.
   const showing = list.query.segment === segment || (segment === 'onboarding' && !list.query.segment);
@@ -100,7 +77,7 @@ const CustomersScreen = () => {
       banner={
         <>
           <View style={styles.segment}>
-            <SegmentedControl small options={SEGMENTS} value={segment} onChange={v => navigation.setParams({ segment: v })} />
+            <SegmentedControl small options={SEGMENTS} value={segment} onChange={v => navigation.setParams({ segment: v, status: undefined })} />
           </View>
           {segment === 'onboarding' ? (
             <View style={styles.search}>

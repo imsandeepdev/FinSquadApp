@@ -17,6 +17,11 @@ end
 target 'FinSquadApp' do
   config = use_native_modules!
 
+  # Firebase (notifications) is Swift: these pods must define modules to build as static libraries.
+  ['FirebaseCore', 'FirebaseCoreExtension', 'FirebaseCoreInternal', 'FirebaseInstallations', 'FirebaseMessaging', 'GoogleDataTransport', 'GoogleUtilities', 'nanopb'].each do |name|
+    pod name, :modular_headers => true
+  end
+
   use_react_native!(
     :path => config[:reactNativePath],
     # An absolute path to your application root.

@@ -17,6 +17,15 @@ export interface ApiRequestConfig {
   /** Sends this token instead of the saved one (password change uses the changeToken). */
   token?: string;
   timeoutMs?: number;
+  /** A page or photo instead of JSON (receipt, statement, agreement, bank slip): resolves with a DownloadedFile. */
+  file?: boolean;
+}
+
+/** A file the API sent, ready to be written to the phone. */
+export interface DownloadedFile {
+  base64: string;
+  /** "text/html", "application/pdf", "image/jpeg". */
+  type: string;
 }
 
 /** Every code in the doc's error tables, plus the client's own (NETWORK, TIMEOUT, ...). The server may add more. */
@@ -41,6 +50,17 @@ export type KnownErrorCode =
   | 'MEMBER_NOT_READY' | 'MEMBER_IN_OTHER_GROUP' | 'MEMBER_OTHER_CENTER' | 'MEMBER_OTHER_BRANCH' | 'MEMBER_NOT_FOUND'
   | 'CGT_TOO_SHORT' | 'CGT_LOCATION_MISMATCH' | 'CGT_ORDER' | 'CGT_SAME_DAY' | 'CGT_COMPLETE'
   | 'GRT_ATTEMPTS_EXHAUSTED' | 'GRT_RETRY_TOO_SOON' | 'GRT_WINDOW_EXPIRED' | 'SUBMIT_BLOCKED'
+  // Passwords, duplicate persons, locations (checked more strictly since 20 Dec 2026)
+  | 'WEAK_PASSWORD' | 'WRONG_PASSWORD' | 'DUPLICATE_AADHAAR' | 'READ_ALOUD_REQUIRED' | 'TEST_LOCATION' | 'SAME_HOUSEHOLD' | 'CLOSE_RELATIVE'
+  // Payout papers and co-applicant (40 to 58)
+  | 'NO_CO_APPLICANT' | 'PAYOUT_STARTED' | 'LOAN_RUNNING' | 'NOT_SANCTIONED' | 'NOT_OWN_ACCOUNT' | 'ACCOUNT_INVALID' | 'BANK_VERIFY_LIMIT'
+  | 'BANK_ACCOUNT_LIMIT' | 'SANCTION_EXPIRED' | 'OFFER_NOT_ACCEPTED' | 'AGREEMENT_PENDING' | 'AGREEMENT_ALREADY_SIGNED' | 'AGREEMENT_NOT_PENDING'
+  | 'MANDATE_NOT_PENDING' | 'RESEND_WAIT' | 'MANDATE_TYPE_INVALID' | 'VPA_INVALID' | 'VPA_NOT_ALLOWED' | 'NOT_AUTOPAY' | 'BANK_NOT_VERIFIED'
+  | 'MANDATE_LIVE' | 'DECLARATION_NOT_NEEDED' | 'NO_CENTER_LEADER' | 'CONDITION_NOT_FOUND'
+  // Collection and cash (59 to 66)
+  | 'LOAN_ACCOUNT_NOT_FOUND' | 'RECEIPT_NOT_FOUND' | 'CLIENT_REF_INVALID' | 'CLIENT_REF_USED' | 'AMOUNT_TOO_HIGH' | 'REFERENCE_USED'
+  | 'LOAN_NOT_COLLECTABLE' | 'NOT_A_GROUP_LOAN' | 'DEPOSIT_ABOVE_CASH' | 'REASON_REQUIRED' | 'DEPOSIT_NOT_FOUND' | 'SLIP_NOT_FOUND'
+  | 'PENDING_STORAGE' | 'FILE_OPEN'
   | 'NETWORK' | 'TIMEOUT' | 'UNKNOWN' | 'NO_CUSTOMER' | 'NO_AADHAAR_OTP' | 'NO_CHANGE_TOKEN' | 'NO_GROUP' | 'NO_CENTER';
 
 /**

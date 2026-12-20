@@ -15,6 +15,8 @@ export interface Details {
   place: string;
   years: string;
   workers: string;
+  /** Months a year the activity runs; '' = 12. */
+  months: string;
 }
 export type DetailKey = keyof Details;
 

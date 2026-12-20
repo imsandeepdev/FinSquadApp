@@ -1,15 +1,15 @@
 /** Auth API calls: 1 login, password change, 2 profile, logout. */
 import { ENDPOINTS } from '../Config';
-import { ChangePasswordBody, LoginBody, LoginResponse, MeResponse, PushTokenBody } from '../TypeRequest/authTypes';
+import { ChangePasswordBody, LoginBody, LoginResponse, MeResponse, PasswordChanged, PushTokenBody } from '../TypeRequest/authTypes';
 import { apiRequest } from '.';
 
 export const authApi = {
   /** 1. No token. */
   login: (body: LoginBody) => apiRequest<LoginResponse>({ url: ENDPOINTS.LOGIN, method: 'POST', body, auth: false }),
 
-  /** First login: sent with the changeToken instead of a login token. Answers like login. */
-  changePassword: (body: ChangePasswordBody, changeToken: string) =>
-    apiRequest<LoginResponse>({ url: ENDPOINTS.CHANGE_PASSWORD, method: 'POST', body, token: changeToken }),
+  /** First login: sent with the changeToken and answers like login. From More: the login token, answers { changed }. */
+  changePassword: (body: ChangePasswordBody, changeToken?: string) =>
+    apiRequest<LoginResponse | PasswordChanged>({ url: ENDPOINTS.CHANGE_PASSWORD, method: 'POST', body, token: changeToken }),
 
   /** 2. App reopened with a saved token. */
   me: () => apiRequest<MeResponse>({ url: ENDPOINTS.ME }),

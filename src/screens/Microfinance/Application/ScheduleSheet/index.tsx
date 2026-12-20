@@ -17,6 +17,8 @@ interface Props {
   frequency?: Frequency;
   /** The live loan's instalments: shown as they are, without due dates (the first one is known only after the payout). */
   schedule?: ScheduleRow[];
+  /** Title and column names of the live schedule in the customer's language (36 `kfsText.schedule`). */
+  labels?: { title: string; columns: string[] };
 }
 
 interface Row {
@@ -63,6 +65,7 @@ const ScheduleSheet: React.FC<Props> = ({
   tenureMonths = DEMO_LOAN.tenureMonths,
   frequency = 'monthly',
   schedule,
+  labels,
 }) => {
   const { total, rows } = useMemo(() => {
     if (schedule) {
@@ -98,7 +101,7 @@ const ScheduleSheet: React.FC<Props> = ({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Repayment schedule"
+      title={labels?.title ?? 'Repayment schedule'}
       meta={`${formatINR(amount)} · ${tenureMonths} mo`}
       maxHeight={0.95}
       footer={<AppButton variant="secondary" title="Close" onPress={onClose} />}>
@@ -107,7 +110,7 @@ const ScheduleSheet: React.FC<Props> = ({
         <StatusChip label={`Total ${formatINR(total)}`} icon="banknote" keepCase />
       </View>
       <DataTable
-        columns={schedule ? LIVE_COLUMNS : COLUMNS}
+        columns={schedule ? LIVE_COLUMNS.map((c, i) => ({ ...c, title: labels?.columns[i] ?? c.title })) : COLUMNS}
         rows={rows}
         rowTone={r => (r.movedTo ? 'warning' : undefined)}
       />

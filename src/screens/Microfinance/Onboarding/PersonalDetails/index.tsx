@@ -16,6 +16,7 @@ import FileGate from '../FileGate';
 import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
+import { useFormDraft } from '../../useFormDraft';
 import { EDUCATION, HOUSEHOLD_MAX, MARITAL, OCCUPATIONS, RELATIONS } from './const';
 import { styles } from './styles';
 
@@ -45,9 +46,21 @@ const PersonalDetailsScreen = () => {
   const [earning, setEarning] = useState(saved?.earning ?? least('earning'));
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState<ApiError | null>(null);
-  const { allowLeave } = useDiscardGuard(
-    useDirty({ gender, marital, relation, relativeName, mother, education, occupation, alternate, household, earning }),
-  );
+  const values = { gender, marital, relation, relativeName, mother, education, occupation, alternate, household, earning };
+  const dirty = useDirty(values);
+  const { allowLeave } = useDiscardGuard(dirty);
+  useFormDraft(file ? `personal.${file.customer.id}` : null, values, dirty, d => {
+    setGender(d.gender);
+    setMarital(d.marital);
+    setRelation(d.relation);
+    setRelativeName(d.relativeName);
+    setMother(d.mother);
+    setEducation(d.education);
+    setOccupation(d.occupation);
+    setAlternate(d.alternate);
+    setHousehold(d.household);
+    setEarning(d.earning);
+  });
 
   if (!file) return <FileGate title="Personal & household" />;
   const { customer } = file;
@@ -133,6 +146,7 @@ const PersonalDetailsScreen = () => {
           <AppTextInput
             title={`${relation} name`}
             required
+            maxLength={200}
             value={relativeName}
             onChangeText={setRelativeName}
             autoCapitalize="words"
@@ -142,6 +156,7 @@ const PersonalDetailsScreen = () => {
           {rules.shown('mother') ? (
             <AppTextInput
               title="Mother’s name"
+              maxLength={200}
               {...rules.label('mother')}
               value={mother}
               onChangeText={setMother}

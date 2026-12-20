@@ -12,19 +12,21 @@ export interface MenuItem {
   count?: number;
   /** No target = nothing to open yet (Follow-ups, Help have no screen in the prototype). */
   to?: Target;
+  /** Opens the change-password sheet. */
+  password?: boolean;
   /** Toast shown when there is no target. */
   soon?: string;
 }
-
-export const PROFILE_TAGS = { product: 'Microfinance (JLG)', book: '6 centers · 86 customers' };
 
 export const MENU: MenuItem[] = [
   { icon: 'navigation', title: 'How the loan journey works', subtitle: '10 stages · who does what', to: { route: MFI_ROUTES.JOURNEY_GUIDE } },
   { icon: 'file', title: 'Applications', subtitle: '13 in progress · 2 need you', to: { tab: TABS.CUSTOMERS, params: { segment: 'applications' } } },
   { icon: 'phone', title: 'Follow-ups', subtitle: '3 due today · 1 overdue', soon: 'Follow-ups open in a later release' },
   { icon: 'sync', title: 'Sync status', subtitle: '14 waiting · 2 need attention', count: 14, to: { route: MFI_ROUTES.SYNC_QUEUE } },
-  { icon: 'banknote', title: 'Disbursement status', subtitle: '3 pending · 12 completed today', to: { route: MFI_ROUTES.DISBURSEMENT } },
-  { icon: 'alert', title: 'Overdue list', subtitle: '4 members · promises due', to: { route: MFI_ROUTES.OVERDUE } },
+  { icon: 'banknote', title: 'Payouts', subtitle: 'Approved loans and where their money is', to: { route: MFI_ROUTES.PAYOUTS } },
+  { icon: 'alert', title: 'Overdue list', subtitle: 'Who is late, longest first', to: { tab: TABS.COLLECT, params: { view: 'overdue' } } },
+  { icon: 'wallet', title: 'Cash in hand', subtitle: 'What you hold · deposits', to: { route: MFI_ROUTES.CASH } },
+  { icon: 'lock', title: 'Change password', subtitle: 'Your other phones are logged out', password: true },
   { icon: 'user', title: 'Profile & settings', subtitle: 'Language, dark mode, device', to: { route: MFI_ROUTES.PROFILE } },
   { icon: 'help', title: 'Help', subtitle: 'Training videos · call the branch', soon: 'Help opens in a later release' },
 ];

@@ -39,6 +39,9 @@ import PreDisbursementScreen from '../screens/Microfinance/PreDisbursement/PreDi
 import RevisedKfsScreen from '../screens/Microfinance/PreDisbursement/RevisedKfs';
 import MandateScreen from '../screens/Microfinance/PreDisbursement/Mandate';
 import EsignScreen from '../screens/Microfinance/PreDisbursement/Esign';
+import CoApplicantScreen from '../screens/Microfinance/PreDisbursement/CoApplicant';
+import PayoutsScreen from '../screens/Microfinance/Disbursement/Payouts';
+import CashScreen from '../screens/Microfinance/Repayment/Cash';
 import CentreDeclarationScreen from '../screens/Microfinance/PreDisbursement/CentreDeclaration';
 import DisbursementScreen from '../screens/Microfinance/Disbursement/Disbursement';
 import CollectScreen from '../screens/Microfinance/Repayment/Collect';
@@ -98,6 +101,9 @@ export const MFI_SCREENS: { name: string; component: React.ComponentType<any> }[
   { name: MFI_ROUTES.OVERDUE, component: OverdueScreen },
   { name: MFI_ROUTES.LOAN_ACCOUNT, component: LoanAccountScreen },
   { name: MFI_ROUTES.REPEAT_LOAN, component: RepeatLoanScreen },
+  { name: MFI_ROUTES.CO_APPLICANT, component: CoApplicantScreen },
+  { name: MFI_ROUTES.PAYOUTS, component: PayoutsScreen },
+  { name: MFI_ROUTES.CASH, component: CashScreen },
 ];
 
 /** Full-screen forms with an X close button: they rise from the bottom instead of sliding in. */

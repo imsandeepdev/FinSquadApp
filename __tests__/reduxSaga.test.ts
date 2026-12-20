@@ -57,6 +57,12 @@ beforeEach(async () => {
 
 // ---------- common request ----------
 describe('apiRequest', () => {
+  it('dates in the server’s sentences are shown as DD/MM/YYYY; date fields stay as they are', async () => {
+    const body = { date: '2026-12-30', at: '2026-12-20T15:40:31.035Z', text: 'first instalment is due on 2026-12-30', no: 'APP-26-00002 x' };
+    routes['GET /x'] = () => [200, body];
+    expect(await apiRequest({ url: '/x' })).toEqual({ ...body, text: 'first instalment is due on 30/12/2026' });
+  });
+
   it('adds base URL, query params and the saved token', async () => {
     await saveAuthToken('abc');
     routes['GET /mobile/customers?segment=applications&q=a%20b'] = () => [200, { items: [] }];
@@ -235,7 +241,7 @@ describe('master and customers sagas', () => {
 
   it('consent texts load with ?for=microfinance and turn into the consents to send', async () => {
     const items = [{ type: 'bureau_pull', version: 'bureau-mf-v1', title: '', text: '' }, { type: 'terms', version: 'terms-v1', title: '', text: '' }];
-    routes['GET /mobile/consent-texts?for=microfinance'] = () => [200, { items }];
+    routes['GET /mobile/consent-texts?for=microfinance&language=en'] = () => [200, { items }];
     store.dispatch(masterRequests.fetchConsentTexts());
     await flush();
     expect(consentsToSend(store.getState().master.consentTexts)).toEqual([
@@ -295,10 +301,10 @@ describe('doc rules', () => {
   it('CONSENT_VERSION_STALE reloads the consent texts (6)', async () => {
     await open();
     routes['POST /mobile/customers/1649/otp/verify'] = () => [409, { error: 'Consent text changed', code: 'CONSENT_VERSION_STALE' }];
-    routes['GET /mobile/consent-texts?for=microfinance'] = () => [200, { items: [] }];
+    routes['GET /mobile/consent-texts?for=microfinance&language=en'] = () => [200, { items: [] }];
     store.dispatch(onboardingRequests.verifyOtp({ otp: '123456', consents: [...allConsents], language: 'hi', readAloud: true }));
     await flush();
-    expect(calls.map(c => c.path)).toContain('/mobile/consent-texts?for=microfinance');
+    expect(calls.map(c => c.path)).toContain('/mobile/consent-texts?for=microfinance&language=en');
   });
 
   it('errors route back: STEP_OUT_OF_ORDER uses screen, AADHAAR_MISMATCH opens NEW_CUSTOMER; both wrong-OTP codes match', () => {

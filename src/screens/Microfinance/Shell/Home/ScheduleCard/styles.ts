@@ -22,7 +22,8 @@ export const getStyles = (c: ThemeColorType) =>
     row: { flexDirection: 'row', alignItems: 'center', gap: rs(GAP), minHeight: rs(68), paddingHorizontal: rs(PAD), paddingVertical: rs(10) },
     time: { width: rs(TIME) },
     node: { width: rs(NODE), height: rs(NODE), borderRadius: rs(NODE / 2), alignItems: 'center', justifyContent: 'center' },
-    nodeDone: { backgroundColor: c.primaryLightText },
+    nodePassed: { borderWidth: 3, borderColor: c.borderStrong, backgroundColor: c.cardColor },
     nodeOpen: { borderWidth: 3, borderColor: c.tone.info.solid, backgroundColor: c.cardColor },
     body: { flex: 1 },
+    empty: { padding: rs(PAD) },
   });

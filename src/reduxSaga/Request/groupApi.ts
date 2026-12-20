@@ -3,6 +3,7 @@ import { ENDPOINTS } from '../Config';
 import { ListResponse } from '../TypeRequest/centerTypes';
 import {
   AddMembersBody,
+  CandidateList,
   CgtBody,
   CgtResponse,
   CreateGroupBody,
@@ -28,6 +29,9 @@ export const groupApi = {
   /** 30. Name, leader, secretary, no-relatives tick. */
   updateGroup: (groupId: number, body: UpdateGroupBody) =>
     apiRequest<Group>({ url: ENDPOINTS.GROUP(groupId), method: 'PATCH', body }),
+
+  /** Who can join, and why the others cannot. */
+  getCandidates: (groupId: number) => apiRequest<CandidateList>({ url: ENDPOINTS.GROUP_CANDIDATES(groupId) }),
 
   /** 31. */
   addMembers: (groupId: number, body: AddMembersBody) =>

@@ -11,6 +11,6 @@ export const masterApi = {
   pincode: (code: string) => apiRequest<Pincode>({ url: ENDPOINTS.PINCODE(code) }),
 
   /** 6. When CONSENT opens: the 4 consent texts and their versions. */
-  consentTexts: (product: string = CONSENT_PRODUCT) =>
-    apiRequest<ConsentTextsResponse>({ url: ENDPOINTS.CONSENT_TEXTS, params: { for: product } }),
+  consentTexts: (language: string) =>
+    apiRequest<ConsentTextsResponse>({ url: ENDPOINTS.CONSENT_TEXTS, params: { for: CONSENT_PRODUCT, language } }),
 };

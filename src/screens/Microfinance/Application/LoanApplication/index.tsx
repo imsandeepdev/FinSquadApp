@@ -26,6 +26,7 @@ import DocumentList from '../../DocumentList';
 import FileGate from '../../Onboarding/FileGate';
 import FormField from '../../Onboarding/FormField';
 import { useDirty } from '../../Onboarding/hooks';
+import { useFormDraft } from '../../useFormDraft';
 import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useLoan } from '../../useStageApi';
 import ScheduleSheet from '../ScheduleSheet';
@@ -150,7 +151,9 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
   const [result, setResult] = useState<ApplicationSaveResponse | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [today] = useState(() => new Date());
-  const { allowLeave } = useDiscardGuard(useDirty(form) && !result);
+  const dirty = useDirty(form) && !result;
+  const { allowLeave } = useDiscardGuard(dirty);
+  useFormDraft(`application.${file.customer.id}`, form, dirty, setForm);
 
   const set = (patch: Partial<LoanForm>) => setForm(f => ({ ...f, ...patch }));
   const { amount, tenureMonths: tenure, frequency } = form;

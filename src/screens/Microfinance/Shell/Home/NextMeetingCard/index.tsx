@@ -10,11 +10,13 @@ interface Props {
   meridiem: string;
   title: string;
   subtitle: string;
+  /** "Start" today, "Open" for a later day. */
+  action: string;
   onPress: () => void;
 }
 
-/** The one crimson card on Home: next center meeting with a Start button. */
-const NextMeetingCard: React.FC<Props> = ({ time, meridiem, title, subtitle, onPress }) => {
+/** The one crimson card on Home: next center meeting with its button. */
+const NextMeetingCard: React.FC<Props> = ({ time, meridiem, title, subtitle, action, onPress }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
   return (
@@ -29,7 +31,7 @@ const NextMeetingCard: React.FC<Props> = ({ time, meridiem, title, subtitle, onP
         <AppText numberOfLines={1} style={styles.title}>{title}</AppText>
         <AppText variant="xs" numberOfLines={2} style={styles.sub}>{subtitle}</AppText>
       </View>
-      <AppButton variant="onInk" size="sm" title="Start" onPress={onPress} />
+      <AppButton variant="onInk" size="sm" title={action} onPress={onPress} />
     </PressableScale>
   );
 };

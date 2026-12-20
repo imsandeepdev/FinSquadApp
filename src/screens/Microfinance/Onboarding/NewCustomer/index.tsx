@@ -17,6 +17,7 @@ import { CreateCustomerBody } from '../../../../reduxSaga/TypeRequest/onboarding
 import { AGE_POLICY, GENDERS, MOBILE_RE, NAME_RE, PAN_RE, PIN_RE } from '../const';
 import FormField, { FieldNote, FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
+import { useFormDraft } from '../../useFormDraft';
 import MaskedInput from '../MaskedInput';
 import OnboardingSteps from '../OnboardingSteps';
 import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
@@ -51,7 +52,17 @@ const NewCustomerScreen = () => {
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState<ApiError | null>(null);
   const values = { name, mobile, gender, dob, pan, pin, village };
-  const { allowLeave } = useDiscardGuard(useDirty(values));
+  const dirty = useDirty(values);
+  const { allowLeave } = useDiscardGuard(dirty);
+  // The PAN is not kept on the phone.
+  useFormDraft(edit ? null : 'newCustomer', { name, mobile, gender, dob, pin, village }, dirty, d => {
+    setName(d.name);
+    setMobile(d.mobile);
+    setGender(d.gender);
+    setDob(d.dob);
+    setPin(d.pin);
+    setVillage(d.village);
+  });
 
   // A new customer starts a fresh file; edit keeps the open one.
   useEffect(() => {
@@ -153,6 +164,7 @@ const NewCustomerScreen = () => {
       <SectionCard title="Identity" icon="idcard" meta="* required" bodyStyle={formBody}>
         <AppTextInput
           title="Full name"
+          maxLength={200}
           required
           placeholder="As on Aadhaar"
           locked={locks?.nameAndDob}
@@ -230,6 +242,7 @@ const NewCustomerScreen = () => {
           />
           <AppTextInput
             title="Village / town"
+            maxLength={200}
             required
             placeholder="Village"
             value={village}

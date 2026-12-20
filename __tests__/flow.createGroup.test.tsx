@@ -5,7 +5,7 @@
  * -> GRT request -> Branch Manager passes and approves -> assign -> ACTIVE in Center detail), add / remove members and the back stack.
  */
 import ReactTestRenderer from 'react-test-renderer';
-import { App, launch } from './helpers/flow';
+import { App, launch, sign } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { formatINR } from '../src/utils/format';
 import { completeCgt, createGroup, getCreatedGroups, resetCreatedGroups, setVerification, signPledge } from '../src/screens/Microfinance/Group/groupStore';
@@ -27,17 +27,6 @@ const pressHeaderClose = (app: App) =>
     while (typeof node.props.onPress !== 'function') node = node.parent!;
     node.props.onPress({ nativeEvent: {} });
   });
-
-/** Draws a stroke on the open signature pad and confirms. */
-const sign = async (app: App) => {
-  await act(() =>
-    app.tree.root.findAll(n => typeof n.props.onMoveShouldSetResponder === 'function').pop()!.props.onResponderGrant({
-      nativeEvent: { locationX: 4, locationY: 5 },
-      touchHistory: { touchBank: [], numberActiveTouches: 0, indexOfSingleActiveTouch: -1, mostRecentTimeStamp: 0 },
-    }),
-  );
-  await app.press('Done', { exact: true });
-};
 
 // Savitri, Radha and Sarita are fully verified; Munni has no house photo yet (the demo data of the candidates).
 const FOUR = ['Savitri Verma', 'Radha Maurya', 'Sarita Devi', 'Munni Bind'];

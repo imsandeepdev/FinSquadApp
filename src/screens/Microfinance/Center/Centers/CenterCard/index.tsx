@@ -25,6 +25,8 @@ const CenterCard: React.FC<Props> = ({ center, loanFrequency, onPress }) => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const status = STATUS[center.status] ?? STATUS.Forming;
+  // Groups that have not passed their GRT yet.
+  const waiting = (center.groupCount ?? 0) - (center.activeGroupCount ?? center.groupCount ?? 0);
   return (
     <Card onPress={onPress}>
       <View style={s.top}>
@@ -41,12 +43,13 @@ const CenterCard: React.FC<Props> = ({ center, loanFrequency, onPress }) => {
         <StatusChip label={center.status} tone={status.tone} icon={status.icon} />
       </View>
       <AppText variant="xs" style={s.meeting}>{meetingLine(center)}</AppText>
+      {center.nextMeeting?.isToday ? <StatusChip label={`Meeting today · ${center.nextMeeting.time}`} tone="info" icon="calendar" size="sm" keepCase /> : null}
       {loanFrequency && center.meetingFrequency !== loanFrequency ? (
         <StatusChip label={`Loan is ${frequencyLabel(loanFrequency)}: does not match`} tone="warning" icon="alert" size="sm" keepCase />
       ) : null}
       <View style={s.bottom}>
         <AppText variant="sm" tone="muted" bold style={{ flex: 1 }}>
-          {`Groups ${center.groupCount ?? 0} · ${center.memberCount ?? 0} members${center.farFromBranch ? ' · far from branch' : ''}`}
+          {`Groups ${center.groupCount ?? 0}${waiting > 0 ? ` (${waiting} waiting)` : ''} · ${center.memberCount ?? 0} members${center.farFromBranch ? ' · far from branch' : ''}`}
         </AppText>
         <AppIcon name="chevRight" size={18} color={themeColor.textSubtle} />
       </View>

@@ -25,21 +25,29 @@ jest.mock('react-native-device-info', () => {
   return { __esModule: true, default: api, ...api };
 });
 
-// Secure token storage: an in-memory keychain.
+// Secure token storage: an in-memory keychain, one entry per service like the real one.
 jest.mock('react-native-keychain', () => {
-  let saved = null;
+  const saved = new Map();
   return {
-    setGenericPassword: jest.fn(async (username, password) => {
-      saved = { username, password };
-      return { service: 'test', storage: 'test' };
+    setGenericPassword: jest.fn(async (username, password, { service } = {}) => {
+      saved.set(service, { username, password });
+      return { service, storage: 'test' };
     }),
-    getGenericPassword: jest.fn(async () => saved || false),
-    resetGenericPassword: jest.fn(async () => {
-      saved = null;
-      return true;
-    }),
+    getGenericPassword: jest.fn(async ({ service } = {}) => saved.get(service) || false),
+    resetGenericPassword: jest.fn(async ({ service } = {}) => saved.delete(service)),
   };
 });
+
+// Opening receipts and statements is native: keep the calls so tests can look at them.
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: {
+    fs: { dirs: { CacheDir: '/cache' }, unlink: jest.fn(async () => undefined), mkdir: jest.fn(async () => true), writeFile: jest.fn(async () => 1) },
+    ios: { previewDocument: jest.fn(async () => undefined) },
+    android: { actionViewIntent: jest.fn(async () => undefined) },
+    MediaCollection: { copyToMediaStore: jest.fn(async () => 'content://saved') },
+  },
+}));
 
 // The signature pad's PNG export is native (Svg.toDataURL -> RNSVGSvgViewModule): answer with a small fixed PNG body.
 const mockSvgViewModule = () => ({
@@ -48,6 +56,17 @@ const mockSvgViewModule = () => ({
 });
 jest.mock('./node_modules/react-native-svg/src/fabric/NativeSvgViewModule', () => mockSvgViewModule());
 jest.mock('./node_modules/react-native-svg/lib/commonjs/fabric/NativeSvgViewModule', () => mockSvgViewModule());
+
+// Notifications: without a Firebase config the real package throws here too; the push tests give it one.
+jest.mock('@react-native-firebase/messaging', () => ({
+  getMessaging: jest.fn(() => {
+    throw new Error("No Firebase App '[DEFAULT]' has been created");
+  }),
+  registerDeviceForRemoteMessages: jest.fn(async () => undefined),
+  getToken: jest.fn(async () => 'fcm-token-1'),
+  onTokenRefresh: jest.fn(() => () => undefined),
+  requestPermission: jest.fn(async () => 1),
+}));
 
 // GPS (center 23, CGT 34): a fix near the fake center, ±8 m.
 jest.mock('@react-native-community/geolocation', () => ({

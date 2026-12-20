@@ -31,15 +31,16 @@ export const STEP_CARD: Record<Exclude<Section, 'result'>, { title: string; desc
 export const CATEGORY_ORDER: Category[] = ['agriculture', 'manufacturing', 'trading', 'service'];
 
 /** Business details; `level` is the key in the `fields` of API 17 (type is always required). */
-export const DETAIL_FIELDS: Record<DetailKey, { label: string; kind: 'select' | 'number'; level?: string; flex?: number }> = {
+export const DETAIL_FIELDS: Record<DetailKey, { label: string; kind: 'select' | 'number'; level?: string; flex?: number; hint?: string }> = {
   type: { label: 'Activity type', kind: 'select' },
   seasonality: { label: 'Seasonality', kind: 'select', level: 'seasonality' },
   place: { label: 'Place', kind: 'select', level: 'placeOfBusiness', flex: 1.3 },
   years: { label: 'Years', kind: 'number', level: 'yearsInActivity' },
   workers: { label: 'Workers', kind: 'number', level: 'workers' },
+  months: { label: 'Active months a year', kind: 'number', hint: '1 to 12 · empty = 12. Weekly and monthly amounts count for these months only.' },
 };
-export const DETAIL_ROWS: DetailKey[][] = [['type', 'seasonality'], ['place', 'years', 'workers']];
-export const BLANK_DETAILS: Details = { type: '', seasonality: '', place: '', years: '', workers: '' };
+export const DETAIL_ROWS: DetailKey[][] = [['type', 'seasonality'], ['place', 'years', 'workers'], ['months']];
+export const BLANK_DETAILS: Details = { type: '', seasonality: '', place: '', years: '', workers: '', months: '' };
 
 const option = (code: string, label: string) => ({ code, label, labelHi: null });
 /** Used until the lookups (API 3) bring the server's lists. */
@@ -142,15 +143,15 @@ const NO_LOANS: BureauRow = { person: 'Co-applicant', lenders: 0, outstanding: 0
 
 const DEMO: Record<'agriculture' | 'manufacturing' | 'trading', Draft> = {
   agriculture: {
-    details: { type: 'CROP_DAIRY', seasonality: 'SEASONAL_2', years: '3', workers: '2', place: 'FIELD' },
+    details: { type: 'CROP_DAIRY', seasonality: 'SEASONAL_2', years: '3', workers: '2', place: 'FIELD', months: '' },
     values: { land: '0.5', kharif: '18000', rabi: '15000', milk: '6000', veg: '6000', seeds: '12000', irrigation: '6000', labour: '6000', cattle: '2500', lease: '0', transport: '1200' },
   },
   manufacturing: {
-    details: { type: 'TAILORING', seasonality: 'STEADY', years: '6', workers: '2', place: 'HOME' },
+    details: { type: 'TAILORING', seasonality: 'STEADY', years: '6', workers: '2', place: 'HOME', months: '' },
     values: { sales: '11000', raw: '3000', wages: '0', rentPower: '600', transport: '300', other: '300' },
   },
   trading: {
-    details: { type: 'KIRANA', seasonality: 'STEADY', years: '6', workers: '2', place: 'SHOP' },
+    details: { type: 'KIRANA', seasonality: 'STEADY', years: '6', workers: '2', place: 'SHOP', months: '' },
     values: { dailySales: '6500', workingDays: '26', margin: '15', rent: '5000', electricity: '1200', transport: '1500', helperWages: '1500', other: '150' },
   },
 };

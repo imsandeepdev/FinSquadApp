@@ -14,9 +14,6 @@ const SCREEN_ALIASES: Record<string, RouteKey> = {
   LOAN_CONFIRMATION: 'KFS',
   // The group screen needs the group's id, which the hub has from the customer file.
   GROUP: 'APPLICATION_HUB',
-  // After the sanction the app only shows the decision: payout and repayment have no API yet.
-  PRE_DISBURSEMENT: 'APPLICATION_STATUS',
-  LOAN_ACCOUNT: 'APPLICATION_STATUS',
 };
 
 /** Server screen name ("AADHAAR_KYC") to the app route; unknown names open the customer's file. */
@@ -37,6 +34,10 @@ export const targetForScreen = (screen: string | null | undefined, file: Custome
     if (file?.group?.id) return { route: MFI_ROUTES.GROUP, params: { groupId: file.group.id } };
     if (file?.center?.id) return { route: MFI_ROUTES.CENTER_DETAIL, params: { centerId: file.center.id } };
   }
+  if (screen === 'PRE_DISBURSEMENT' && file) return { route: MFI_ROUTES.PRE_DISBURSEMENT, params: { customerId: file.customer.id } };
+  if (screen === 'LOAN_ACCOUNT') {
+    return file?.loanAccountId ? { route: MFI_ROUTES.LOAN_ACCOUNT, params: { loanId: file.loanAccountId } } : { route: MFI_ROUTES.APPLICATION_STATUS };
+  }
   const route = routeForScreen(screen);
   if (route === MFI_ROUTES.NEW_CUSTOMER) return { route, params: { edit: true } };
   if (route === MFI_ROUTES.CUSTOMER_ONBOARDING && file) return { route, params: { customerId: file.customer.id } };
@@ -50,13 +51,14 @@ export const applicationLocked = (file: CustomerFile | null | undefined) => !!fi
 export const withCreditTeam = (file: CustomerFile | null | undefined) => !!file?.decision || applicationLocked(file);
 
 /**
- * Where to go after a save: the file's nextAction. A sent-back application opens its status first (credit's reason and what to
- * fix), and with no next action the status or the customer's file says why.
+ * Where to go after a save: the file's nextAction. A sent-back application (credit's reason and what to fix) and a declined one
+ * (a new loan starts only on the agent's tap) open the status first, and with no next action the status or the customer's file says why.
  */
 export const nextTarget = (file: CustomerFile | null | undefined): NavTarget => {
   const screen = file?.nextAction?.screen;
   const sentBack = file?.decision?.outcome === 'SENT_BACK' && screen === 'LOAN_CONFIRMATION';
-  if (sentBack || (!screen && withCreditTeam(file))) return { route: MFI_ROUTES.APPLICATION_STATUS };
+  const declined = file?.decision?.outcome === 'DECLINED' && screen === 'CREDIT_CHECK';
+  if (sentBack || declined || (!screen && withCreditTeam(file))) return { route: MFI_ROUTES.APPLICATION_STATUS };
   return targetForScreen(screen, file);
 };
 

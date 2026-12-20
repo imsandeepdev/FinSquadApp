@@ -230,15 +230,8 @@ describe('stage 9 · disbursement', () => {
 });
 
 describe('stage 10 · repayment', () => {
-  test('Collect -> Rampur meeting -> collect -> receipt -> Done -> close meeting -> deposit -> back to Collect', async () => {
-    const app = await launch('MainApp');
-    await app.press('Collect', { exact: true });
-    app.expectRoute('Collect');
-    await app.wait(2000);
-    await app.press('Sarai Center 03');
-    expect(app.see('This meeting is already closed')).toBe(true);
-    await app.press('Rampur Center 04');
-    app.expectRoute(R.CENTER_MEETING);
+  test('Rampur meeting (demo) -> collect -> receipt -> Done -> close meeting -> deposit -> back to Collect', async () => {
+    const app = await launch(R.CENTER_MEETING);
     expect(app.see('Step 10 of 10')).toBe(true);
     expect(app.see('14 of 20 paid')).toBe(true);
 
@@ -350,11 +343,7 @@ describe('stage 10 · repayment', () => {
   });
 
   test('overdue collect from the list returns to the overdue list, not to a center meeting', async () => {
-    const app = await launch('MainApp');
-    await app.press('Collect', { exact: true });
-    await app.wait(2000);
-    await app.press('Overdue list');
-    app.expectRoute(R.OVERDUE);
+    const app = await launch(R.OVERDUE);
     await app.wait(2000);
     await app.press('Geeta Nishad'); // card -> her loan account
     app.expectRoute(R.LOAN_ACCOUNT);

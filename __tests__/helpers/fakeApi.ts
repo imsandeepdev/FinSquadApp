@@ -6,6 +6,8 @@
  * Test data follows the doc: agent 9810000018 / Test@1234, every OTP 123456, Aadhaar 234764294821,
  * Voter ID ABC1237731 passes, ABC1233333 fails (lenders), ABC1235555 has no score, ABC1237777 = bureau down.
  */
+import { handleMoney, resetMoney } from './fakeMoney';
+
 export const AGENT = { mobile: '9810000018', password: 'Test@1234' };
 /** First login: answers passwordChangeRequired. */
 export const NEW_AGENT = { mobile: '9810000019', password: 'Temp@1234' };
@@ -59,6 +61,10 @@ export const CONSENT_TEXTS = [
   { type: 'privacy', version: 'privacy-v1', title: 'Privacy notice', text: 'I agree to this privacy notice.' },
 ];
 
+/** Each language has its own texts and versions. */
+export const consentTexts = (language: string | null | undefined) =>
+  CONSENT_TEXTS.map(t => (language === 'hi' ? { ...t, version: t.version.replace('-v1', '-hi-v1'), text: 'मैं सहमति देता/देती हूँ।' } : t));
+
 const PINS: Record<string, { area: string; district: string; served: boolean }> = {
   '226301': { area: 'Kothi', district: 'Lucknow', served: true },
   '226001': { area: 'Hazratganj', district: 'Lucknow', served: true },
@@ -72,6 +78,7 @@ export interface Rec {
   id: number;
   name: string; mobile: string; gender: string; dob: string; pan: string; pin: string; village: string;
   consentAt?: string;
+  consentLanguage?: string;
   aadhaarAt?: string;
   livePhoto?: { matched: boolean; score: number; pass: number; livenessPassed: boolean; takenAt: string };
   personal?: any;
@@ -95,6 +102,8 @@ export interface Rec {
   /** 38 / 39. */
   confirmedAt?: string;
   declined?: string;
+  /** The running loan after the payout (60). */
+  loanAccountId?: number;
   otpTries: number;
   aadhaarTries: number;
   verificationId?: number;
@@ -128,8 +137,10 @@ const screenOf = (r: Rec): { step: string; screen: string; text: string; hint: s
   if (kycMissing(r).length) return { step: 'other_kyc', screen: 'OTHER_KYC', text: 'Add Voter ID & documents', hint: `Still needed: ${kycMissing(r).join(', ')}` };
   if (!r.creditCheck || r.creditCheck.status === 'Failed') return { step: 'credit_check', screen: 'CREDIT_CHECK', text: 'Run credit check', hint: 'Bureau by Aadhaar reference and Voter ID' };
   // Declined (39): the file offers a new loan, which starts with the credit check.
-  if (r.declined) return { step: 'credit_check', screen: 'CREDIT_CHECK', text: 'Run credit check', hint: 'Bureau by Aadhaar reference and Voter ID' };
+  if (r.declined) return { step: 'credit_check', screen: 'CREDIT_CHECK', text: 'Start a new application', hint: 'The customer declined the last loan' };
+  if (r.loanAccountId) return { step: 'loan', screen: 'LOAN_ACCOUNT', text: 'Open the loan', hint: 'Instalments, payments and what is left' };
   if (r.decision?.revisedKfsRequired) return { step: 'revised_kfs', screen: 'LOAN_CONFIRMATION', text: 'Customer accepts the revised KFS', hint: 'Credit approved other terms' };
+  if (r.decision?.outcome === 'SANCTIONED') return { step: 'payout_papers', screen: 'PRE_DISBURSEMENT', text: 'Get ready for the payout', hint: 'Bank account, co-applicant, agreement and the center declaration' };
   if (!r.creditCheck.eligible || r.confirmedAt || r.decision?.outcome === 'REJECTED') return null;
   if (!r.income?.result.eligible) return { step: 'income', screen: 'INCOME_ASSESSMENT', text: 'Assess household income', hint: 'Business, other income and household expenses' };
   if (!r.loan) return { step: 'application', screen: 'LOAN_APPLICATION', text: 'Fill the loan application', hint: 'Scheme, amount, co-applicant and nominee' };
@@ -197,7 +208,7 @@ const buildFile = (r: Rec) => {
     nextAction: next,
     eligibilityStatus: r.creditCheck ? (r.creditCheck.eligible ? 'Eligible' : 'Not Eligible') : 'Pending',
     consent: r.consentAt
-      ? { verifiedAt: r.consentAt, items: CONSENT_TEXTS.map(t => ({ type: t.type, version: t.version, givenAt: r.consentAt, readAloud: false })) }
+      ? { verifiedAt: r.consentAt, language: r.consentLanguage ?? 'en', items: CONSENT_TEXTS.map(t => ({ type: t.type, version: t.version, givenAt: r.consentAt, readAloud: false })) }
       : null,
     aadhaar: r.aadhaarAt
       ? {
@@ -223,7 +234,8 @@ const buildFile = (r: Rec) => {
     center: r.centerId ? { id: r.centerId, name: state.centers.get(r.centerId)?.name, meetingFrequency: state.centers.get(r.centerId)?.meetingFrequency } : null,
     group: r.groupId ? { id: r.groupId, name: state.groups.get(r.groupId)?.name, status: state.groups.get(r.groupId)?.status } : null,
     confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt } : null,
-    decision: r.decision ?? null,
+    loanAccountId: r.loanAccountId ?? null,
+    decision: r.declined ? { outcome: 'DECLINED', applicationNo: r.application?.applicationNo, at: NOW, by: null, reason: 'Instalment too high' } : r.decision ?? null,
     vendorMode: 'mock',
   };
 };
@@ -256,15 +268,18 @@ interface State {
   fields: Record<string, 'required' | 'optional' | 'hidden'>;
   extraDocs: ReturnType<typeof doc>[];
   schemes: any[];
+  /** Pairs of customers who cannot be in one group (same household). */
+  clashes: [number, number][];
 }
 let state: State;
-export const calls: { method: string; path: string; body: any; auth?: string }[] = [];
+export const calls: { method: string; path: string; body: any; auth?: string; query?: string; form?: Record<string, any> }[] = [];
 
 export const reset = () => {
+  resetMoney();
   state = {
     customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, faceMismatchNext: false, failNext: new Map(),
     centers: new Map(), groups: new Map(), nextCenterId: 1, nextGroupId: 1,
-    fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)),
+    fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)), clashes: [],
   };
   calls.length = 0;
 };
@@ -443,7 +458,7 @@ const centerOut = (c: any) => ({
   schedule: `Wednesday · ${c.meetingTime} · ${c.meetingFrequency[0]}${c.meetingFrequency.slice(1).toLowerCase()}`,
   groupCount: [...state.groups.values()].filter(g => g.centerId === c.id).length,
   memberCount: [...state.customers.values()].filter(x => x.centerId === c.id).length,
-  nextMeeting: { date: '2026-12-16', time: c.meetingTime },
+  nextMeeting: c.nextMeeting ?? { date: '2026-12-16', time: c.meetingTime },
   groups: [...state.groups.values()].filter(g => g.centerId === c.id).map(g => ({ id: g.id, code: g.code, name: g.name, status: g.status, memberCount: g.memberIds.length })),
 });
 
@@ -467,6 +482,10 @@ const groupOut = (g: any) => {
     return {
       customerId: id, name: r.name, role: g.leaderId === id ? 'Leader' : g.secretaryId === id ? 'Secretary' : 'Member',
       amount: r.loan?.form.amount ?? 0, frequency: r.loan?.form.frequency ?? 'WEEKLY', pledgeSigned: g.pledges[id] ?? null, distanceM: 120,
+      verify: [
+        { key: 'aadhaar', label: 'Aadhaar KYC', status: 'passed', detail: null, screen: null },
+        { key: 'credit', label: 'Credit check', status: 'warning', detail: 'Report older than 30 days', screen: 'CREDIT_CHECK' },
+      ],
     };
   });
   const sized = members.length >= 4 && members.length <= 10 && !!g.leaderId && !!g.secretaryId;
@@ -567,10 +586,18 @@ const confirmationOf = (r: Rec, language: string) => {
           grievance: { officer: 'Grievance Redressal Officer', phone: '18001234567', email: 'grievance@loansetu.in' }, schedule: q.schedule,
         }
       : null,
+    kfsText: q
+      ? {
+          language, version: `mf-kfs-text-${language}-v1`, title: language === 'hi' ? 'मुख्य तथ्य विवरण (KFS)' : 'Key Fact Statement', notice: null,
+          sections: [{ title: language === 'hi' ? 'ऋण' : 'Lender and loan', rows: [{ label: language === 'hi' ? 'ऋण की राशि' : 'Loan amount', value: `₹${q.amount.toLocaleString('en-IN')}.00`, strong: true }] }],
+          schedule: { title: language === 'hi' ? 'किस्तों की सूची' : 'Repayment schedule', columns: ['No.', 'Instalment', 'Principal', 'Interest', 'Balance'] },
+        }
+      : null,
+    sentBack: r.decision?.outcome === 'SENT_BACK' ? { reason: r.decision.reason, at: NOW } : null,
     consents: LOAN_CONSENTS, borrower: { name: r.name, mobile: masked(r.mobile) }, coApplicant: co,
     languages: [{ value: 'en', label: 'English' }, { value: 'hi', label: 'Hindi' }],
     declineReasons: [{ code: 'INSTALMENT_TOO_HIGH', label: 'Instalment too high' }, { code: 'CHANGED_MIND', label: 'Changed mind' }, { code: 'OTHER', label: 'Other' }],
-    confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt, language } : null,
+    confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt, language, docLink: { url: 'https://kfs.test/1', expiresAt: '2026-12-27T13:42:18.000Z' } } : null,
   };
 };
 
@@ -644,6 +671,11 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     return [200, { token: issueToken(), user: USER }];
   }
   if (route === 'POST /mobile/auth/change-password') {
+    // With the login token (More > Change password) the same login goes on.
+    if (authed()) {
+      if (body.oldPassword !== AGENT.password) return err(400, 'WRONG_PASSWORD', 'The current password is not correct');
+      return [200, { changed: true }];
+    }
     if (!auth || !state.changeTokens.has(auth.replace('Bearer ', ''))) return err(401, 'TOKEN_INVALID', 'invalid or expired token');
     if (!body.newPassword || body.newPassword.length < 8) return err(400, 'VALIDATION', 'Use at least 8 characters', { fields: { newPassword: 'Use at least 8 characters' } });
     return [200, { token: issueToken(), user: USER }];
@@ -667,7 +699,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       message: p.served ? 'Lucknow Branch serves this PIN' : 'Lucknow Branch does not serve this PIN code',
     }];
   }
-  if (route === 'GET /mobile/consent-texts') return [200, { items: CONSENT_TEXTS }];
+  if (route === 'GET /mobile/consent-texts') return [200, { items: consentTexts(query.get('language')) }];
 
   // -------- customer list --------
   if (route === 'GET /mobile/customers') {
@@ -678,7 +710,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     const before = query.get('before');
     const all = [...state.customers.values()].sort((a, b) => b.id - a.id);
     const inSegment = all.filter(r => (segment === 'applications' ? !!r.application : true));
-    const counts = { all: inSegment.length, draft: inSegment.filter(r => r.application?.status === 'Draft').length, submitted: 0, sentBack: 0, sanctioned: 0 };
+    const counts = { all: inSegment.length, draft: inSegment.filter(r => r.application?.status === 'Draft').length, submitted: inSegment.filter(r => r.application?.status === 'Submitted').length, sentBack: inSegment.filter(r => r.decision?.outcome === 'SENT_BACK').length, sanctioned: inSegment.filter(r => r.application?.status === 'Sanctioned').length };
     const filtered = inSegment
       .filter(r => segment !== 'applications' || status === 'all' || (status === 'draft' && r.application?.status === 'Draft'))
       .filter(r => !q || `${r.name} ${r.mobile} CUS-${String(r.id).padStart(6, '0')} ${r.otherKyc?.voterId ?? ''}`.toLowerCase().includes(q))
@@ -753,6 +785,21 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     const g = state.groups.get(Number(m[2]));
     if (!g) return err(404, 'GROUP_NOT_FOUND', 'Group not found');
     const action = `${m[1]} ${m[3] ?? ''}`.trim();
+    if (action === 'GET candidates') {
+      const items = [...state.customers.values()].filter(c => !g.memberIds.includes(c.id)).map(c => {
+        const other = c.groupId && c.groupId !== g.id;
+        const wrong = c.loan && c.loan.form.frequency !== state.centers.get(g.centerId)?.meetingFrequency;
+        const code = !c.loan ? 'MEMBER_NOT_READY' : other ? 'MEMBER_IN_OTHER_GROUP' : wrong ? 'FREQUENCY_MISMATCH' : null;
+        const reason = { MEMBER_NOT_READY: 'Fill the loan application first', MEMBER_IN_OTHER_GROUP: 'Already in another group', FREQUENCY_MISMATCH: 'Loan frequency differs from the center' };
+        return {
+          customerId: c.id, customerNo: `CUS-${String(c.id).padStart(6, '0')}`, name: c.name, applicationNo: c.application?.applicationNo ?? null, amount: c.loan?.form.amount ?? null,
+          frequency: c.loan?.form.frequency ?? null, frequencyText: c.loan ? 'Weekly' : null, verified: !!c.aadhaarAt, distanceM: 120,
+          canJoin: !code, code, reason: code ? reason[code as keyof typeof reason] : null,
+          clashes: state.clashes.filter(x => x.includes(c.id)).map(x => ({ customerId: x.find(i => i !== c.id)!, code: 'SAME_HOUSEHOLD', reason: 'Same household · one member per household' })),
+        };
+      });
+      return [200, { size: groupOut(g).size, more: false, items: items.sort((a, b) => Number(b.canJoin) - Number(a.canJoin)) }];
+    }
     if (action === 'GET') return [200, groupOut(g)];
     if (action === 'PATCH') {
       if (!['Forming', 'CGT'].includes(g.status)) return err(409, 'GROUP_LOCKED', 'The group can no longer change');
@@ -844,6 +891,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     case 'POST otp/verify': {
       const types = (body.consents ?? []).map((c: any) => c.type);
       if (CONSENT_TEXTS.some(t => !types.includes(t.type))) return err(400, 'CONSENT_REQUIRED', 'All four consents must be ticked');
+      if (consentTexts(body.language).some(t => !body.consents.some((x: any) => x.version === t.version))) return err(409, 'CONSENT_VERSION_STALE', 'The consent wording changed');
       if (r.otpTries <= 0) return err(429, 'OTP_LOCKED', '3 wrong OTPs. Send a new OTP.');
       if (body.otp !== OTP) {
         r.otpTries -= 1;
@@ -851,6 +899,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
         return err(400, 'OTP_INCORRECT', `incorrect OTP — ${r.otpTries} attempt(s) left`, { triesLeft: r.otpTries });
       }
       r.consentAt = NOW;
+      r.consentLanguage = body.language ?? 'en';
       return [200, fileOf(r)];
     }
     case 'POST aadhaar/otp':
@@ -980,6 +1029,8 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       if (!view.ready) return err(400, 'SUBMIT_BLOCKED', view.errors[0]?.message ?? 'Not ready', { errors: view.errors });
       const given = (body.consents ?? []).map((c: any) => `${c.type}@${c.version}`);
       if (LOAN_CONSENTS.some(c => !given.includes(`${c.type}@${c.version}`))) return err(409, 'CONSENT_VERSION_STALE', 'The consent wording changed. Read it again.');
+      const thumb = [body.signatures?.borrower, body.signatures?.coApplicant].some((x: any) => x?.mode === 'THUMB');
+      if ((body.language === 'hi' || thumb) && !body.readAloud) return err(400, 'READ_ALOUD_REQUIRED', 'read the KFS out to the customer first', { fields: { readAloud: 'Read the KFS out to the customer' } });
       if (body.otp !== OTP) {
         r.otpTries -= 1;
         return err(400, 'OTP_INVALID', 'The OTP is not correct', { triesLeft: Math.max(0, r.otpTries) });
@@ -1027,15 +1078,21 @@ const fakeFetch = async (url: string, init: RequestInit = {}) => {
   const path = u.pathname;
   const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData;
   const body = init.body && !isForm ? JSON.parse(init.body as string) : isForm ? '<form>' : undefined;
+  const formValues = isForm ? Object.fromEntries((init.body as any).entries()) : undefined;
   const auth = (init.headers as Record<string, string> | undefined)?.Authorization;
-  calls.push({ method, path, body, auth });
+  calls.push({ method, path, body, auth, query: u.search, ...(formValues ? { form: formValues } : {}) });
   const forced = state.failNext.get(`${method} ${path}`);
   if (forced) state.failNext.delete(`${method} ${path}`);
   if (forced === 'network') throw new TypeError('Network request failed');
-  const [status, payload] = forced ?? handle(method, path, u.searchParams, body, auth);
+  const known = !!auth && state.tokens.has(auth.replace('Bearer ', ''));
+  const money = forced || !known ? null : handleMoney(method, path, u.searchParams, formValues ?? body);
+  if (money === 'lost') throw new TypeError('Network request failed');
+  const [status, payload] = forced ?? money ?? handle(method, path, u.searchParams, body, auth);
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: { get: () => (typeof payload === 'string' && payload.startsWith('<') ? 'text/html; charset=utf-8' : 'application/json') },
+    blob: async () => payload,
     text: async () => (payload === undefined ? '' : typeof payload === 'string' ? payload : JSON.stringify(payload)),
   };
 };

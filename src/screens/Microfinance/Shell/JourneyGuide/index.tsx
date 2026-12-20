@@ -1,14 +1,17 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AnimatedNumber, AppText, Card, Eyebrow, ScreenLayout, StatusChip } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { STAGES, goToTab } from '../../const';
-import { STAGE_COUNTS, STAGE_TARGETS, Target } from '../Home/const';
+import { homeRequests } from '../../../../reduxSaga/Slice/homeSlice';
+import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
+import { Target } from '../Home/const';
+import { STAGE_TARGETS, stageCounts } from '../Home/view';
 import Funnel from './Funnel';
 import GroupSetupGuide from './GroupSetupGuide';
 import StageRow from './StageRow';
-import { BUSIEST, LEGEND, OPEN_STAGES, OPEN_TOTAL, STAGE_BLURBS } from './const';
+import { LEGEND, STAGE_BLURBS } from './const';
 import { getStyles } from './styles';
 
 /** "How the loan journey works": the 10 stages, who acts at each, and where to start. Reached from Home and More. */
@@ -17,7 +20,18 @@ const JourneyGuideScreen = () => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
 
-  const go = (t: Target) => ('tab' in t ? goToTab(navigation, t.tab) : navigation.navigate(t.route, t.params));
+  const dispatch = useAppDispatch();
+  const home = useAppSelector(s => s.home);
+  const loaded = home.loadedAt !== null;
+  useEffect(() => {
+    if (!loaded) dispatch(homeRequests.fetchHome());
+  }, [dispatch, loaded]);
+  const counts = stageCounts(home);
+  const open = STAGES.filter(s => counts[s.step] > 0);
+  const total = open.reduce((n, s) => n + counts[s.step], 0);
+  const busiest = open.length ? open.reduce((a, b) => (counts[b.step] > counts[a.step] ? b : a)) : null;
+
+  const go = (t: Target) => ('tab' in t ? goToTab(navigation, t.tab, t.params) : navigation.navigate(t.route, t.params));
 
   return (
     <ScreenLayout title="Loan journey" subtitle={`${STAGES.length} stages · who does what`}>
@@ -25,15 +39,17 @@ const JourneyGuideScreen = () => {
         <AppText variant="caps" style={styles.heroEyebrow}>Right now</AppText>
         <AppText variant="h" style={styles.heroTitle}>From first visit to last instalment</AppText>
         <View style={styles.total}>
-          <AnimatedNumber value={OPEN_TOTAL} variant="display" num style={styles.totalNumber} />
-          <AppText variant="sm" style={styles.muted}>open items in {OPEN_STAGES} stages</AppText>
+          <AnimatedNumber value={total} variant="display" num style={styles.totalNumber} />
+          <AppText variant="sm" style={styles.muted}>open items in {open.length} {open.length === 1 ? 'stage' : 'stages'}</AppText>
         </View>
         <View style={styles.funnel}>
-          <Funnel />
+          <Funnel counts={counts} />
         </View>
-        <AppText variant="xs" style={styles.muted}>
-          Busiest: {STAGES[BUSIEST.step - 1].title} · {BUSIEST.count}
-        </AppText>
+        {busiest ? (
+          <AppText variant="xs" style={styles.muted}>
+            Busiest: {busiest.title} · {counts[busiest.step]}
+          </AppText>
+        ) : null}
       </Card>
 
       <View style={styles.legend}>
@@ -55,7 +71,7 @@ const JourneyGuideScreen = () => {
             index={i}
             stage={s}
             blurb={STAGE_BLURBS[s.step]}
-            count={STAGE_COUNTS[s.step]}
+            count={counts[s.step]}
             last={i === STAGES.length - 1}
             onPress={() => go(STAGE_TARGETS[i])}
           />

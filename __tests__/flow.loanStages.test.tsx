@@ -3,7 +3,7 @@
  * loan application (19, 20), center (21-26), group (27-35, the Branch Manager passes the GRT) and loan confirmation (36-39).
  */
 import ReactTestRenderer from 'react-test-renderer';
-import { App, fake, launch, settle } from './helpers/flow';
+import { App, fake, launch, settle, sign } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { AppDatePicker, AppDropdown } from '../src/components';
 import { loanRequests } from '../src/reduxSaga/Slice/loanSlice';
@@ -22,17 +22,6 @@ const money = (app: App, key: string, value: string) =>
 const pickDate = (app: App, value: string) => act(() => app.tree.root.findAllByType(AppDatePicker).pop()!.props.onChange(value));
 const typeOtp = (app: App, value: string) => act(() => hosts(app, p => p.textContentType === 'oneTimeCode').pop()!.props.onChangeText(value));
 const lastCall = (method: string, path: RegExp) => [...fake.calls].reverse().find(c => c.method === method && path.test(c.path));
-
-/** Draws a stroke on the open signature pad and confirms (the pad's PNG comes from the jest svg shim). */
-const sign = async (app: App) => {
-  await act(() =>
-    hosts(app, p => typeof p.onMoveShouldSetResponder === 'function').pop()!.props.onResponderGrant({
-      nativeEvent: { locationX: 4, locationY: 5 },
-      touchHistory: { touchBank: [], numberActiveTouches: 0, indexOfSingleActiveTouch: -1, mostRecentTimeStamp: 0 },
-    }),
-  );
-  await app.press('Done', { exact: true });
-};
 
 describe('stage 2 · income assessment (17, 18)', () => {
   test('credit check -> income: a new customer starts blank, and Next names what is missing', async () => {
@@ -223,9 +212,12 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(app.see('Next: her group')).toBe(true);
     await app.press('Create a group');
     await app.type('e.g. Durga Mahila', 'Durga Mahila');
-    await app.press('Next: Members');
-    for (const name of ['Kamla Devi', 'Rekha Yadav', 'Pushpa Devi']) await app.press(name);
     await app.press('Create group');
+    // The group opens with the server's list of who can join; the open customer is ticked already.
+    app.expectRoute(R.GROUP);
+    expect(lastCall('GET', /\/groups\/1\/candidates$/)).toBeTruthy();
+    for (const name of ['Kamla Devi', 'Rekha Yadav', 'Pushpa Devi']) await app.press(name);
+    await app.press('Add 4');
     expect(lastCall('POST', /\/members$/)!.body.customerIds.sort()).toEqual([sunita, ...others].sort());
     app.expectRoute(R.GROUP);
 
@@ -270,9 +262,8 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     // 6 · confirmation: KFS (36) -> consents -> OTP (37) -> both signatures -> confirm (38)
     await app.press('Continue to confirmation');
     app.expectRoute(R.KFS);
-    expect(app.see('Grievance Redressal Officer · 18001234567')).toBe(true);
-    expect(app.see('24% p.a.')).toBe(true);
-    expect(app.see('First instalment30/12/2026')).toBe(true);
+    expect(app.see('Key Fact Statement')).toBe(true); // the server's own rows (kfsText)
+    expect(app.see('Loan amount₹30,000.00')).toBe(true);
     await app.press('Next: Consents');
     await stuck(app, 'Send OTP');
     for (const c of fake.LOAN_CONSENTS) await app.press(c.title);
@@ -369,10 +360,14 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(app.see('1 of 3 agreed')).toBe(true);
     await app.press('Read terms');
     await act(() => app.tree.root.findAll(n => n.type === AppDropdown && n.props.title === 'KFS language').pop()!.props.onSelect('hi'));
+    expect(app.see('मुख्य तथ्य विवरण (KFS)')).toBe(true);
+    // Hindi: the officer must have read it out, and ticks that himself.
+    await stuck(app, 'Next: Consents');
+    await app.press('I read the KFS out to the customer');
     await readyToConfirm(app);
     expect(lastCall('POST', /\/confirmation\/otp$/)!.body).toEqual({ language: 'hi' });
     await app.press('Confirm & send');
-    expect(lastCall('POST', /\/confirmation$/)!.body).toEqual(expect.objectContaining({ language: 'hi', readAloud: false }));
+    expect(lastCall('POST', /\/confirmation$/)!.body).toEqual(expect.objectContaining({ language: 'hi', readAloud: true }));
     await app.unmount();
   });
 
@@ -384,8 +379,11 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(app.see('Quotation is not readable')).toBe(true);
     await app.press('Confirm the loan');
     app.expectRoute(R.KFS);
+    expect(app.see('Sent back by credit')).toBe(true);
+    await app.type('Credit reads this', 'New photo of the quotation');
     await readyToConfirm(app);
     await app.press('Confirm & send');
+    expect(lastCall('POST', /\/confirmation$/)!.body.fixNote).toBe('New photo of the quotation');
     await app.wait(0);
     app.expectRoute(R.APPLICATION_STATUS);
     expect(app.see('Credit is reviewing')).toBe(true);
@@ -409,7 +407,9 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(r.application!.status).toBe('Sanctioned');
     expect(r.decision.revisedKfsRequired).toBe(false);
     app.expectRoute(R.APPLICATION_STATUS);
-    expect(app.see('Approved by the credit team')).toBe(true);
+    expect(app.see('Get ready for the payout')).toBe(true);
+    await app.press('Get ready for the payout');
+    app.expectRoute(R.PRE_DISBURSEMENT);
     await app.unmount();
   });
 

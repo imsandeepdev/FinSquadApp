@@ -92,6 +92,7 @@ const ApiCgtSession = () => {
           attendance: g.members.map(m => ({ customerId: m.customerId, present: !absent.includes(m.customerId) })),
           latitude: fix.latitude,
           longitude: fix.longitude,
+          ...(fix.mocked ? { isMockLocation: true } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
         {

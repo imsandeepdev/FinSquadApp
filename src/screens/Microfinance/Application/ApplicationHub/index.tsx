@@ -13,6 +13,7 @@ import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice'
 import { STAGES, TABS, TOTAL_STAGES, goToTab, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useOnboarding } from '../../Onboarding/useOnboarding';
+import CustomerLoans from '../CustomerLoans';
 import PhaseCard from './PhaseCard';
 import StepNode from './StepNode';
 import { AFTER_SEND, HubRow, PHASES, hubOf } from './const';
@@ -143,6 +144,8 @@ const ApplicationHubScreen = () => {
       ) : stopped ? (
         <Callout tone="danger" icon="xOct" title="This application cannot go ahead" description={file.creditCheck?.description ?? 'Open the customer to see why.'} />
       ) : null}
+
+      <CustomerLoans customerId={customer.id} />
 
       {PHASES.map(p => (
         <PhaseCard key={p.key} letter={p.key} title={p.title} meta={p.meta}>

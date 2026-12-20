@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppIcon, AppText, Card, OtpInput, ScreenLayout, SectionCard, StatusChip, SuccessBurst, Toggle,
+  ActionBar, ActionBarAction, AppIcon, AppText, Callout, Card, OtpInput, ScreenLayout, SectionCard, StatusChip, SuccessBurst, Toggle,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
@@ -13,6 +14,7 @@ import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import { TABS, goToTab } from '../../const';
 import { RESEND_SECONDS, stepSubtitle } from '../const';
 import FileGate from '../FileGate';
 import { useCelebrate } from '../hooks';
@@ -27,13 +29,13 @@ import { styles } from './styles';
 /** AADHAAR_KYC: send the UIDAI OTP (API 9), verify it (10). The verified eKYC comes back in the customer file. */
 const AadhaarKycScreen = () => {
   const { theme: { themeColor: c } } = useTheme();
+  const navigation = useNavigation<any>();
   const toast = useToast();
   const onApiError = useApiError();
   const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const texts = useAppSelector(s => s.master.consentTexts);
   const sentOtp = useAppSelector(s => s.onboarding.aadhaarOtp);
-  const consentText = texts.find(t => t.type === 'aadhaar_ekyc');
 
   const [consent, setConsent] = useState(true);
   const [aadhaar, setAadhaar] = useState('');
@@ -41,16 +43,23 @@ const AadhaarKycScreen = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [otpError, setOtpError] = useState<ApiError | null>(null);
+  /** DUPLICATE_AADHAAR: this person is another customer already; only the manager can help. */
+  const [duplicate, setDuplicate] = useState<string | null>(null);
   const resend = useCountdown(RESEND_SECONDS);
   const { celebrating, celebrate } = useCelebrate();
   const [celebrated, setCelebrated] = useState(false);
 
   // The Aadhaar consent version (API 6) is sent with the OTP request.
+  // Same language as the consent screen: each one has its own text and version.
+  const language = file?.consent?.language ?? 'en';
+  const textsLanguage = useAppSelector(s => s.master.consentLanguage);
+  const textsReady = texts.length > 0 && textsLanguage === language;
   useEffect(() => {
-    if (!texts.length) dispatch(masterRequests.fetchConsentTexts());
-  }, [texts.length, dispatch]);
+    if (!textsReady) dispatch(masterRequests.fetchConsentTexts(language));
+  }, [textsReady, language, dispatch]);
 
   if (!file) return <FileGate title="Aadhaar KYC" />;
+  const consentText = textsReady ? texts.find(t => t.type === 'aadhaar_ekyc') : undefined;
 
   const ekyc = file.aadhaar;
   // Already verified (resume), or the success moment has played.
@@ -87,6 +96,7 @@ const AadhaarKycScreen = () => {
       onSuccess: () => celebrate(() => setCelebrated(true)),
       onError: e => {
         if (isWrongOtp(e) || hasCode(e, 'OTP_LOCKED')) setOtpError(e);
+        else if (hasCode(e, 'DUPLICATE_AADHAAR')) setDuplicate(e.message);
         else if (hasCode(e, 'VERIFICATION_NOT_FOUND', 'VERIFICATION_NOT_PENDING', 'NO_AADHAAR_OTP')) {
           // That OTP is gone: send a new one.
           setOtpSent(false);
@@ -120,12 +130,13 @@ const AadhaarKycScreen = () => {
       title="Aadhaar KYC"
       subtitle={stepSubtitle(file.customer.name)}
       banner={<OnboardingSteps current={2} />}
-      footer={<ActionBar next={verified ? 'Face match · live photo' : undefined} hint={hint} actions={[action]} />}>
+      footer={<ActionBar next={verified ? 'Face match · live photo' : undefined} hint={hint} actions={duplicate ? [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }] : otpSent && !verified ? [{ label: 'Change number', onPress: () => changeAadhaar('') }, action] : [action]} />}>
+      {duplicate ? <Callout tone="danger" icon="xOct" title="Already a LoanSetu customer" description={duplicate} /> : null}
       {verified ? null : (
         <Card padded={false} style={styles.consent}>
           <Toggle
             label="Aadhaar consent"
-            description="KYC for this loan only"
+            description={consentText?.text ?? 'KYC for this loan only'}
             tag={consentText?.version}
             value={consent}
             onValueChange={setConsent}
@@ -141,6 +152,7 @@ const AadhaarKycScreen = () => {
             placeholder="12 digits"
             keyboardType="number-pad"
             maxLength={14}
+            locked={otpSent}
             value={groupAadhaar(aadhaar)}
             onChangeText={changeAadhaar}
             mask={v => (v.length === 14 ? maskAadhaar(v.slice(-4)) : v)}

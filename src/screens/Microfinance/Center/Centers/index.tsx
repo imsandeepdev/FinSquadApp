@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { AppButton, AppText, Callout, ChipGroup, EmptyState, Reveal, ScreenLayout, SearchBar, SkeletonList, TabHeader } from '../../../../components';
@@ -13,13 +13,17 @@ import { styles } from './styles';
 
 /**
  * Centers (tab root, API 22): search, status chips with counts, one card per center. New center opens the form.
- * Route param `pick` (from the application hub, stage 4): choose the center for the open customer.
+ * Route param `filter` (from Home): its first chip. `pick` (from the application hub, stage 4): choose the center for the open customer.
  */
 const CentersScreen = () => {
   const navigation = useNavigation<any>();
-  const pick = !!useRoute<any>().params?.pick;
+  const routeParams = useRoute<any>().params;
+  const pick = !!routeParams?.pick;
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<CenterFilter>('all');
+  const [filter, setFilter] = useState<CenterFilter>(routeParams?.filter ?? 'all');
+  useEffect(() => {
+    if (routeParams?.filter) setFilter(routeParams.filter);
+  }, [routeParams]);
   const { theme: { themeColor } } = useTheme();
   const { dispatch, file, center, call } = useCenterApi();
   const branch = useAppSelector(s => s.auth.user?.branch);

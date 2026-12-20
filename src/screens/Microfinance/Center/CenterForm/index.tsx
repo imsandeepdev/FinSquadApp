@@ -211,6 +211,7 @@ const CenterForm = () => {
           <SectionCard title="Center" icon="mapPin" bodyStyle={s.body}>
             <AppTextInput
               title="Center name"
+              maxLength={200}
               required
               placeholder="e.g. Rampur Mahila"
               value={form.name}
@@ -230,6 +231,7 @@ const CenterForm = () => {
             />
             <AppTextInput
               title="Meeting place"
+              maxLength={300}
               required
               placeholder="e.g. Panchayat bhawan"
               value={form.meetingPlace}

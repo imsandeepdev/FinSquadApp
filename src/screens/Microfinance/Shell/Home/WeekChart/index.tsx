@@ -1,14 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
 import { AnimatedNumber, AppIcon, AppText, Card, StatusChip } from '../../../../../components';
-import { formatINR } from '../../../../../utils/format';
+import { formatINR, formatMoney } from '../../../../../utils/format';
 import { DURATION, enterFrom, timing } from '../../../../../utils/motion';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import SectionHead from '../SectionHead';
-import { WEEK } from '../const';
+import { Collections } from '../../../../../reduxSaga/TypeRequest/collectTypes';
+import { weekAhead } from '../view';
 import { styles, TRACK } from './styles';
 
-const MAX = Math.max(...WEEK.days.map(d => d.amount));
 /** ₹ thousands with one decimal: 36450 -> "36.5". */
 const thousands = (n: number) => (n ? String(Math.round(n / 100) / 10) : '–');
 
@@ -31,43 +31,45 @@ const Bar: React.FC<{ percent: number; index: number; color: string; trackHeight
   );
 };
 
-/** This week, Mon to Sun, in ₹ thousands: collected so far (today dark) and planned dues (light). */
-const WeekChart: React.FC<{ offline: boolean }> = ({ offline }) => {
+/** The next 7 days in ₹ thousands: the instalments that come due, today dark. */
+const WeekChart: React.FC<{ collections: Collections; offline: boolean }> = ({ collections, offline }) => {
   const { theme: { themeColor } } = useTheme();
-  const total = WEEK.days.reduce((n, d) => n + (d.planned ? 0 : d.amount), 0);
-  const delta = Math.round((total / WEEK.lastWeek - 1) * 100);
-  const summary = WEEK.days.map(d => `${d.day} ${thousands(d.amount)}`).join(', ');
+  const days = weekAhead(collections);
+  const max = Math.max(...days.map(d => d.amount), 1);
+  const total = days.reduce((n, d) => n + d.amount, 0);
+  const loans = days.reduce((n, d) => n + d.loans, 0);
+  const summary = days.map(d => `${d.day} ${thousands(d.amount)}`).join(', ');
   return (
     <View style={styles.wrap}>
-      <SectionHead title="This week" right="₹ thousands" />
+      <SectionHead title="Next 7 days" right="₹ thousands" />
       <Card padded={14}>
         <View style={styles.head}>
           <View style={styles.flex}>
-            <AnimatedNumber value={total} format={n => formatINR(Math.round(n))} variant="h" num />
-            <AppText variant="xs" tone="muted">collected so far</AppText>
+            <AnimatedNumber value={total} format={n => (n === total ? formatMoney(n) : formatINR(Math.round(n)))} variant="h" num />
+            <AppText variant="xs" tone="muted">instalments coming due</AppText>
           </View>
-          <StatusChip tone={delta >= 0 ? 'success' : 'danger'} icon="trending" size="sm" keepCase label={`${delta >= 0 ? '+' : ''}${delta}% vs last week`} />
+          <StatusChip tone="info" icon="calendar" size="sm" keepCase label={`${loans} ${loans === 1 ? 'loan' : 'loans'}`} />
         </View>
-        <View style={styles.chart} accessible accessibilityLabel={`Collections this week in thousands of rupees: ${summary}`}>
-          {WEEK.days.map((d, i) => (
+        <View style={styles.chart} accessible accessibilityLabel={`Instalments due in the next 7 days in thousands of rupees: ${summary}`}>
+          {days.map((d, i) => (
             <View key={d.day} style={styles.col}>
-              <AppText variant="caption" num bold={!!d.today} tone={d.planned ? 'subtle' : d.today ? 'default' : 'muted'}>{thousands(d.amount)}</AppText>
+              <AppText variant="caption" num bold={d.today} tone={d.today ? 'default' : 'muted'}>{thousands(d.amount)}</AppText>
               <View style={styles.track}>
                 <Bar
-                  percent={(d.amount / MAX) * 100}
+                  percent={(d.amount / max) * 100}
                   index={i}
                   trackHeight={TRACK}
-                  color={d.today ? themeColor.primaryLightText : d.planned ? themeColor.surface3 : themeColor.textSubtle}
+                  color={d.today ? themeColor.primaryLightText : themeColor.textSubtle}
                 />
               </View>
-              <AppText variant="caption" bold={!!d.today} tone={d.today ? 'default' : 'muted'}>{d.day}</AppText>
+              <AppText variant="caption" bold={d.today} tone={d.today ? 'default' : 'muted'}>{d.day}</AppText>
             </View>
           ))}
         </View>
         <View style={styles.foot}>
           {offline ? <AppIcon name="cloudOff" size={14} color={themeColor.textMuted} /> : null}
           <AppText variant="caption" tone="muted">
-            {offline ? 'Offline · last synced numbers' : 'Dark = collected · light = planned dues'}
+            {offline ? 'Offline · last known numbers' : collections.more > 0 ? `Dark = today · without ${collections.more} more loans` : 'Dark = today · light = the days after'}
           </AppText>
         </View>
       </Card>

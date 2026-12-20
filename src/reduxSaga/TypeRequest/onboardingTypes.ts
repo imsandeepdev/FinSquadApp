@@ -120,7 +120,9 @@ export type OnboardingScreen =
   | 'CENTER'
   | 'GROUP'
   | 'LOAN_CONFIRMATION'
-  | 'APPLICATION_HUB';
+  | 'APPLICATION_HUB'
+  | 'PRE_DISBURSEMENT'
+  | 'LOAN_ACCOUNT';
 
 export interface NextAction {
   step: string;
@@ -177,6 +179,8 @@ export interface ConsentRecord {
 
 export interface Consent {
   verifiedAt: string;
+  /** The language the texts were shown in: the Aadhaar screen asks for the same one. */
+  language?: string;
   items: ConsentRecord[];
 }
 
@@ -296,14 +300,15 @@ export interface ApplicationRef {
   submittedAt?: string | null;
 }
 
-export type DecisionOutcome = 'SENT_BACK' | 'SANCTIONED' | 'REJECTED';
+/** DECLINED: the customer did not want the loan (39). */
+export type DecisionOutcome = 'SENT_BACK' | 'SANCTIONED' | 'REJECTED' | 'DECLINED';
 
 /** What the credit team decided on the web panel (stage 7); null in the file before that. */
 export interface CreditDecision {
   outcome: DecisionOutcome;
   applicationNo: string;
   at: string;
-  /** null on REJECTED. */
+  /** null on REJECTED and DECLINED. */
   by: string | null;
   /** SENT_BACK: credit's note. REJECTED: what the customer was told. */
   reason: string | null;
@@ -349,6 +354,8 @@ export interface CustomerFile {
   center: CenterSummary | null;
   group: GroupSummary | null;
   confirmation: ConfirmationSummary | null;
+  /** The running loan (60); null before the payout and after the loan is closed. */
+  loanAccountId?: number | null;
   decision?: CreditDecision | null;
   vendorMode: string;
 }

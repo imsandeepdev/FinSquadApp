@@ -28,7 +28,8 @@ const AppTextInput = React.forwardRef<TextInput, AppTextInputProps>(
     rightIconSize = 22,
     rightIconColor ,
     rightIconProps,
-    maxLength,
+    // The server refuses longer text; names (200) and addresses (300) set their own limit.
+    maxLength = 2000,
     keyboardType = 'default',
     value,
     secureTextEntry,

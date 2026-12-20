@@ -16,6 +16,7 @@ import FileGate from '../FileGate';
 import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
+import { useFormDraft } from '../../useFormDraft';
 import { RESIDENCE, STATES } from './const';
 import { styles } from './styles';
 
@@ -44,9 +45,20 @@ const AddressScreen = () => {
   const [permanent, setPermanent] = useState(a?.permanent ?? '');
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState<ApiError | null>(null);
-  const { allowLeave } = useDiscardGuard(
-    useDirty({ house, village, postOffice, pin, state, years, residence, sameAsCurrent, permanent }),
-  );
+  const values = { house, village, postOffice, pin, state, years, residence, sameAsCurrent, permanent };
+  const dirty = useDirty(values);
+  const { allowLeave } = useDiscardGuard(dirty);
+  useFormDraft(file ? `address.${file.customer.id}` : null, values, dirty, d => {
+    setHouse(d.house);
+    setVillage(d.village);
+    setPostOffice(d.postOffice);
+    setPin(d.pin);
+    setState(d.state);
+    setYears(d.years);
+    setResidence(d.residence);
+    setSameAsCurrent(d.sameAsCurrent);
+    setPermanent(d.permanent);
+  });
 
   // API 4 when the PIN changes to another full PIN; the file's own PIN needs no check.
   useEffect(() => {
@@ -126,6 +138,7 @@ const AddressScreen = () => {
         meta={a?.fromAadhaar ? <StatusChip label="From Aadhaar" icon="shieldCheck" keepCase /> : undefined}>
         <AppTextInput
           title="House no. / ward"
+          maxLength={300}
           required
           value={house}
           onChangeText={setHouse}
@@ -135,6 +148,7 @@ const AddressScreen = () => {
         <FormRow>
           <AppTextInput
             title="Village / town"
+            maxLength={300}
             required
             value={village}
             onChangeText={setVillage}
@@ -145,6 +159,7 @@ const AddressScreen = () => {
           {rules.shown('postOffice') ? (
             <AppTextInput
               title="Post office"
+              maxLength={300}
               {...rules.label('postOffice')}
               value={postOffice}
               onChangeText={setPostOffice}
@@ -203,6 +218,7 @@ const AddressScreen = () => {
             title="Full address"
             required
             multiline
+            maxLength={300}
             value={permanent}
             onChangeText={setPermanent}
             isError={!!serverField('permanent') || (tried && !ok.permanent)}

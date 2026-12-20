@@ -23,6 +23,8 @@ export interface LookupLimits {
   householdMax: number;
   faceMatchPass: number;
   maxLenders: number;
+  /** Most days late allowed in the last 24 months. */
+  maxDpd?: number;
   debtCap: number;
 }
 

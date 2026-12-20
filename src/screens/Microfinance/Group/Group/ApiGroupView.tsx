@@ -2,24 +2,26 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppButton, AppDropdown, AppIcon, AppText, AppTextInput, BottomSheet, Callout, Card, ListRow, NextStepCard,
+  ActionBar, ActionBarAction, AppButton, AppDropdown, AppText, AppTextInput, BottomSheet, Callout, Card, ListRow, NextStepCard,
   ScreenLayout, SectionCard, StatusChip, Toggle,
 } from '../../../../components';
 import { formatDate } from '../../../../components/AppDatePicker';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR } from '../../../../utils/format';
-import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { canEditMembers, memberProblems, openChecks, waitingOnBranchManager } from '../../../../reduxSaga/Helper/groupHelper';
+import { fromApiDate } from '../../../../reduxSaga/Helper/apiHelper';
+import { canEditMembers, openChecks, waitingOnBranchManager } from '../../../../reduxSaga/Helper/groupHelper';
+import { targetForScreen } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
-import { ApiError } from '../../../../reduxSaga/TypeRequest';
 import { CheckStatus, GroupMember } from '../../../../reduxSaga/TypeRequest/groupTypes';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
+import { useAppSelector } from '../../../../reduxSaga/Store';
 import { useGroupApi } from '../../useStageApi';
+import AddSheet from './AddSheet';
+import VerifySheet from './VerifySheet';
 
 const CHECK_TONE: Record<CheckStatus, { tone: 'success' | 'warning' | 'danger' | 'neutral'; icon: 'checkCircle' | 'alert' | 'xCircle' | 'clock' }> = {
   passed: { tone: 'success', icon: 'checkCircle' },
@@ -41,17 +43,17 @@ const dayAndTime = (iso: string) => {
  */
 const ApiGroupView = () => {
   const navigation = useNavigation<any>();
-  const groupId: number = useRoute<any>().params?.groupId;
-  const { theme: { themeColor } } = useTheme();
+  const { groupId, add } = (useRoute<any>().params ?? {}) as { groupId: number; add?: boolean };
+  const myId = useAppSelector(s => s.auth.user?.id);
   const toast = useToast();
   const onApiError = useApiError();
   const openNext = useOpenNext();
   const { dispatch, file, group: state, call } = useGroupApi();
   const read = call('fetchGroup');
   const g = state.group?.id === groupId ? state.group : null;
-  const [adding, setAdding] = useState(false);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [problems, setProblems] = useState<Record<number, string>>({});
+  // A group just created opens with its list of who can join.
+  const [adding, setAdding] = useState(!!add);
+  const [checking, setChecking] = useState<number | null>(null);
   const [removing, setRemoving] = useState<GroupMember | null>(null);
   const [reason, setReason] = useState('');
 
@@ -62,8 +64,11 @@ const ApiGroupView = () => {
 
   if (!g) return <FileGate title="Group" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the group" onRetry={load} />;
 
-  const editable = canEditMembers(g);
-  const rolesOpen = g.status === 'Forming' || g.status === 'CGT';
+  // Members, roles and the rest belong to the center's own officer (NOT_CENTER_OFFICER for anyone else).
+  const officerId = (g.center?.officer as { id?: number } | null | undefined)?.id;
+  const mine = officerId === undefined || officerId === myId;
+  const editable = canEditMembers(g) && mine;
+  const rolesOpen = mine && (g.status === 'Forming' || g.status === 'CGT');
   const memberOptions = g.members.map(m => ({ label: m.name, value: String(m.customerId) }));
   const leaderId = g.members.find(m => m.role === 'Leader')?.customerId;
   const secretaryId = g.members.find(m => m.role === 'Secretary')?.customerId;
@@ -73,29 +78,13 @@ const ApiGroupView = () => {
   const patch = (body: Parameters<typeof groupRequests.updateGroup>[0]) =>
     dispatch(groupRequests.updateGroup(body, { onError: onApiError }));
 
-  const openAdd = () => {
-    setPicked([]);
-    setProblems({});
-    setAdding(true);
-    dispatch(groupRequests.fetchCandidates());
+  const openAdd = () => setAdding(true);
+  const onAdded = (ids: number[]) => {
+    setAdding(false);
+    toast.show(`${ids.length} added to ${g.name}`);
+    // Joining puts the open customer's loan in this center and group: refresh her file.
+    if (file && ids.includes(file.customer.id)) dispatch(onboardingRequests.getCustomer(file.customer.id));
   };
-  const add = () =>
-    dispatch(
-      groupRequests.addMembers(picked, {
-        onSuccess: res => {
-          setAdding(false);
-          toast.show(`${picked.length} added · ${res.size.members} members`);
-          // Joining puts the open customer's loan in this center and group: refresh her file.
-          if (file && picked.includes(file.customer.id)) dispatch(onboardingRequests.getCustomer(file.customer.id));
-        },
-        onError: (e: ApiError) => {
-          if (isSessionError(e)) return;
-          const list = memberProblems(e);
-          setProblems(Object.fromEntries(list.map(p => [p.customerId, p.message ?? p.code])));
-          toast.show(e.message, { tone: 'danger' });
-        },
-      }),
-    );
   const remove = () =>
     removing &&
     dispatch(
@@ -117,6 +106,19 @@ const ApiGroupView = () => {
   const isMember = !!file && g.members.some(m => m.customerId === file.customer.id);
   const openMember = (customerId: number) =>
     dispatch(onboardingRequests.getCustomer(customerId, { onSuccess: res => openNext(res, 'navigate'), onError: onApiError }));
+  /** A check of a member that is not done: her file, then the screen that completes it. */
+  const openMemberAt = (customerId: number, screen: string) => {
+    setChecking(null);
+    dispatch(
+      onboardingRequests.getCustomer(customerId, {
+        onSuccess: res => {
+          const { route, params } = targetForScreen(screen, res);
+          navigation.navigate(route, params);
+        },
+        onError: onApiError,
+      }),
+    );
+  };
   // The group may be opened from its center with no customer open: each member's row then leads to her confirmation.
   const passed = g.nextAction.key === 'done';
   const backToHub = () => navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true });
@@ -148,8 +150,8 @@ const ApiGroupView = () => {
   return (
     <ScreenLayout
       title={g.name}
-      subtitle={`Step ${STEP.group} of 10 · ${g.code ?? String(g.center?.name ?? '')} · ${g.status}`}
-      stage={stageProps(STEP.group)}
+      subtitle={`${isMember ? `Step ${STEP.group} of 10 · ` : ''}${g.code ?? String(g.center?.name ?? '')} · ${g.status}`}
+      stage={isMember ? stageProps(STEP.group) : undefined}
       onRefresh={load}
       refreshing={read.loading}
       footer={<ActionBar actions={actions} hint={g.statusText} />}>
@@ -171,8 +173,8 @@ const ApiGroupView = () => {
             key={m.customerId}
             divider={i > 0}
             title={m.name}
-            onPress={passed ? () => openMember(m.customerId) : undefined}
-            chevron={passed}
+            onPress={passed ? () => openMember(m.customerId) : m.verify?.length ? () => setChecking(m.customerId) : undefined}
+            chevron={passed || !!m.verify?.length}
             subtitle={[m.role, m.amount ? formatINR(m.amount) : null, m.frequency?.toLowerCase(), m.distanceM != null ? `${m.distanceM} m` : null].filter(Boolean).join(' · ')}
             right={
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -249,28 +251,8 @@ const ApiGroupView = () => {
         />
       </Card>
 
-      <BottomSheet
-        visible={adding}
-        onClose={() => setAdding(false)}
-        title={`Add members · ${g.name}`}
-        footer={<AppButton title={picked.length ? `Add ${picked.length}` : 'Add'} disabled={!picked.length} loading={call('addMembers').loading} onPress={add} />}>
-        {state.candidates.filter(c => !g.members.some(m => m.customerId === c.id)).map(c => {
-          const on = picked.includes(c.id);
-          return (
-            <ListRow
-              key={c.id}
-              title={c.name}
-              subtitle={problems[c.id] ?? [c.customerNo, c.amount ? formatINR(c.amount) : null].filter(Boolean).join(' · ')}
-              tone={problems[c.id] ? 'danger' : undefined}
-              right={<AppIcon name={on ? 'checkCircle' : 'dashed'} size={22} color={on ? themeColor.appColor : themeColor.textSubtle} />}
-              onPress={() => setPicked(p => (on ? p.filter(x => x !== c.id) : [...p, c.id]))}
-            />
-          );
-        })}
-        {!state.candidates.length && !call('fetchCandidates').loading ? (
-          <AppText variant="sm" tone="muted">No customers are ready: fill their loan application first.</AppText>
-        ) : null}
-      </BottomSheet>
+      <AddSheet visible={adding} group={g} onClose={() => setAdding(false)} onAdded={onAdded} onOpenCustomer={openMember} />
+      <VerifySheet member={g.members.find(m => m.customerId === checking) ?? null} onClose={() => setChecking(null)} onFix={openMemberAt} />
 
       <BottomSheet
         visible={!!removing}

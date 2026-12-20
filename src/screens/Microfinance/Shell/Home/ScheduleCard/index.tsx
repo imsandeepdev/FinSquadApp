@@ -1,31 +1,36 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { AppIcon, AppText, Card, StatusChip } from '../../../../../components';
+import { AppText, Card, StatusChip } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { MeetingRow, MEETINGS } from '../../../Repayment/Collect/const';
+import { Center } from '../../../../../reduxSaga/TypeRequest/centerTypes';
 import SectionHead from '../SectionHead';
+import { groupsAndMembers } from '../view';
 import { getStyles } from './styles';
 
-/** Today's meetings as a timeline (same three as the Collect tab): done ones tick, the open one is ringed. */
-const ScheduleCard: React.FC<{ onSelect: (m: MeetingRow) => void }> = ({ onSelect }) => {
+interface Props {
+  meetings: { center: Center; passed: boolean }[];
+  onSelect: (center: Center) => void;
+}
+
+/** Today's center meetings as a timeline. */
+const ScheduleCard: React.FC<Props> = ({ meetings, onSelect }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
   return (
     <View style={styles.wrap}>
-      <SectionHead title="Today’s schedule" right={`${MEETINGS.length} meetings`} />
+      <SectionHead title="Today’s schedule" right={`${meetings.length} ${meetings.length === 1 ? 'meeting' : 'meetings'}`} />
       <Card padded={false}>
-        <View style={styles.line} pointerEvents="none" />
-        {MEETINGS.map(m => (
-          <Pressable key={m.center} style={styles.row} accessibilityRole="button" onPress={() => onSelect(m)}>
-            <AppText variant="sm" bold num style={styles.time}>{m.time}</AppText>
-            <View style={[styles.node, m.open ? styles.nodeOpen : styles.nodeDone]}>
-              {m.open ? null : <AppIcon name="check" size={12} color={themeColor.white} strokeWidth={3} />}
-            </View>
+        {meetings.length > 1 ? <View style={styles.line} pointerEvents="none" /> : null}
+        {meetings.length ? null : <AppText variant="sm" tone="muted" style={styles.empty}>No center meeting today.</AppText>}
+        {meetings.map(({ center, passed }) => (
+          <Pressable key={center.id} style={styles.row} accessibilityRole="button" onPress={() => onSelect(center)}>
+            <AppText variant="sm" bold num style={styles.time}>{center.nextMeeting!.time}</AppText>
+            <View style={[styles.node, passed ? styles.nodePassed : styles.nodeOpen]} />
             <View style={styles.body}>
-              <AppText variant="body" bold numberOfLines={1}>{m.center}</AppText>
-              <AppText variant="xs" tone="muted" numberOfLines={1}>{m.detail}</AppText>
+              <AppText variant="body" bold numberOfLines={1}>{center.name}</AppText>
+              <AppText variant="xs" tone="muted" numberOfLines={1}>{groupsAndMembers(center)}</AppText>
             </View>
-            <StatusChip size="sm" {...m.chip} />
+            <StatusChip size="sm" label={passed ? 'Time passed' : 'Today'} tone={passed ? 'neutral' : 'info'} icon="clock" keepCase />
           </Pressable>
         ))}
       </Card>

@@ -1,34 +1,35 @@
 import React from 'react';
 import { View } from 'react-native';
-import { AppText, ListCard, StatusChip } from '../../../../../components';
+import { AppText, ListCard } from '../../../../../components';
+import { CustomerListItem } from '../../../../../reduxSaga/TypeRequest/customersTypes';
+import { toChip } from '../../chip';
 import SectionHead from '../SectionHead';
-import { ACTIVITY, Activity } from '../const';
 import { styles } from './styles';
 
 interface Props {
-  offline: boolean;
-  onSelect: (a: Activity) => void;
+  items: CustomerListItem[];
+  /** The customer that is being opened. */
+  opening: number | null;
+  onSelect: (item: CustomerListItem) => void;
   onSeeAll: () => void;
 }
 
-/** Recent activity: the last things the officer did, newest first. Offline, unsynced ones say so. */
-const ActivityFeed: React.FC<Props> = ({ offline, onSelect, onSeeAll }) => (
+/** Recent activity: the customers worked on last, newest first, with where each one stands. */
+const ActivityFeed: React.FC<Props> = ({ items, opening, onSelect, onSeeAll }) => (
   <View style={styles.wrap}>
     <SectionHead title="Recent activity" right="See all" onRight={onSeeAll} />
     <ListCard
-      items={ACTIVITY.map(a => ({
-        title: a.title,
-        subtitle: a.sub,
-        icon: a.icon,
-        tone: a.tone,
-        right:
-          offline && a.unsynced ? (
-            <StatusChip tone="warning" dashed size="sm" label="Not synced" />
-          ) : (
-            <AppText variant="caption" tone="muted" num>{a.time}</AppText>
-          ),
-        onPress: () => onSelect(a),
-      }))}
+      items={items.map(i => {
+        const chip = toChip(i.chip);
+        return {
+          title: i.name,
+          subtitle: opening === i.id ? 'Opening…' : [i.stage, i.application?.applicationNo ?? i.customerNo].filter(Boolean).join(' · '),
+          icon: chip.icon ?? 'user',
+          tone: chip.tone,
+          right: <AppText variant="caption" tone="muted" num>{i.date}</AppText>,
+          onPress: () => onSelect(i),
+        };
+      })}
     />
   </View>
 );

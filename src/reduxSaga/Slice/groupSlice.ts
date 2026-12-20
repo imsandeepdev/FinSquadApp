@@ -1,6 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { StatusMap } from '../TypeRequest';
 import {
+  CandidateList,
   CgtBody,
   CgtResponse,
   CgtSessionResult,
@@ -11,7 +12,6 @@ import {
   RemoveMemberArgs,
   UpdateGroupBody,
 } from '../TypeRequest/groupTypes';
-import { CustomerListItem } from '../TypeRequest/customersTypes';
 import { apiAction, statusReducers } from './apiStatus';
 import { sessionCleared } from './authSlice';
 
@@ -39,7 +39,7 @@ export const groupRequests = {
   /** 35. Request GRT. */
   requestGrt: apiAction<GrtRequestBody, Group>('group/requestGrt'),
   /** Customers who can join a group (application saved, no group yet), from the customer list. */
-  fetchCandidates: apiAction<void, CustomerListItem[]>('group/fetchCandidates'),
+  fetchCandidates: apiAction<number, CandidateList>('group/fetchCandidates'),
 };
 
 export type GroupApiKey = keyof typeof groupRequests;
@@ -52,11 +52,11 @@ export interface GroupState {
   /** 34: the session just recorded (restarted, Incomplete message). */
   lastCgt: CgtSessionResult | null;
   /** Who can be added with 31. */
-  candidates: CustomerListItem[];
+  candidates: (CandidateList & { groupId: number }) | null;
   status: StatusMap<GroupApiKey>;
 }
 
-const initialState: GroupState = { byCenter: {}, groupId: null, group: null, lastCgt: null, candidates: [], status: {} };
+const initialState: GroupState = { byCenter: {}, groupId: null, group: null, lastCgt: null, candidates: null, status: {} };
 
 const listItem = ({ id, code, name, status, statusText, size }: Group): GroupListItem => ({ id, code, name, status, statusText, memberCount: size.members });
 
@@ -84,7 +84,7 @@ const groupSlice = createSlice({
     cgtRecorded(state, { payload }: PayloadAction<CgtSessionResult | null>) {
       state.lastCgt = payload;
     },
-    candidatesLoaded(state, { payload }: PayloadAction<CustomerListItem[]>) {
+    candidatesLoaded(state, { payload }: PayloadAction<CandidateList & { groupId: number }>) {
       state.candidates = payload;
     },
   },

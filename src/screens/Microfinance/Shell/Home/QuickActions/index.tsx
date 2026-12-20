@@ -17,7 +17,7 @@ export interface QuickAction {
   tone?: ToneName;
 }
 
-/** Four big shortcuts: the things a field officer starts the day with. */
+/** Big shortcuts: the things a field officer starts the day with. */
 const QuickActions: React.FC<{ items: QuickAction[] }> = ({ items }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
@@ -41,7 +41,7 @@ const QuickActions: React.FC<{ items: QuickAction[] }> = ({ items }) => {
                   </View>
                 ) : null}
               </View>
-              <AppText variant="caption" bold numberOfLines={1} adjustsFontSizeToFit align="center">{a.label}</AppText>
+              <AppText variant="caption" bold numberOfLines={2} align="center">{a.label}</AppText>
             </PressableScale>
           </View>
         );

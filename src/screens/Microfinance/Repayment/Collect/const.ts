@@ -1,23 +1,34 @@
-import type { StatusChipProps } from '../../../../components/StatusChip';
+import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collectTypes';
 
-export const COLLECTED_TODAY = { amount: 36450, target: 48600, centers: 3 };
-
-export const CASH_IN_HAND = { amount: 11240, limit: 50000, note: 'Bhatpur C01 · deposit by 18:00' };
-
-export interface MeetingRow {
-  time: string;
-  center: string;
-  detail: string;
-  chip: Pick<StatusChipProps, 'label' | 'tone' | 'icon'>;
-  /** Only the meeting still to run opens the center meeting. */
-  open?: boolean;
-}
-
-export const MEETINGS: MeetingRow[] = [
-  { time: '07:30', center: 'Sarai Center 03', detail: '15 members · ₹15,180', chip: { label: 'Deposited', tone: 'success', icon: 'check' } },
-  { time: '08:30', center: 'Bhatpur Center 01', detail: '15 members · ₹15,180', chip: { label: 'Closed', tone: 'success', icon: 'check' } },
-  { time: '10:00', center: 'Rampur Center 04', detail: '₹6,090 in · ₹18,240 due', chip: { label: 'Scheduled', tone: 'info', icon: 'clock' }, open: true },
+export const VIEWS: { label: string; value: CollectView }[] = [
+  { label: 'Today', value: 'today' },
+  { label: 'Overdue', value: 'overdue' },
+  { label: 'Upcoming', value: 'upcoming' },
+  { label: 'All', value: 'all' },
 ];
 
-export const OVERDUE_LINK = '4 members · 2 promises due this week';
-export const NEXT_7_DAYS = 'Next 7 days: Kothi Center 02 Wed · Sarai Center 03 Tue';
+export const EMPTY: Record<CollectView, { title: string; description: string }> = {
+  today: { title: 'Nothing to collect today', description: 'See Upcoming for the next instalments.' },
+  overdue: { title: 'Nobody is overdue', description: 'Every instalment so far is paid.' },
+  upcoming: { title: 'Nothing upcoming', description: 'Loans come here after their payout.' },
+  all: { title: 'No running loans', description: 'Loans come here after their payout.' },
+};
+
+export interface CenterSection {
+  title: string;
+  /** "10:00", when the center meets. */
+  time: string;
+  data: CollectionItem[];
+}
+
+/** The list as it came, with the loans of one center together (in the order the centers first appear). */
+export const byCenter = (items: CollectionItem[]): CenterSection[] => {
+  const map = new Map<string, CenterSection>();
+  items.forEach(i => {
+    const title = i.center ?? 'No center';
+    const section = map.get(title) ?? { title, time: i.meetingTime?.slice(0, 5) ?? '', data: [] };
+    section.data.push(i);
+    map.set(title, section);
+  });
+  return [...map.values()];
+};

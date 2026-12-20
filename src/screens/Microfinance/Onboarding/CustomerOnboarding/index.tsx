@@ -23,6 +23,7 @@ const STEP_STATUS: Record<StepStatus, TimelineStatus> = {
 };
 
 const CREDIT_TITLE: Record<DecisionOutcome | 'WAITING', string> = {
+  DECLINED: 'The customer declined the loan',
   WAITING: 'With the credit team', SENT_BACK: 'Sent back by credit', SANCTIONED: 'Loan sanctioned', REJECTED: 'Not approved by credit',
 };
 

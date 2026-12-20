@@ -4,7 +4,10 @@ import { AnimatedNumber, AppIcon, AppText, Card } from '../../../../../component
 import { TextTone } from '../../../../../components/AppText';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import SectionHead from '../SectionHead';
-import { PORTFOLIO as P } from '../const';
+import { formatMoney } from '../../../../../utils/format';
+import { Collections } from '../../../../../reduxSaga/TypeRequest/collectTypes';
+import { PayoutList } from '../../../../../reduxSaga/TypeRequest/payoutTypes';
+import { shortMoney } from '../view';
 import { styles } from './styles';
 
 interface Tile {
@@ -15,21 +18,33 @@ interface Tile {
   tone?: TextTone;
 }
 
-const TILES: Tile[] = [
-  { label: 'Active loans', value: P.active, format: n => String(Math.round(n)), sub: `${P.disbursedLoans} added this month` },
-  { label: 'Outstanding', value: P.outstandingLakh, format: n => `₹${n.toFixed(1)} L`, sub: `across ${P.active} loans` },
-  { label: 'Collection efficiency', value: P.efficiency, format: n => `${Math.round(n)} %`, sub: 'Above the 95 % target', tone: 'success' },
-  { label: 'PAR 30+', value: P.par30, format: n => `${n.toFixed(1)} %`, sub: 'Close to the 3 % limit', tone: 'warning' },
-];
+const tilesOf = ({ summary, counts, late }: Collections): Tile[] => {
+  const over30 = Object.entries(late).reduce((n, [days, loans]) => n + (days === '1-30' ? 0 : loans), 0);
+  return [
+    { label: 'Active loans', value: summary.loans, format: n => String(Math.round(n)), sub: `${counts.overdue} overdue` },
+    { label: 'Outstanding', value: summary.outstanding, format: n => shortMoney(n), sub: `across ${summary.loans} loans` },
+    { label: 'Overdue', value: summary.overdue, format: n => shortMoney(n), sub: counts.overdue ? `on ${counts.overdue} ${counts.overdue === 1 ? 'loan' : 'loans'}` : 'Nothing is late', tone: counts.overdue ? 'danger' : 'success' },
+    { label: 'Late over 30 days', value: over30, format: n => String(Math.round(n)), sub: over30 ? 'loans · visit them first' : 'No loan', tone: over30 ? 'warning' : 'success' },
+  ];
+};
 
-/** My portfolio: four animated figures plus this month's disbursements. Needs internet to refresh. */
-const PortfolioCard: React.FC<{ offline: boolean }> = ({ offline }) => {
+interface Props {
+  collections: Collections;
+  /** 58: what was paid out today. */
+  paidOut?: PayoutList['today'];
+  /** When the numbers were read, "08:12". */
+  updated?: string;
+  offline: boolean;
+}
+
+/** My portfolio: four animated figures plus today's payouts. Needs internet to refresh. */
+const PortfolioCard: React.FC<Props> = ({ collections, paidOut, updated, offline }) => {
   const { theme: { themeColor } } = useTheme();
   return (
     <View style={styles.wrap}>
-      <SectionHead title="My portfolio" right={offline ? 'Last synced' : 'Updated 08:12'} />
+      <SectionHead title="My portfolio" right={updated ? `${offline ? 'Last read' : 'Updated'} ${updated}` : undefined} />
       <View style={styles.grid}>
-        {TILES.map(t => (
+        {tilesOf(collections).map(t => (
           <Card key={t.label} padded={12} style={styles.tile}>
             <AppText variant="caps" tone="muted" numberOfLines={1}>{t.label}</AppText>
             <AnimatedNumber value={t.value} format={t.format} variant="title" tone={t.tone} num style={styles.value} />
@@ -40,8 +55,8 @@ const PortfolioCard: React.FC<{ offline: boolean }> = ({ offline }) => {
       <Card variant="well" padded={12}>
         <View style={styles.disbursed}>
           <AppIcon name="banknote" size={18} color={themeColor.textMuted} />
-          <AppText variant="sm" style={styles.flex}>Disbursed this month</AppText>
-          <AppText variant="sm" bold num>₹{P.disbursedLakh} L · {P.disbursedLoans} loans</AppText>
+          <AppText variant="sm" style={styles.flex}>Paid out today</AppText>
+          <AppText variant="sm" bold num>{paidOut ? `${formatMoney(paidOut.amount)} · ${paidOut.count} ${paidOut.count === 1 ? 'loan' : 'loans'}` : '–'}</AppText>
         </View>
         {offline ? (
           <View style={styles.offline}>

@@ -5,6 +5,7 @@ import { ActionBar, ActionBarAction, AppIcon, AppText, Card, NextStepCard, PartS
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
+import { useFormDraft } from '../../useFormDraft';
 import { useStepBack } from '../../../../utils/hooks/useStepBack';
 import { formatINR } from '../../../../utils/format';
 import { isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
@@ -111,7 +112,15 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const [savedSnapshot, setSavedSnapshot] = useState(view.income ? snapshot : '');
   const serverResult = file.income?.result ?? view.income?.result ?? null;
   const resultFresh = !!serverResult && snapshot === savedSnapshot;
-  const { allowLeave } = useDiscardGuard(snapshot !== (savedSnapshot || initialSnapshot(initial)));
+  const dirty = snapshot !== (savedSnapshot || initialSnapshot(initial));
+  const { allowLeave } = useDiscardGuard(dirty);
+  useFormDraft(scenario ? null : `income.${file.customer.id}`, { activities, otherIncome, household, notInBureau }, dirty, d => {
+    setActivities(d.activities);
+    setCurrentId(d.activities[0].id);
+    setOtherIncome(d.otherIncome);
+    setHousehold(d.household);
+    setNotInBureau(d.notInBureau);
+  });
 
   const current = activities.find(a => a.id === currentId) ?? activities[0];
   const local = assess({ activities, otherIncome, household, bureau, notInBureau, applied: 0 });

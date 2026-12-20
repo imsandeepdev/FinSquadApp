@@ -39,7 +39,6 @@ const SCREENS: [string, string, object | undefined, Label][] = [
   ['Centre declaration', R.CENTRE_DECLARATION, undefined, 'Do this now'],
   ['Disbursement', R.DISBURSEMENT, undefined, 'Do this now'],
   ['Disbursement · finance', R.DISBURSEMENT, { role: 'finance' }, 'Do this now'],
-  ['Collect', R.COLLECT, undefined, 'Do this now'],
   ['Center meeting', R.CENTER_MEETING, undefined, 'Do this now'],
   ['Receipt', R.RECEIPT, undefined, 'All set'],
   ['Close meeting', R.CLOSE_MEETING, undefined, 'Do this now'],
@@ -60,10 +59,10 @@ describe.each(SCREENS)('clarity · %s', (_name, route, params, label) => {
     expect(cards(app)).toHaveLength(1);
     expect(cardText(app).startsWith(label)).toBe(true);
 
-    // The tab root (Collect) and the overdue list (buttons sit on each member's card) have no ActionBar;
+    // The overdue list (buttons sit on each member's card) has no ActionBar;
     // every other screen has exactly one, with exactly one primary button.
     const bars = app.tree.root.findAllByType(ActionBar);
-    expect(bars).toHaveLength(([R.COLLECT, R.OVERDUE] as string[]).includes(route) ? 0 : 1);
+    expect(bars).toHaveLength(route === R.OVERDUE ? 0 : 1);
     bars.forEach(bar => {
       const primaries = bar.findAllByType(AppButton).filter(b => b.props.variant === 'primary');
       expect(primaries).toHaveLength(1);
@@ -166,18 +165,6 @@ describe('the card follows the real state', () => {
     await app.wait(800);
     expect(cardText(app)).toContain('All set');
     expect(cardText(app)).toContain('Both have signed the loan agreement');
-    await app.unmount();
-  });
-
-  test('collect: the card is the tap target for the next meeting', async () => {
-    const app = await launch(R.COLLECT);
-    await app.wait(2000);
-    expect(cardText(app)).toContain('Next meeting · Rampur Center 04 at 10:00');
-    expect(cardText(app)).toContain('Tap to start');
-    await app.press('Next meeting');
-    app.expectRoute(R.CENTER_MEETING);
-    expect(cardText(app)).toContain('Collect from 6 more members');
-    expect(cardText(app)).toContain('14 of 20 paid');
     await app.unmount();
   });
 

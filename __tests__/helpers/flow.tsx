@@ -100,7 +100,7 @@ async function prepare(initial: string, opts: LaunchOptions) {
   if (!session) return;
   store.dispatch(authActions.loggedIn(fake.USER as any));
   store.dispatch(masterActions.lookupsLoaded(fake.LOOKUPS as any));
-  store.dispatch(masterActions.consentTextsLoaded(fake.CONSENT_TEXTS as any));
+  store.dispatch(masterActions.consentTextsLoaded({ items: fake.CONSENT_TEXTS as any, language: 'en' }));
   const stage = opts.stage === undefined ? STAGE_FOR[initial] ?? 'consented' : opts.stage;
   if (stage) store.dispatch(onboardingActions.fileLoaded(fake.fileOf(fake.seedCustomer(stage, opts.customer)) as any));
 }
@@ -189,3 +189,19 @@ export async function launch(initial: string = 'MainApp', params?: object, opts:
     unmount: async () => act(() => tree.unmount()),
   };
 }
+
+/** Draws a stroke (not just a dot) on the open signature pad and confirms; the pad's PNG comes from the jest svg shim. */
+export const sign = async (app: App) => {
+  const pad = app.tree.root.findAll(n => typeof n.type === 'string' && typeof n.props.onMoveShouldSetResponder === 'function').pop()!;
+  const event = (x: number, y: number, at: number) => ({
+    nativeEvent: { locationX: x, locationY: y },
+    touchHistory: { touchBank: [], numberActiveTouches: 0, indexOfSingleActiveTouch: -1, mostRecentTimeStamp: at },
+  });
+  await ReactTestRenderer.act(async () => {
+    pad.props.onResponderGrant(event(4, 5, 0));
+    pad.props.onResponderMove(event(40, 20, 1));
+    pad.props.onResponderMove(event(80, 12, 2));
+    await settle();
+  });
+  await app.press('Done', { exact: true });
+};

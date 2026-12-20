@@ -117,7 +117,8 @@ function* updateCustomer(action: ApiRequestAction<UpdateCustomerBody, CustomerFi
 function* sendOtp(action: ApiRequestAction<void, OtpSendResponse>) {
   yield* runApi(onboardingActions, 'sendOtp', action.meta, function* () {
     const id: number = yield* customerId();
-    const res: OtpSendResponse = yield call(onboardingApi.sendOtp, id);
+    const language: string = yield select((s: RootState) => s.master.consentLanguage);
+    const res: OtpSendResponse = yield call(onboardingApi.sendOtp, id, language);
     yield put(onboardingActions.otpSent(res));
     return res;
   });

@@ -1,6 +1,7 @@
-import { call, put, takeLatest } from 'redux-saga/effects';
+import { call, put, select, takeLatest } from 'redux-saga/effects';
 import { masterApi } from '../Request/masterApi';
 import { masterActions, masterRequests } from '../Slice/masterSlice';
+import type { RootState } from '../Store';
 import { ApiRequestAction } from '../TypeRequest';
 import { ConsentTextsResponse, Lookups, Pincode } from '../TypeRequest/masterTypes';
 import { runApi } from './apiSaga';
@@ -25,8 +26,10 @@ function* checkPincode(action: ApiRequestAction<string, Pincode>) {
 
 function* fetchConsentTexts(action: ApiRequestAction<string | void, ConsentTextsResponse>) {
   yield* runApi(masterActions, 'fetchConsentTexts', action.meta, function* () {
-    const res: ConsentTextsResponse = yield call(masterApi.consentTexts, action.payload || undefined);
-    yield put(masterActions.consentTextsLoaded(res.items));
+    const current: string = yield select((s: RootState) => s.master.consentLanguage);
+    const language = action.payload || current;
+    const res: ConsentTextsResponse = yield call(masterApi.consentTexts, language);
+    yield put(masterActions.consentTextsLoaded({ items: res.items, language }));
     return res;
   });
 }

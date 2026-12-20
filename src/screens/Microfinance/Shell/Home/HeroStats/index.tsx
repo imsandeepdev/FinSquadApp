@@ -1,20 +1,13 @@
 import React from 'react';
 import { View } from 'react-native';
-import { AnimatedNumber, AppIcon, AppText, IconName, PressableScale } from '../../../../../components';
+import { AnimatedNumber, AppIcon, AppText, PressableScale } from '../../../../../components';
 import { DarkTheme } from '../../../../../res/colors/DarkTheme';
-import { ToneName } from '../../../../../res/colors/theme.types';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
+import { HeroStat } from '../view';
 import { getStyles } from './styles';
 
-interface Stat {
-  label: string;
-  value: number;
-  icon: IconName;
-  tone: ToneName;
-}
-
 interface Props {
-  items: Stat[];
+  items: HeroStat[];
   onPress: (index: number) => void;
 }
 
@@ -33,13 +26,13 @@ const HeroStats: React.FC<Props> = ({ items, onPress }) => {
           <PressableScale
             onPress={() => onPress(i)}
             accessibilityRole="button"
-            accessibilityLabel={`${s.label}: ${s.value}`}
+            accessibilityLabel={`${s.label}: ${s.value ?? 'not known'}`}
             style={styles.tile}>
             <View style={styles.top}>
               <View style={[styles.icon, { backgroundColor: TONE[s.tone].bg }]}>
                 <AppIcon name={s.icon} size={16} color={TONE[s.tone].fg} />
               </View>
-              <AnimatedNumber num value={s.value} style={styles.value} />
+              {s.value === null ? <AppText num style={styles.value}>–</AppText> : <AnimatedNumber num value={s.value} format={n => `${Math.round(n)}${s.more ? '+' : ''}`} style={styles.value} />}
             </View>
             <AppText variant="caption" numberOfLines={1} adjustsFontSizeToFit style={styles.label}>{s.label}</AppText>
           </PressableScale>

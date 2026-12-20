@@ -6,7 +6,7 @@ export interface GpsFix {
   longitude: number;
   /** Metres; the center API refuses worse than ±100 m. */
   accuracy: number;
-  /** Android reports a mock-location app; the center API refuses it (MOCK_LOCATION). */
+  /** Android reports a mock-location app; the server refuses it (MOCK_LOCATION). */
   mocked: boolean;
 }
 
@@ -49,11 +49,12 @@ export const getLocation = async (): Promise<GpsFix> => {
   });
 };
 
-/** The spot for calls that take it as evidence only (11, 33, 38): after 6 seconds, or with the GPS off, the call goes without it. */
-export const spotIfKnown = (): Promise<{ latitude?: number; longitude?: number }> =>
+/** The spot for calls that take it as evidence only (11, 33, 38, 55, 57): after 6 seconds, or with the GPS off, the call goes without it.
+ * A made-up place is sent as such (isMockLocation): the server refuses it. */
+export const spotIfKnown = (): Promise<{ latitude?: number; longitude?: number; isMockLocation?: boolean }> =>
   new Promise(resolve => {
     const timer = setTimeout(() => resolve({}), 6000);
     getLocation()
-      .then(({ latitude, longitude }) => resolve({ latitude, longitude }), () => resolve({}))
+      .then(({ latitude, longitude, mocked }) => resolve({ latitude, longitude, ...(mocked ? { isMockLocation: true } : {}) }), () => resolve({}))
       .finally(() => clearTimeout(timer));
   });

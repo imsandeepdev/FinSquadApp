@@ -16,6 +16,13 @@ interface Props {
   svgRef?: React.Ref<any>;
 }
 
+/** More than a dot: the server refuses a pad with nothing or only a dot drawn. */
+export const isDrawn = (path: string) => {
+  const points = [...path.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+  const span = (i: 0 | 1) => Math.max(...points.map(p => p[i])) - Math.min(...points.map(p => p[i]));
+  return points.length > 2 && Math.max(span(0), span(1)) >= 20;
+};
+
 /** Draw-to-sign pad, or a tap-to-stamp thumb pad (the stamp is a mock fingerprint). */
 const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 200, svgRef }) => {
   const { theme: { themeColor: c } } = useTheme();
@@ -28,7 +35,7 @@ const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 
     setPath('');
     setStamped(false);
   }, [resetKey, mode]);
-  useEffect(() => cb.current?.(mode === 'sign' ? path.length > 0 : stamped), [path, stamped, mode]);
+  useEffect(() => cb.current?.(mode === 'sign' ? isDrawn(path) : stamped), [path, stamped, mode]);
 
   const pan = useMemo(
     () =>

@@ -6,7 +6,11 @@ export const num = (s?: string) => parseFloat(s ?? '') || 0;
 /** Monthly value of a line: per-season and per-year amounts are averaged over 12 months. */
 export const monthly = (l: LineDef, v: Values) => num(v[l.key]) / (l.per ? 12 : 1);
 
-export const sumLines = (lines: LineDef[], v: Values) => Math.round(lines.reduce((t, l) => t + monthly(l, v), 0));
+/** `share`: the part of the year the activity runs; it counts for weekly and monthly amounts, not for a season's or a year's. */
+export const sumLines = (lines: LineDef[], v: Values, share = 1) => Math.round(lines.reduce((t, l) => t + monthly(l, v) * (l.per ? 1 : share), 0));
+
+/** Active months a year, 12 when left empty. */
+export const activeMonths = (a: Activity) => Math.min(12, Math.max(1, Math.round(num(a.details.months)) || 12));
 
 /** Values that are all monthly amounts (other income, household expenses: keyed by lookup code). */
 export const sumValues = (v: Values) => Math.round(Object.values(v).reduce((t, x) => t + num(x), 0));
@@ -14,16 +18,17 @@ export const sumValues = (v: Values) => Math.round(Object.values(v).reduce((t, x
 /** Monthly amounts of the codes the form has no own line for ("in:CODE" income, "ex:CODE" expenses). */
 const extras = (v: Values, kind: 'in' | 'ex') => sumValues(Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(`${kind}:`))));
 
-const GROSS: Record<Category, (v: Values) => number> = {
-  agriculture: v => sumLines(CATEGORIES.agriculture.incomeLines.filter(l => !l.plain), v),
-  manufacturing: v => num(v.sales),
-  trading: v => Math.round((num(v.dailySales) * num(v.workingDays) * num(v.margin)) / 100),
-  service: v => Math.round(num(v.dailyEarnings) * num(v.workingDays)),
+const GROSS: Record<Category, (v: Values, share: number) => number> = {
+  agriculture: (v, share) => sumLines(CATEGORIES.agriculture.incomeLines.filter(l => !l.plain), v, share),
+  manufacturing: (v, share) => Math.round(num(v.sales) * share),
+  trading: (v, share) => Math.round((num(v.dailySales) * num(v.workingDays) * num(v.margin) * share) / 100),
+  service: (v, share) => Math.round(num(v.dailyEarnings) * num(v.workingDays) * share),
 };
 
 export const activityTotals = (a: Activity) => {
-  const gross = GROSS[a.category](a.values) + extras(a.values, 'in');
-  const expenses = sumLines(CATEGORIES[a.category].expenseLines, a.values) + extras(a.values, 'ex');
+  const share = activeMonths(a) / 12;
+  const gross = GROSS[a.category](a.values, share) + Math.round(extras(a.values, 'in') * share);
+  const expenses = sumLines(CATEGORIES[a.category].expenseLines, a.values, share) + Math.round(extras(a.values, 'ex') * share);
   return { gross, expenses, net: gross - expenses };
 };
 

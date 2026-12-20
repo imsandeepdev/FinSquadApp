@@ -4,11 +4,11 @@ import { formatINR, formatNumber } from '../../../../utils/format';
 import { DEMO_LOAN, OPERATIONS_USER, PEOPLE } from '../../mock';
 
 export type RepaymentMode = 'cash' | 'upi' | 'autopay';
-export type ItemStatus = 'done' | 'current' | 'pending' | 'skip';
+export type ItemStatus = 'done' | 'current' | 'pending' | 'skip' | 'failed';
 /** Who does the item: 'you' = the field officer reading this screen. */
-export type Owner = 'you' | 'customer' | 'operations' | 'system';
+export type Owner = 'you' | 'customer' | 'operations' | 'credit' | 'system';
 
-export const OWNER_LABEL: Record<Owner, string> = { you: 'You', customer: 'Customer', operations: 'Operations', system: 'System' };
+export const OWNER_LABEL: Record<Owner, string> = { you: 'You', customer: 'Customer', operations: 'Operations', credit: 'Credit team', system: 'System' };
 
 export interface ChecklistItem {
   key: string;

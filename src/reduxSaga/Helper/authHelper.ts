@@ -33,6 +33,15 @@ export const getDeviceFields = async (): Promise<DeviceFields> => {
   };
 };
 
+export const MIN_PASSWORD = 10;
+
+/** Why a new password would be refused (WEAK_PASSWORD), or null. The server also refuses common words and the agent's own name, mobile or code. */
+export const passwordProblem = (next: string, old: string): string | null => {
+  if (next.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+  if (!/[a-z]/i.test(next) || !/\d/.test(next)) return 'Use at least one letter and one digit.';
+  return next === old ? 'Use a password different from the old one.' : null;
+};
+
 export const isLoginSuccess = (res: LoginResponse): res is LoginSuccess => 'token' in res && !!res.token;
 
 const ROLE_BY_LABEL: Record<string, UserRole> = {

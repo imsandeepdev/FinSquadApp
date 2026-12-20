@@ -33,12 +33,12 @@ const ConsentScreen = () => {
   const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const texts = useAppSelector(s => s.master.consentTexts);
+  const language = useAppSelector(s => s.master.consentLanguage);
   const textsCall = useAppSelector(s => s.master.status.fetchConsentTexts);
   const languages = useAppSelector(s => s.master.lookups?.languages) ?? LANGUAGES;
   const otpSent = useAppSelector(s => s.onboarding.otp);
 
   const [phase, setPhase] = useState<Phase>('consent');
-  const [language, setLanguage] = useState('en');
   const [reading, setReading] = useState(false);
   const [open, setOpen] = useState<ConsentType | null>('bureau_pull');
   const [ticked, setTicked] = useState<Partial<Record<ConsentType, boolean>>>({});
@@ -53,6 +53,16 @@ const ConsentScreen = () => {
   }, [dispatch]);
 
   if (!file) return <FileGate title="Consent & OTP" />;
+
+  // Each language has its own texts and versions: what she agreed to in the other one does not count.
+  const changeLanguage = (next: string) =>
+    dispatch(masterRequests.fetchConsentTexts(next, {
+      onSuccess: () => {
+        setTicked({});
+        setReading(false);
+      },
+      onError: onApiError,
+    }));
 
   const mobile = maskMobile(file.customer.mobile);
   const allTicked = texts.length > 0 && texts.every(t => ticked[t.type]);
@@ -133,7 +143,7 @@ const ConsentScreen = () => {
         <>
           <View style={styles.langRow}>
             <View style={styles.seg}>
-              <SegmentedControl options={languages} value={language} onChange={setLanguage} />
+              <SegmentedControl options={languages} value={language} onChange={changeLanguage} />
             </View>
             <AppButton
               title={reading ? 'Stop' : 'Read aloud'}

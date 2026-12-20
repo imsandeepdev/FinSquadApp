@@ -142,7 +142,7 @@ describe('income form <-> API 17 / 18', () => {
   });
 
   test('blank and hidden details are left out; a code with no line of its own is drawn, sent and comes back', () => {
-    const a = { id: 1, category: 'agriculture' as const, details: { type: 'BEES', seasonality: 'STEADY', place: 'FIELD', years: '', workers: '' }, values: { milk: '9000', 'in:HONEY': '1200' } };
+    const a = { id: 1, category: 'agriculture' as const, details: { type: 'BEES', seasonality: 'STEADY', place: 'FIELD', years: '', workers: '', months: '' }, values: { milk: '9000', 'in:HONEY': '1200' } };
     const lookups = { ...INCOME_LOOKUPS, businessIncome: [{ code: 'HONEY', label: 'Honey sale', labelHi: null }] };
     const body = toIncomeBody([a], {}, { FOOD: '5000', HEALTH: '' }, '', fieldRules({ seasonality: 'hidden', workers: 'optional' }));
     expect(body).toEqual({

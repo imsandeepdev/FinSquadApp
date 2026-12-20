@@ -11,13 +11,13 @@ import { responsiveSize as rs } from '../../res';
 import { useDevice } from '../../utils/device';
 import { useKeyboard } from '../../utils/provider/keyboardProvider';
 import { fieldError } from '../../reduxSaga/Helper/apiHelper';
-import { isLoginSuccess, loginErrorText, roleFromUser } from '../../reduxSaga/Helper/authHelper';
+import { MIN_PASSWORD, isLoginSuccess, loginErrorText, passwordProblem, roleFromUser } from '../../reduxSaga/Helper/authHelper';
 import { callState } from '../../reduxSaga/Slice/apiStatus';
 import { authRequests } from '../../reduxSaga/Slice/authSlice';
 import { useAppDispatch, useAppSelector } from '../../reduxSaga/Store';
 import { ApiError } from '../../reduxSaga/TypeRequest';
 import { LoginResponse } from '../../reduxSaga/TypeRequest/authTypes';
-import { MIN_NEW_PASSWORD, MOBILE_RE, TRUST_CHIPS, formatClock } from './const';
+import { MOBILE_RE, TRUST_CHIPS, formatClock } from './const';
 import { getStyles } from './styles';
 
 /**
@@ -65,9 +65,9 @@ const Login = () => {
   }, [lockedUntil]);
 
   const locked = lockedUntil !== null;
-  const newPasswordOk = newPassword.length >= MIN_NEW_PASSWORD && newPassword !== password;
+  const newPasswordProblem = passwordProblem(newPassword, password);
   const canSubmit = mustChange
-    ? newPasswordOk && !loggingIn
+    ? !newPasswordProblem && !loggingIn
     : mobile.length === 10 && !!password && !loggingIn && !locked;
 
   const onMobile = (v: string) => {
@@ -179,7 +179,7 @@ const Login = () => {
         {mustChange ? (
           <AppTextInput
             title="New password"
-            placeholder={`At least ${MIN_NEW_PASSWORD} characters`}
+            placeholder={`At least ${MIN_PASSWORD} characters, letters and digits`}
             value={newPassword}
             onChangeText={v => { setNewPassword(v); setError(null); }}
             secureTextEntry={!showPassword}
@@ -189,8 +189,8 @@ const Login = () => {
             autoCapitalize="none"
             returnKeyType="go"
             onSubmitEditing={submit}
-            isError={!!passwordFieldError || (!!newPassword && newPassword === password)}
-            errorMessage={passwordFieldError || 'Use a password different from the one you were given.'}
+            isError={!!passwordFieldError || (newPassword.length >= MIN_PASSWORD && !!newPasswordProblem)}
+            errorMessage={passwordFieldError || newPasswordProblem || ''}
             restInputTextProps={{ autoCorrect: false, autoComplete: 'password-new', textContentType: 'newPassword' }}
           />
         ) : (

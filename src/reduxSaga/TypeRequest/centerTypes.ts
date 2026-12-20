@@ -53,7 +53,7 @@ export interface Center {
   longitude?: number;
   gpsAccuracyM?: number;
   /** Moved off a holiday or Sunday, with a note. */
-  nextMeeting: { date: string; time: string; movedFrom?: string; note?: string } | null;
+  nextMeeting: { date: string; time: string; isToday?: boolean; movedFrom?: string; note?: string } | null;
   groups?: CenterGroupSummary[];
 }
 

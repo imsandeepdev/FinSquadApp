@@ -82,3 +82,8 @@ export interface MeResponse {
 }
 
 export type LoginErrorCode = 'INVALID_CREDENTIALS' | 'AGENTS_ONLY' | 'KYC_PENDING' | 'KYC_REJECTED' | 'NO_PRODUCT' | 'RATE_LIMITED';
+
+/** Password changed from More: this phone stays logged in, the agent's other phones are logged out. */
+export interface PasswordChanged {
+  changed: boolean;
+}

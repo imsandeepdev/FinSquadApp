@@ -1,6 +1,6 @@
 import { MFI_ROUTES } from '../../../../utils/const';
-import { ACTORS, STAGES, STEP, TABS } from '../../const';
-import { STAGE_COUNTS, Target } from '../Home/const';
+import { ACTORS, STEP, TABS } from '../../const';
+import { Target } from '../Home/const';
 
 /** One plain sentence per stage: what happens, and what the officer does. */
 export const STAGE_BLURBS: Record<number, string> = {
@@ -18,12 +18,6 @@ export const STAGE_BLURBS: Record<number, string> = {
 
 /** Who is who in the legend (Field + customer is only used by the last stage, so it is not listed). */
 export const LEGEND = [ACTORS.fieldOfficer, ACTORS.customer, ACTORS.group, ACTORS.creditTeam, ACTORS.operations, ACTORS.finance];
-
-/** Open items per stage: the same numbers as the badges on the Home lifecycle grid. */
-export const FUNNEL = STAGES.map(s => ({ step: s.step, count: STAGE_COUNTS[s.step] ?? 0 }));
-export const OPEN_TOTAL = FUNNEL.reduce((n, f) => n + f.count, 0);
-export const OPEN_STAGES = FUNNEL.filter(f => f.count > 0).length;
-export const BUSIEST = FUNNEL.reduce((a, b) => (b.count > a.count ? b : a));
 
 /** "Set up a group": the 8 steps, one plain sentence each, and where a tap goes. The center is last: only an approved group joins one. */
 export const GROUP_SETUP: { title: string; line: string; to: Target }[] = [

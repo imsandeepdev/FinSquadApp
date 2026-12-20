@@ -31,11 +31,11 @@ const Checklist: React.FC<Props> = ({ items, compact, onAction }) => {
   const s = getStyles(themeColor);
 
   const dot = (it: ChecklistItem) => {
-    const style = { done: s.dotDone, current: s.dotCurrent, pending: s.dotPending, skip: s.dotSkip }[it.status];
-    const color = { done: themeColor.tone.success.fg, current: themeColor.appColor, pending: themeColor.textMuted, skip: themeColor.textSubtle }[it.status];
+    const style = { done: s.dotDone, current: s.dotCurrent, pending: s.dotPending, skip: s.dotSkip, failed: s.dotFailed }[it.status];
+    const color = { done: themeColor.tone.success.fg, current: themeColor.appColor, pending: themeColor.textMuted, skip: themeColor.textSubtle, failed: themeColor.tone.danger.fg }[it.status];
     return (
       <View style={[s.dot, compact && s.dotCompact, style]}>
-        <AppIcon name={it.status === 'done' ? 'check' : it.icon ?? 'clock'} size={compact ? 14 : 16} color={color} strokeWidth={2.4} />
+        <AppIcon name={it.status === 'done' ? 'check' : it.status === 'failed' ? 'alert' : it.icon ?? 'clock'} size={compact ? 14 : 16} color={color} strokeWidth={2.4} />
       </View>
     );
   };
@@ -45,6 +45,7 @@ const Checklist: React.FC<Props> = ({ items, compact, onAction }) => {
     if (it.status === 'done') return <StatusChip label="Done" tone="success" icon="shieldCheck" size="sm" />;
     if (it.status === 'skip') return <StatusChip label="Not needed" tone="neutral" icon="minus" size="sm" dashed />;
     if (it.action) return <AppButton variant="tonal" size="sm" title={it.action.label} onPress={() => onAction?.(it.action!)} />;
+    if (it.status === 'failed') return <StatusChip label="Failed" tone="danger" icon="xCircle" size="sm" />;
     return it.owner === 'you' ? (
       <StatusChip label="Your turn" tone="info" icon="user" size="sm" />
     ) : (

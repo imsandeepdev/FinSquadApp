@@ -9,7 +9,7 @@ export const masterRequests = {
   fetchLookups: apiAction<void, Lookups>('master/fetchLookups'),
   /** 4. PIN reached 6 digits. */
   checkPincode: apiAction<string, Pincode>('master/checkPincode'),
-  /** 6. CONSENT screen opens. Optional product, default microfinance. */
+  /** 6. CONSENT screen opens, or another language is chosen ("en" / "hi"); default the last one used. */
   fetchConsentTexts: apiAction<string | void, ConsentTextsResponse>('master/fetchConsentTexts'),
 };
 
@@ -20,10 +20,12 @@ export interface MasterState {
   /** Last PIN checked; null while typing or after PINCODE_UNKNOWN. */
   pincode: Pincode | null;
   consentTexts: ConsentText[];
+  /** Language of consentTexts: what 7 and 8 must send, as each language has its own versions. */
+  consentLanguage: string;
   status: StatusMap<MasterApiKey>;
 }
 
-const initialState: MasterState = { lookups: null, pincode: null, consentTexts: [], status: {} };
+const initialState: MasterState = { lookups: null, pincode: null, consentTexts: [], consentLanguage: 'en', status: {} };
 
 const masterSlice = createSlice({
   name: 'master',
@@ -36,8 +38,9 @@ const masterSlice = createSlice({
     pincodeLoaded(state, { payload }: PayloadAction<Pincode | null>) {
       state.pincode = payload;
     },
-    consentTextsLoaded(state, { payload }: PayloadAction<ConsentText[]>) {
-      state.consentTexts = payload;
+    consentTextsLoaded(state, { payload }: PayloadAction<{ items: ConsentText[]; language: string }>) {
+      state.consentTexts = payload.items;
+      state.consentLanguage = payload.language;
     },
   },
   extraReducers: builder => {

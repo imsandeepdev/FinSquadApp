@@ -62,6 +62,7 @@ const NomineeSection: React.FC<Props> = ({ asks, onSameChange, values, onChange,
         <>
           <AppTextInput
             title="Full name"
+            maxLength={200}
             required={required}
             placeholder="Nominee name"
             autoCapitalize="words"

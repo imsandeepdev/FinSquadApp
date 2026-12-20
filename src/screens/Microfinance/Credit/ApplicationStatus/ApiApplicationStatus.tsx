@@ -20,11 +20,11 @@ import { getStyles } from './styles';
 
 const decidedLine = (d: CreditDecision) => [d.by, fromApiDate(d.at)].filter(Boolean).join(' · ');
 
-const chainOf = ({ customer, application, group }: CustomerFile): ChainNode[] => [
+const chainOf = ({ customer, application, group, loanAccountId }: CustomerFile): ChainNode[] => [
   { label: 'Customer', id: customer.customerNo, status: 'KYC verified', icon: 'shieldCheck', tone: 'success' },
   { label: 'Application', id: application?.applicationNo ?? 'None', status: application?.status ?? 'No open application', icon: 'send', tone: 'info', current: true },
   { label: 'Group', id: group?.code ?? group?.name ?? 'None', status: group?.status ?? '–', icon: 'users', tone: group?.status === 'Active' ? 'success' : 'warning' },
-  { label: 'Loan', id: 'Not yet', status: 'disbursal', todo: true },
+  loanAccountId ? { label: 'Loan', id: 'Paid out', status: 'running', icon: 'banknote', tone: 'success' } : { label: 'Loan', id: 'Not yet', status: 'disbursal', todo: true },
 ];
 
 /** Credit approved it: the sanctioned terms, with what was asked for struck through where it differs. */
@@ -102,13 +102,17 @@ const ApiApplicationStatus = () => {
   } else if (decision?.outcome === 'SANCTIONED' && decision.sanctioned) {
     title = 'Loan sanctioned';
     const revised = !!decision.revisedKfsRequired;
-    actions = revised ? [{ label: nextAction?.text ?? 'Customer accepts the revised KFS', icon: 'pen', onPress: () => go('LOAN_CONFIRMATION') }] : [customers, refresh];
+    actions = revised
+      ? [{ label: nextAction?.text ?? 'Customer accepts the revised KFS', icon: 'pen', onPress: () => go('LOAN_CONFIRMATION') }]
+      : nextAction
+      ? [refresh, { label: nextAction.text, icon: 'arrowRight', onPress: () => go(nextAction.screen) }]
+      : [customers, refresh];
     body = (
       <>
         <NextStepCard
-          state={revised ? 'now' : 'done'}
-          title={revised ? 'Credit approved other terms' : 'Approved by the credit team'}
-          description={revised ? 'Show the customer the new terms. She accepts the revised KFS with a new OTP and signature.' : 'Nothing to do now. The payout comes next.'}
+          state={revised || nextAction ? 'now' : 'done'}
+          title={revised ? 'Credit approved other terms' : nextAction?.text ?? 'Approved by the credit team'}
+          description={revised ? 'Show the customer the new terms. She accepts the revised KFS with a new OTP and signature.' : nextAction?.hint ?? 'Nothing to do now. The payout comes next.'}
         />
         <SectionCard title="Sanctioned terms" icon="stamp" titleStyle="bold" meta={<StatusChip label="Sanctioned" tone="success" icon="check" size="sm" />}>
           <KeyValueList items={sanctionItems(decision)} divided />
@@ -129,6 +133,18 @@ const ApiApplicationStatus = () => {
           <Callout tone="neutral" icon="calendar" title={`New application from ${fromApiDate(decision.newApplicationAfter)}`} description="She cannot apply again before this day." />
         ) : null}
       </>
+    );
+  } else if (decision?.outcome === 'DECLINED') {
+    title = 'Loan declined';
+    // A new loan starts only when the agent taps it.
+    actions = nextAction ? [customers, { label: 'Start a new application', icon: 'arrowRight', onPress: () => go(nextAction.screen) }] : [customers];
+    body = (
+      <Callout
+        tone="neutral"
+        icon="xCircle"
+        title="The customer did not want this loan"
+        description={[decision.reason, fromApiDate(decision.at)].filter(Boolean).join(' · ')}
+      />
     );
   } else if (application && application.status !== 'Draft') {
     body = (

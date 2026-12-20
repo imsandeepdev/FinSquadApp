@@ -1,6 +1,6 @@
 import { createAction, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { StatusMap } from '../TypeRequest';
-import { AgentUser, ChangePasswordBody, LoginCredentials, LoginResponse, MeResponse } from '../TypeRequest/authTypes';
+import { AgentUser, ChangePasswordBody, LoginCredentials, LoginResponse, MeResponse, PasswordChanged } from '../TypeRequest/authTypes';
 import { apiAction, statusReducers } from './apiStatus';
 
 export const authRequests = {
@@ -8,6 +8,8 @@ export const authRequests = {
   login: apiAction<LoginCredentials, LoginResponse>('auth/login'),
   /** First login only, after login answered passwordChangeRequired. */
   changePassword: apiAction<ChangePasswordBody, LoginResponse>('auth/changePassword'),
+  /** More > Change password, with the login token. */
+  updatePassword: apiAction<ChangePasswordBody, PasswordChanged>('auth/updatePassword'),
   /** 2. Profile screen refresh. */
   fetchMe: apiAction<void, MeResponse>('auth/fetchMe'),
   /** Splash: load the saved token and, if there is one, check it with /mobile/me. */

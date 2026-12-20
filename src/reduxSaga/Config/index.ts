@@ -64,6 +64,7 @@ export const ENDPOINTS = {
   // Group (27 to 35)
   CENTER_GROUPS: (centerId: number) => `/mobile/centers/${centerId}/groups`,
   GROUP: (groupId: number) => `/mobile/groups/${groupId}`,
+  GROUP_CANDIDATES: (groupId: number) => `/mobile/groups/${groupId}/candidates`,
   GROUP_MEMBERS: (groupId: number) => `/mobile/groups/${groupId}/members`,
   GROUP_MEMBER_REMOVE: (groupId: number, customerId: number) => `/mobile/groups/${groupId}/members/${customerId}/remove`,
   GROUP_PLEDGE: (groupId: number) => `/mobile/groups/${groupId}/pledge`,
@@ -73,6 +74,34 @@ export const ENDPOINTS = {
   CONFIRMATION: (id: number) => `${customer(id)}/confirmation`,
   CONFIRMATION_OTP: (id: number) => `${customer(id)}/confirmation/otp`,
   CONFIRMATION_DECLINE: (id: number) => `${customer(id)}/confirmation/decline`,
+  // After the approval: the customer's loans (40), co-applicant (41 to 46), payout papers (47 to 58)
+  CUSTOMER_LOANS: (id: number) => `${customer(id)}/loans`,
+  CO_APPLICANT: (id: number) => `${customer(id)}/co-applicant`,
+  CO_APPLICANT_OTP_SEND: (id: number) => `${customer(id)}/co-applicant/otp/send`,
+  CO_APPLICANT_OTP_VERIFY: (id: number) => `${customer(id)}/co-applicant/otp/verify`,
+  CO_APPLICANT_AADHAAR_OTP: (id: number) => `${customer(id)}/co-applicant/aadhaar/otp`,
+  CO_APPLICANT_AADHAAR_VERIFY: (id: number) => `${customer(id)}/co-applicant/aadhaar/verify`,
+  CO_APPLICANT_CREDIT_CHECK: (id: number) => `${customer(id)}/co-applicant/credit-check`,
+  PRE_DISBURSEMENT: (id: number) => `${customer(id)}/pre-disbursement`,
+  PRE_DISBURSEMENT_REFRESH: (id: number) => `${customer(id)}/pre-disbursement/refresh`,
+  BANK_ACCOUNTS: (id: number) => `${customer(id)}/bank-accounts`,
+  REPAYMENT_MODE: (id: number) => `${customer(id)}/repayment-mode`,
+  AGREEMENT: (id: number) => `${customer(id)}/agreement`,
+  AGREEMENT_RESEND: (id: number) => `${customer(id)}/agreement/resend`,
+  MANDATE: (id: number) => `${customer(id)}/mandate`,
+  MANDATE_RESEND: (id: number) => `${customer(id)}/mandate/resend`,
+  CONDITION_EVIDENCE: (id: number, conditionId: number) => `${customer(id)}/conditions/${conditionId}/evidence`,
+  CENTER_DECLARATION: (centerId: number) => `/mobile/centers/${centerId}/declaration`,
+  PAYOUTS: '/mobile/payouts',
+  // Collection (59 to 63) and cash in hand (64 to 66)
+  COLLECTIONS: '/mobile/collections',
+  LOAN: (loanId: number) => `/mobile/loans/${loanId}`,
+  LOAN_PAYMENTS: (loanId: number) => `/mobile/loans/${loanId}/payments`,
+  LOAN_RECEIPT: (loanId: number, receiptId: number) => `/mobile/loans/${loanId}/receipts/${receiptId}`,
+  LOAN_STATEMENT: (loanId: number) => `/mobile/loans/${loanId}/statement`,
+  CASH: '/mobile/cash',
+  DEPOSITS: '/mobile/deposits',
+  DEPOSIT_SLIP: (depositId: number) => `/mobile/deposits/${depositId}/slip`,
 } as const;
 
 // ---- Login token: kept in memory for requests, persisted in the Keychain / Keystore (valid 30 days). ----
@@ -115,4 +144,29 @@ export const loadAuthToken = async (): Promise<string | null> => {
     authToken = null;
   }
   return authToken;
+};
+
+// ---- A payment or deposit whose answer has not come yet. Kept through a logout, so it can be sent again with the same clientRef. ----
+
+const pendingMemory = new Map<string, string>();
+const pendingService = (key: string) => `loansetu.pending.${key}`;
+
+/** Keeps (or with null, removes) an unanswered save. Throws when the phone cannot keep it: then nothing may be sent. */
+export const keepPending = async (key: string, body: unknown | null) => {
+  const kc = keychain();
+  if (body === null) {
+    pendingMemory.delete(key);
+    await kc?.resetGenericPassword({ service: pendingService(key) });
+    return;
+  }
+  const text = JSON.stringify(body);
+  if (kc && !(await kc.setGenericPassword('pending', text, { service: pendingService(key) }))) throw new Error('Keychain refused');
+  pendingMemory.set(key, text);
+};
+
+/** The unanswered save, or null. Throws when the storage cannot be read: "unknown" must not look like "none". */
+export const loadPending = async <T>(key: string): Promise<T | null> => {
+  const saved = await keychain()?.getGenericPassword({ service: pendingService(key) });
+  const text = saved ? saved.password : pendingMemory.get(key);
+  return text ? (JSON.parse(text) as T) : null;
 };

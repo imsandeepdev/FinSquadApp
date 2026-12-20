@@ -1,6 +1,5 @@
 /** Onboarding API calls: 5, 7 to 16, plus customer file, edit and document view / delete. */
 import { ENDPOINTS, UPLOAD_TIMEOUT_MS } from '../Config';
-import { UploadFile } from '../TypeRequest';
 import {
   AadhaarOtpBody,
   AadhaarOtpResponse,
@@ -20,15 +19,7 @@ import {
   PersonalBody,
   UpdateCustomerBody,
 } from '../TypeRequest/onboardingTypes';
-import { apiRequest } from '.';
-
-const fileForm = (file: UploadFile, extra: Record<string, number | undefined> = {}) => {
-  const form = new FormData();
-  // React Native's FormData takes { uri, name, type } for a file part.
-  form.append('file', file as unknown as Blob);
-  Object.entries(extra).forEach(([k, v]) => v !== undefined && form.append(k, String(v)));
-  return form;
-};
+import { apiRequest, fileForm } from '.';
 
 export const onboardingApi = {
   /** 5. Save on NEW_CUSTOMER. */
@@ -42,8 +33,8 @@ export const onboardingApi = {
   updateCustomer: (id: number, body: UpdateCustomerBody) =>
     apiRequest<CustomerFile | null>({ url: ENDPOINTS.CUSTOMER(id), method: 'PATCH', body }),
 
-  /** 7. Send / resend the mobile OTP. No body. */
-  sendOtp: (id: number) => apiRequest<OtpSendResponse>({ url: ENDPOINTS.OTP_SEND(id), method: 'POST' }),
+  /** 7. Send / resend the mobile OTP; the SMS is in the language the consents are shown in. */
+  sendOtp: (id: number, language: string) => apiRequest<OtpSendResponse>({ url: ENDPOINTS.OTP_SEND(id), method: 'POST', body: { language } }),
 
   /** 8. Verify the OTP with the 4 consents. */
   verifyOtp: (id: number, body: OtpVerifyBody) =>

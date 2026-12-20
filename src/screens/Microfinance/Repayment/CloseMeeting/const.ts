@@ -1,6 +1,6 @@
 import type { DenominationCounts } from '../../../../components';
 import { CASHIER } from '../../mock';
-import { CASH_IN_HAND } from '../Collect/const';
+import { CASH_IN_HAND } from '../const';
 
 export const SUMMARY = {
   collected: 13680,

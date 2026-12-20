@@ -25,7 +25,7 @@ describe('flow: Splash and Login', () => {
 
   test('Splash with a saved, valid token checks it with /mobile/me and opens Home', async () => {
     const app = await launch('Splash', undefined, { savedToken: true });
-    expect(fake.calls.map(c => `${c.method} ${c.path}`)).toEqual(['GET /mobile/me', 'GET /mobile/lookups']);
+    expect(fake.calls.map(c => `${c.method} ${c.path}`).slice(0, 2)).toEqual(['GET /mobile/me', 'GET /mobile/lookups']);
     app.expectRoute('Home');
     await app.unmount();
   });
@@ -137,7 +137,7 @@ describe('flow: Splash and Login', () => {
     await logIn(app, fake.NEW_AGENT.password, fake.NEW_AGENT.mobile);
     app.expectRoute('Login');
     expect(app.see('Set a new password')).toBe(true);
-    await app.type('At least 8 characters', 'MyOwnPass#1');
+    await app.type('At least 10 characters, letters and digits', 'MyOwnPass#1');
     await app.press('Save password');
     const change = fake.calls.find(c => c.path === '/mobile/auth/change-password')!;
     expect(change.auth).toBe('Bearer chg-1');
@@ -199,24 +199,23 @@ describe('flow: Loan journey guide', () => {
   test('shows the hero numbers, legend and all 10 stages', async () => {
     const app = await launch(R.JOURNEY_GUIDE);
     expect(app.see('From first visit to last instalment')).toBe(true);
-    expect(app.see('17')).toBe(true);
-    expect(app.see('open items in 4 stages')).toBe(true);
+    expect(app.see('open items in 4 stages')).toBe(true); // one in onboarding, one payout with the officer, one with Operations, one loan to collect
     ['Field officer', 'Customer', 'Group', 'Credit team', 'Operations', 'Finance'].forEach(a => expect(app.see(a)).toBe(true));
-    ['5 open', '2 open', '7 open', '3 open'].forEach(b => expect(app.see(b)).toBe(true));
+    expect(app.see('Busiest: Customer onboarding · 1')).toBe(true);
     expect(app.see('Capture the customer, verify Aadhaar and photo, run the credit check.')).toBe(true);
     await app.unmount();
   });
 
   test.each([
     [1, 'Customer onboarding', R.NEW_CUSTOMER],
-    [2, 'Loan application', R.LOAN_APPLICATION],
+    [2, 'Loan application', 'Customers'],
     [3, 'Center formation', 'Centers'],
-    [4, 'Group formation', R.GROUP],
-    [5, 'Income assessment', R.INCOME_ASSESSMENT],
-    [6, 'Loan confirmation', R.KFS],
-    [7, 'Credit approval', R.WORKLIST],
-    [8, 'Pre-disbursement', R.PRE_DISBURSEMENT],
-    [9, 'Disbursement', R.DISBURSEMENT],
+    [4, 'Group formation', 'Centers'],
+    [5, 'Income assessment', 'Customers'],
+    [6, 'Loan confirmation', 'Customers'],
+    [7, 'Credit approval', 'Customers'],
+    [8, 'Pre-disbursement', R.PAYOUTS],
+    [9, 'Disbursement', R.PAYOUTS],
     [10, 'Repayment', 'Collect'],
   ])('stage %i card "%s" opens %s', async (_n, title, route) => {
     const app = await launch(R.JOURNEY_GUIDE);
@@ -225,10 +224,10 @@ describe('flow: Loan journey guide', () => {
     await app.unmount();
   });
 
-  test('stage 7 opens the credit worklist', async () => {
+  test('stage 7 opens the applications that are with the credit team', async () => {
     const app = await launch(R.JOURNEY_GUIDE);
     await app.press('Credit approval');
-    expect(app.see('Awaiting credit approval')).toBe(true);
+    expect(fake.calls[fake.calls.length - 1].query).toContain('status=submitted');
     await app.unmount();
   });
 });

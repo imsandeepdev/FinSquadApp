@@ -1,6 +1,9 @@
-import { call, put, select, takeLatest, takeLeading } from 'redux-saga/effects';
+import { eventChannel, EventChannel } from 'redux-saga';
+import { call, put, select, takeEvery, takeLatest, takeLeading } from 'redux-saga/effects';
 import { navigationRef } from '../../appNavigator/navigationService';
 import { NAVIGATE_NAME } from '../../utils/const';
+import { clearOpenedFiles } from '../../utils/openFile';
+import { askToNotify, getPushToken, onPushToken } from '../../utils/pushToken';
 import { loadAuthToken, saveAuthToken } from '../Config';
 import { getDeviceFields, isLoginSuccess } from '../Helper/authHelper';
 import { authApi } from '../Request/authApi';
@@ -9,11 +12,13 @@ import { masterRequests } from '../Slice/masterSlice';
 import type { RootState } from '../Store';
 import { ApiRequestAction } from '../TypeRequest';
 import {
+  AgentUser,
   ChangePasswordBody,
   DeviceFields,
   LoginCredentials,
   LoginResponse,
   MeResponse,
+  PasswordChanged,
 } from '../TypeRequest/authTypes';
 import { clientError, runApi } from './apiSaga';
 
@@ -23,6 +28,7 @@ const resetToLogin = () => {
 
 function* clearSession() {
   yield call(saveAuthToken, null);
+  yield call(clearOpenedFiles);
   yield put(sessionCleared());
 }
 
@@ -51,6 +57,13 @@ function* changePassword(action: ApiRequestAction<ChangePasswordBody, LoginRespo
     if (!changeToken) throw clientError('NO_CHANGE_TOKEN', 'Please log in again to set your password.');
     const res: LoginResponse = yield call(authApi.changePassword, action.payload, changeToken);
     yield* handleLoginResponse(res);
+    return res;
+  });
+}
+
+function* updatePassword(action: ApiRequestAction<ChangePasswordBody, PasswordChanged>) {
+  yield* runApi(authActions, 'updatePassword', action.meta, function* () {
+    const res: PasswordChanged = yield call(authApi.changePassword, action.payload);
     return res;
   });
 }
@@ -84,6 +97,21 @@ function* registerPushToken(action: ApiRequestAction<string, { updated: boolean 
   });
 }
 
+/** A token belongs to the login that is open now: none while logged out. A failed call is sent again at the next app start. */
+function* sendPushToken(token: string) {
+  const user: AgentUser | null = yield select((s: RootState) => s.auth.user);
+  if (user) yield put(authRequests.registerPushToken(token));
+}
+
+/** After every login and every app start with a saved login: this session gets the phone's token. */
+function* startPush() {
+  const token: string | null = yield call(getPushToken);
+  if (token) yield* sendPushToken(token);
+  yield call(askToNotify);
+}
+
+const newPushTokens = () => eventChannel<string>(emit => onPushToken(emit));
+
 function* logout(action: ApiRequestAction<void, unknown>) {
   yield* runApi(authActions, 'logout', action.meta, function* () {
     try {
@@ -109,10 +137,14 @@ function* onSessionExpired() {
 export default function* authSaga() {
   yield takeLeading(authRequests.login.type, login);
   yield takeLeading(authRequests.changePassword.type, changePassword);
+  yield takeLeading(authRequests.updatePassword.type, updatePassword);
   yield takeLatest(authRequests.fetchMe.type, fetchMe);
   yield takeLeading(authRequests.restoreSession.type, restoreSession);
   yield takeLatest(authRequests.registerPushToken.type, registerPushToken);
   yield takeLeading(authRequests.logout.type, logout);
   yield takeLeading(sessionExpired.type, onSessionExpired);
   yield takeLatest(authActions.loggedIn.type, loadLookups);
+  yield takeLatest(authActions.loggedIn.type, startPush);
+  const tokens: EventChannel<string> = yield call(newPushTokens);
+  yield takeEvery(tokens, sendPushToken);
 }

@@ -54,4 +54,7 @@ export const MFI_ROUTES = {
     LOAN_ACCOUNT: 'MfiLoanAccount',
     REPEAT_LOAN: 'MfiRepeatLoan',
     CREATE_GROUP: 'MfiCreateGroup',
+    CO_APPLICANT: 'MfiCoApplicant',
+    PAYOUTS: 'MfiPayouts',
+    CASH: 'MfiCash',
 } as const;

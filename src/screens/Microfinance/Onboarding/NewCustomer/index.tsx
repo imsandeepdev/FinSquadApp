@@ -6,8 +6,9 @@ import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { maskMobile } from '../../../../utils/format';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { fieldError, hasCode } from '../../../../reduxSaga/Helper/apiHelper';
+import { fieldRules } from '../../../../reduxSaga/Helper/fieldHelper';
 import { isFullPincode, toDropdownOptions } from '../../../../reduxSaga/Helper/masterHelper';
-import { nextRoute, pinProblem } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { pinProblem } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
 import { onboardingActions, onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
@@ -18,7 +19,7 @@ import FormField, { FieldNote, FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
 import MaskedInput from '../MaskedInput';
 import OnboardingSteps from '../OnboardingSteps';
-import { useApiError, useOnboarding } from '../useOnboarding';
+import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import { ageOn } from './const';
 
 /**
@@ -31,6 +32,7 @@ const NewCustomerScreen = () => {
   const route = useRoute<any>();
   const toast = useToast();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const edit = !!route.params?.edit && !!file;
   const source = edit ? file!.customer : null;
@@ -56,6 +58,11 @@ const NewCustomerScreen = () => {
     if (!edit) dispatch(onboardingActions.resetOnboarding());
   }, [edit, dispatch]);
 
+  // API 3 again on every open: whether the PAN shows is a panel setting that can change after the login.
+  useEffect(() => {
+    dispatch(masterRequests.fetchLookups());
+  }, [dispatch]);
+
   // API 4 once the PIN has 6 digits.
   useEffect(() => {
     if (isFullPincode(pin)) dispatch(masterRequests.checkPincode(pin));
@@ -64,12 +71,15 @@ const NewCustomerScreen = () => {
   const limits = { min: lookups?.limits.ageMin ?? AGE_POLICY.min, max: lookups?.limits.ageMax ?? AGE_POLICY.max };
   const genders = lookups?.gender.length ? toDropdownOptions(lookups.gender) : GENDERS;
   const locks = source ? source.locked : undefined;
+  // The PAN's level comes from the admin panel; until the lookups arrive it is optional.
+  const rules = fieldRules(lookups?.fields ?? { pan: 'optional' });
 
   const age = ageOn(parseDate(dob), new Date());
   const ageOk = age !== null && age >= limits.min && age <= limits.max;
   const nameOk = NAME_RE.test(name.trim());
   const mobileOk = MOBILE_RE.test(mobile);
-  const panOk = !pan || PAN_RE.test(pan);
+  // A locked PAN comes back masked and is never sent.
+  const panOk = !!locks?.ids || !pan || PAN_RE.test(pan);
   const pinChecked = pincode?.pincode === pin ? pincode : null;
   const pinServed = !!pinChecked && !pinProblem(pinChecked);
   const villageOk = village.trim().length > 1;
@@ -84,14 +94,11 @@ const NewCustomerScreen = () => {
         : hasCode(pinCall?.error, 'PINCODE_UNKNOWN') ? pinCall!.error!.message
           : pinProblem(pinChecked) ?? '');
 
-  const blank = missingHint([['Full name', name], ['Mobile', mobile], ['Gender', gender], ['Date of birth', dob], ['PIN code', pin], ['Village', village]]);
+  const blank = missingHint([['Full name', name], ['Mobile', mobile], ['Gender', gender], ['Date of birth', dob], ['PAN', rules.needed('pan') ? pan : 'not needed'], ['PIN code', pin], ['Village', village]]);
   const saving = call(edit ? 'updateCustomer' : 'createCustomer').loading;
 
   const onError = (e: ApiError) => {
-    if (e.code === 'VALIDATION' && e.fields) {
-      setServerError(e);
-      return;
-    }
+    setServerError(e);
     onApiError(e);
   };
 
@@ -116,11 +123,11 @@ const NewCustomerScreen = () => {
       }));
       return;
     }
-    dispatch(onboardingRequests.createCustomer({ ...values, name: name.trim(), village: village.trim() }, {
+    dispatch(onboardingRequests.createCustomer({ ...values, name: name.trim(), village: village.trim(), pan: pan || undefined }, {
       onSuccess: res => {
         allowLeave();
         if (res.resumed) toast.show(`${res.customer.name} was already started · continuing her file`, { tone: 'info' });
-        navigation.replace(nextRoute(res));
+        openNext(res);
       },
       onError,
     }));
@@ -173,7 +180,7 @@ const NewCustomerScreen = () => {
           errorMessage={mobileError}
         />
         <FormRow>
-          <FormField label="Gender" required pullUp>
+          <FormField label="Gender" required pullUp error={serverField('gender')}>
             <AppDropdown value={gender} options={genders} onSelect={setGender} sheetTitle="Gender" placeholder="Select" />
           </FormField>
           <FormField label="Date of birth" required pullUp>
@@ -188,19 +195,21 @@ const NewCustomerScreen = () => {
           </FormField>
         </FormRow>
         {ageNote ? <FieldNote ok={ageOk} text={ageNote} /> : null}
-        <AppTextInput
-          title="PAN"
-          optional
-          placeholder="Checked in the background"
-          autoCapitalize="characters"
-          maxLength={10}
-          value={pan}
-          // The PAN locks with the credit check.
-          locked={locks?.ids}
-          onChangeText={t => setPan(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-          isError={!!serverField('pan') || (pan.length === 10 && !panOk)}
-          errorMessage={serverField('pan') || 'PAN has 5 letters, 4 digits and 1 letter, like ABCDE1234F'}
-        />
+        {rules.shown('pan') ? (
+          <AppTextInput
+            title="PAN"
+            {...rules.label('pan')}
+            placeholder="Checked in the background"
+            autoCapitalize="characters"
+            maxLength={10}
+            value={pan}
+            // The PAN locks with the credit check.
+            locked={locks?.ids}
+            onChangeText={t => setPan(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+            isError={!!serverField('pan') || (pan.length === 10 && !panOk) || (tried && !panOk)}
+            errorMessage={serverField('pan') || 'PAN has 5 letters, 4 digits and 1 letter, like ABCDE1234F'}
+          />
+        ) : null}
       </SectionCard>
 
       <SectionCard title="Village" icon="mapPin" bodyStyle={formBody}>

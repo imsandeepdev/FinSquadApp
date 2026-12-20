@@ -3,6 +3,7 @@ import { formatINR } from '../../../../utils/format';
 
 export type Frequency = 'weekly' | 'fortnightly' | 'monthly';
 
+/** Rate of the demo loans; a live scheme brings its own interestRate. */
 export const ROI_PERCENT = 24;
 const PERIODS_PER_YEAR: Record<Frequency, number> = { weekly: 52, fortnightly: 26, monthly: 12 };
 
@@ -26,11 +27,11 @@ export interface Quote {
 }
 
 /** Reducing-balance quote (spec 7.4 / M24): months x periods-a-year / 12 instalments at ROI / periods-a-year. */
-export const buildQuote = (principal: number, months: number, frequency: Frequency): Quote => {
+export const buildQuote = (principal: number, months: number, frequency: Frequency, ratePercent = ROI_PERCENT): Quote => {
   const perYear = PERIODS_PER_YEAR[frequency];
   const count = Math.round((months * perYear) / 12);
-  const rate = ROI_PERCENT / 100 / perYear;
-  const emi = Math.round((principal * rate) / (1 - Math.pow(1 + rate, -count)));
+  const rate = ratePercent / 100 / perYear;
+  const emi = Math.round(rate ? (principal * rate) / (1 - Math.pow(1 + rate, -count)) : principal / count);
   const rows: Instalment[] = [];
   // Balance and interest stay unrounded; only the displayed figures are rounded (the last instalment absorbs the difference).
   let balance = principal;
@@ -45,10 +46,8 @@ export const buildQuote = (principal: number, months: number, frequency: Frequen
   return { count, emi, last, interest: total - principal, total, rows };
 };
 
-/** Processing fee 1 % + 18 % GST (M22). */
-export const processingFee = (principal: number) => Math.round(principal * 0.01 * 1.18);
-/** Credit-life insurance, 1.5 % of the loan. */
-export const insurancePremium = (principal: number) => Math.round(principal * 0.015);
+/** One instalment as a monthly figure, to compare with what the household can pay. */
+export const monthlyOf = (instalment: number, frequency: Frequency) => Math.round((instalment * PERIODS_PER_YEAR[frequency]) / 12);
 
 /** Dropdown options for the loan amount: every `step` from min to max; those above the eligible limit say so. */
 export const amountOptions = (min: number, max: number, step: number, limit: number) =>

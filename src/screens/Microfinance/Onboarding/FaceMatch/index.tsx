@@ -8,11 +8,11 @@ import { AnimatedNumber, AppButton, AppIcon, AppText, Reveal, ScreenLayout, Stat
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { responsiveSize as rs } from '../../../../res';
-import { livePhotoNeedsRetake, nextRoute, toUploadFile } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { livePhotoNeedsRetake, toUploadFile } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import FacePhoto from '../FacePhoto';
 import FileGate from '../FileGate';
-import { useApiError, useOnboarding } from '../useOnboarding';
+import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import { CAMERA_OPTIONS, GALLERY_OPTIONS, LIVENESS } from './const';
 import { getStyles } from './styles';
 
@@ -27,6 +27,7 @@ const FaceMatchScreen = () => {
   const s = getStyles(c);
   const toast = useToast();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const [uri, setUri] = useState<string | null>(null);
   const uploading = call('uploadLivePhoto').loading;
@@ -88,7 +89,7 @@ const FaceMatchScreen = () => {
         <View style={[s.footer, { paddingBottom: rs(12) + (Platform.OS === 'ios' ? insets.bottom : 0) }]}>
           {matched ? (
             <>
-              <AppButton title="Use photo" variant="primary" onPress={() => navigation.replace(nextRoute(file))} />
+              <AppButton title="Use photo" variant="primary" onPress={() => openNext(file)} />
               <Pressable onPress={takePhoto} disabled={uploading} hitSlop={8} accessibilityRole="button" style={s.retake}>
                 <AppIcon name="refresh" size={16} color={c.white} />
                 <AppText variant="sm" bold tone="inverse">Retake</AppText>

@@ -77,6 +77,13 @@ function* restoreSession(action: ApiRequestAction<void, MeResponse | null>) {
   });
 }
 
+function* registerPushToken(action: ApiRequestAction<string, { updated: boolean }>) {
+  yield* runApi(authActions, 'registerPushToken', action.meta, function* () {
+    const res: { updated: boolean } = yield call(authApi.pushToken, { pushToken: action.payload });
+    return res;
+  });
+}
+
 function* logout(action: ApiRequestAction<void, unknown>) {
   yield* runApi(authActions, 'logout', action.meta, function* () {
     try {
@@ -104,6 +111,7 @@ export default function* authSaga() {
   yield takeLeading(authRequests.changePassword.type, changePassword);
   yield takeLatest(authRequests.fetchMe.type, fetchMe);
   yield takeLeading(authRequests.restoreSession.type, restoreSession);
+  yield takeLatest(authRequests.registerPushToken.type, registerPushToken);
   yield takeLeading(authRequests.logout.type, logout);
   yield takeLeading(sessionExpired.type, onSessionExpired);
   yield takeLatest(authActions.loggedIn.type, loadLookups);

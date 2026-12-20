@@ -1,27 +1,28 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ActionBar, ActionBarAction, AppIcon, AppText, Card, NextStepCard, PartStepper, ScreenLayout } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useStepBack } from '../../../../utils/hooks/useStepBack';
 import { formatINR } from '../../../../utils/format';
 import { isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
+import { fieldRules } from '../../../../reduxSaga/Helper/fieldHelper';
 import { failedIncomeRules, incomeRefused } from '../../../../reduxSaga/Helper/loanHelper';
-import { routeForError } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { applicationLocked, targetForError } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { loanRequests } from '../../../../reduxSaga/Slice/loanSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
 import { IncomeView } from '../../../../reduxSaga/TypeRequest/loanTypes';
 import { CustomerFile } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
 import { stageProps, STEP, TOTAL_STAGES } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
-import { useApiError } from '../../Onboarding/useOnboarding';
+import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useLoan } from '../../useStageApi';
-import { CATEGORIES, INCOME_CAP, MAX_ACTIVITIES, NEXT_LABEL, PART_LABELS, SCENARIOS, SECTIONS, STEP_CARD } from './const';
+import { BLANK_DETAILS, CATEGORIES, DETAIL_FIELDS, INCOME_LOOKUPS, MAX_ACTIVITIES, NEXT_LABEL, PART_LABELS, SCENARIOS, SECTIONS, STEP_CARD } from './const';
 import { Activity, Category, DetailKey, Draft, Scenario, Section, Values } from './types';
 import { activityTotals, assess, num } from './utils';
-import { bureauRows, fromIncomeAssessment, fromServerResult, toIncomeBody } from './api';
+import { blankForm, bureauRows, fromIncomeAssessment, fromServerResult, incomeFieldErrors, toIncomeBody } from './api';
 import ActivitySection from './ActivitySection';
 import AddActivitySheet, { NewActivity } from './AddActivitySheet';
 import ExpensesSection from './ExpensesSection';
@@ -31,17 +32,22 @@ import { styles } from './styles';
 
 /**
  * Stage 2 · income assessment: activity -> expenses -> household -> result.
- * Opens with GET /income (17): the saved assessment pre-fills the form (else the `scenario` demo household).
+ * Opens with a fresh GET /income (17): the saved assessment pre-fills the form, a new customer starts blank.
+ * Lists come from lookups.income, the levels of the business details from `fields`.
  * "Check eligibility" saves with PUT /income (18); the server's result decides. A refusal still saves (200).
  */
 const IncomeAssessmentScreen = () => {
   const navigation = useNavigation<any>();
   const { dispatch, file, loan, call } = useLoan();
   const read = call('fetchIncome');
-  const view = loan.income && loan.income.customerId === file?.customer.id ? loan.income : null;
+  const [fresh, setFresh] = useState(false);
+  const view = fresh && loan.income?.customerId === file?.customer.id ? loan.income : null;
 
+  const load = useCallback(() => {
+    dispatch(loanRequests.fetchIncome(undefined, { onSuccess: () => setFresh(true) }));
+  }, [dispatch]);
   useEffect(() => {
-    if (file) dispatch(loanRequests.fetchIncome());
+    if (file) load();
     // Once per open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -49,37 +55,39 @@ const IncomeAssessmentScreen = () => {
   if (!file) return <FileGate title="Check household income" />;
   if (!view) {
     // 17 answers STEP_OUT_OF_ORDER (screen CREDIT_CHECK) until a credit check passed: offer that screen.
-    const fixRoute = routeForError(read.error);
+    const fix = targetForError(read.error, file);
     return (
       <FileGate
         title="Check household income"
         loading={read.loading || !read.error}
         error={read.error}
         errorTitle="Could not load the income assessment"
-        onRetry={() => dispatch(loanRequests.fetchIncome())}
-        fix={fixRoute ? { label: 'Open that step', onPress: () => navigation.navigate(fixRoute) } : undefined}
+        onRetry={load}
+        fix={fix ? { label: 'Open that step', onPress: () => navigation.navigate(fix.route, fix.params) } : undefined}
       />
     );
   }
   return <IncomeForm file={file} view={view} />;
 };
 
+const NO_ERRORS: ReturnType<typeof incomeFieldErrors> = { activities: {}, codes: {} };
+
 const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, view }) => {
-  const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { theme: { themeColor } } = useTheme();
   const toast = useToast();
   const { dispatch, call } = useLoan();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
+  const master = useAppSelector(st => st.master.lookups);
+  const lookups = master?.income ?? INCOME_LOOKUPS;
+  const rules = fieldRules(view.fields);
   const saving = call('saveIncome');
 
-  // A saved assessment pre-fills the form; otherwise the `scenario` demo household.
-  const scenario: Scenario = route.params?.scenario ?? 'eligible';
-  const seed = SCENARIOS[scenario];
-  const initial = useRef(
-    view.income
-      ? fromIncomeAssessment(view.income)
-      : { activities: seed.activities, otherIncome: seed.otherIncome, household: seed.household, notInBureau: seed.notInBureau },
+  // A saved assessment pre-fills the form; `scenario` fills it with a demo household.
+  const scenario: Scenario | undefined = route.params?.scenario;
+  const initial = useRef<ReturnType<typeof blankForm>>(
+    view.income ? fromIncomeAssessment(view.income, lookups) : scenario ? SCENARIOS[scenario] : blankForm(),
   ).current;
   const bureau = bureauRows(view.bureau);
 
@@ -93,6 +101,8 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const [attempted, setAttempted] = useState(false);
   // A server VALIDATION message (18 `fields`), shown until the entries change.
   const [serverMsg, setServerMsg] = useState<string | undefined>();
+  // The same messages under their own lines.
+  const [fieldErrors, setFieldErrors] = useState(NO_ERRORS);
   // Edits of a category are kept while the officer flips through the tabs.
   const drafts = useRef<Record<string, Draft>>({});
 
@@ -110,9 +120,13 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const eligible = !!fresh?.eligible;
   const index = SECTIONS.indexOf(section);
   // 18 answers APPLICATION_SUBMITTED once the application went to credit: the income is read-only then.
-  const submitted = !!file.application && file.application.status !== 'Draft';
+  const submitted = applicationLocked(file);
+  const nameOf = (a: Activity) => lookups.activityTypes.find(o => o.code === a.details.type)?.label ?? (a.details.type || CATEGORIES[a.category].label);
 
-  useEffect(() => setServerMsg(undefined), [snapshot]);
+  useEffect(() => {
+    setServerMsg(undefined);
+    setFieldErrors(NO_ERRORS);
+  }, [snapshot]);
 
   const patch = (id: number, fn: (a: Activity) => Activity) => setActivities(list => list.map(a => (a.id === id ? fn(a) : a)));
   const setValue = (id: number, key: string, value: string) => patch(id, a => ({ ...a, values: { ...a.values, [key]: value } }));
@@ -120,12 +134,11 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const setCategory = (category: Category) => {
     if (category === current.category) return;
     drafts.current[`${current.id}-${current.category}`] = { details: current.details, values: current.values };
-    patch(current.id, a => ({ ...a, category, ...(drafts.current[`${a.id}-${category}`] ?? CATEGORIES[category].defaults) }));
+    patch(current.id, a => ({ ...a, category, ...(drafts.current[`${a.id}-${category}`] ?? { details: BLANK_DETAILS, values: {} }) }));
   };
-  const addActivity = ({ category, ...details }: NewActivity) => {
-    const base = CATEGORIES[category].defaults;
+  const addActivity = ({ category, type }: NewActivity) => {
     const id = Math.max(...activities.map(a => a.id)) + 1;
-    setActivities(list => [...list, { id, category, photo: false, details: { ...base.details, ...details }, values: base.values }]);
+    setActivities(list => [...list, { id, category, details: { ...BLANK_DETAILS, type }, values: {} }]);
     setCurrentId(id);
     setSheet(false);
   };
@@ -133,11 +146,13 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const problem = (at: Section = section): string | undefined => {
     if (at === 'activity') {
       for (const a of activities) {
-        if (activityTotals(a).gross <= 0) return `Enter the income for ${a.details.type}.`;
-        if (!a.photo) return `Take the business photo for ${a.details.type}.`;
+        if (!a.details.type) return `Choose the activity type for ${nameOf(a)}.`;
+        const missing = (Object.keys(DETAIL_FIELDS) as DetailKey[]).find(k => DETAIL_FIELDS[k].level && rules.needed(DETAIL_FIELDS[k].level!) && !a.details[k]);
+        if (missing) return `Fill ${DETAIL_FIELDS[missing].label.toLowerCase()} for ${nameOf(a)}.`;
+        if (activityTotals(a).gross <= 0) return `Enter the income for ${nameOf(a)}.`;
       }
     }
-    if (at === 'household' && !num(household.food)) return 'Enter the monthly food and groceries cost.';
+    if (at === 'household' && !num(household.FOOD)) return 'Enter the monthly food and groceries cost.';
     return undefined;
   };
   const error = attempted ? problem() : undefined;
@@ -155,8 +170,9 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
       setAttempted(true);
       return;
     }
+    const body = toIncomeBody(activities, otherIncome, household, notInBureau, rules);
     dispatch(
-      loanRequests.saveIncome(toIncomeBody(activities, otherIncome, household, notInBureau), {
+      loanRequests.saveIncome(body, {
         onSuccess: res => {
           setSavedSnapshot(snapshot);
           go('result');
@@ -171,6 +187,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
           if (n && activities[Number(n[1])]) setCurrentId(activities[Number(n[1])].id);
           go(field.startsWith('activities') ? 'activity' : field.startsWith('otherIncome') ? 'expenses' : 'household');
           setServerMsg(e.fields![field]);
+          setFieldErrors(incomeFieldErrors(e.fields!, body, activities));
         },
       }),
     );
@@ -184,10 +201,10 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const stepBack = index > 0 ? () => go(SECTIONS[index - 1]) : undefined;
   useStepBack(stepBack);
 
-  // Eligible: back to the application hub, where the loan application (step 3) is next.
+  const toLoan = file.nextAction?.screen === 'LOAN_APPLICATION';
   const proceed = () => {
     allowLeave();
-    navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true });
+    openNext(file);
   };
   const recheck: ActionBarAction = { label: 'Re-check entries', onPress: () => go('activity') };
   const failed = fresh ? failedIncomeRules({ result: fresh }) : [];
@@ -213,9 +230,9 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
     actions = [recheck];
     hint = r.incomeOk ? 'Saved · not eligible for a group loan' : 'Over the income limit · ask your Branch Manager about other products';
   } else {
-    actions = [{ label: 'Continue to loan application', icon: 'arrowRight', onPress: proceed }];
+    actions = [{ label: toLoan ? 'Continue to loan application' : 'Continue', icon: 'arrowRight', onPress: proceed }];
     hint = `Saved · version ${file.income?.version ?? view.income?.version ?? 1}`;
-    nextStep = `Step ${STEP.apply} of ${TOTAL_STAGES} · Loan application`;
+    nextStep = toLoan ? `Step ${STEP.apply} of ${TOTAL_STAGES} · Loan application` : file.nextAction?.text;
   }
   const formError = error ?? serverMsg;
   if (formError) {
@@ -236,7 +253,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   } else if (!r.incomeOk) {
     step = {
       title: 'Cannot be a microfinance loan',
-      description: `Household income is ${formatINR(r.annualIncome - INCOME_CAP)} a year over the ${formatINR(INCOME_CAP)} limit. Re-check the entries.`,
+      description: `Household income is ${formatINR(r.annualIncome - r.incomeCap)} a year over the ${formatINR(r.incomeCap)} limit. Re-check the entries.`,
     };
   } else if (!eligible) {
     step = {
@@ -262,7 +279,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
       footer={
         <>
           <ActionBar actions={actions} hint={hint} next={nextStep} />
-          <AddActivitySheet visible={sheet} onClose={() => setSheet(false)} activities={activities} onAdd={addActivity} />
+          <AddActivitySheet visible={sheet} onClose={() => setSheet(false)} activities={activities} nameOf={nameOf} types={lookups.activityTypes} onAdd={addActivity} />
         </>
       }>
       <NextStepCard title={step.title} description={step.description} />
@@ -273,21 +290,24 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
         <ActivitySection
           activities={activities}
           current={current}
+          nameOf={nameOf}
+          lookups={lookups}
+          rules={rules}
+          errors={fieldErrors.activities[current.id]}
           canAdd={activities.length < MAX_ACTIVITIES}
           onSelect={setCurrentId}
           onCategory={setCategory}
           onDetail={setDetail}
           onValue={(k, v) => setValue(current.id, k, v)}
-          onPhoto={() => {
-            if (current.photo) toast.show('Photo retaken · geo-tag updated', { tone: 'info' });
-            patch(current.id, a => ({ ...a, photo: true }));
-          }}
           onAdd={() => setSheet(true)}
         />
       ) : null}
       {section === 'expenses' ? (
         <ExpensesSection
           activities={activities}
+          nameOf={nameOf}
+          lookups={lookups}
+          errors={fieldErrors}
           otherIncome={otherIncome}
           netBusiness={r.netBusiness}
           onActivityValue={setValue}
@@ -297,12 +317,13 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
       {section === 'household' ? (
         <HouseholdSection
           household={household}
+          lookups={lookups}
           bureau={bureau}
           score={view.bureau?.score ?? undefined}
           checkedOn={view.bureau?.checkedAt ? new Date(view.bureau.checkedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : undefined}
           bureauName={view.bureau?.bureau}
           notInBureau={notInBureau}
-          foodError={formError && !num(household.food) ? formError : undefined}
+          errors={{ ...fieldErrors.codes, ...(error ? { FOOD: error } : {}) }}
           onHousehold={(k, v) => setHousehold(h => ({ ...h, [k]: v }))}
           onNotInBureau={setNotInBureau}
         />
@@ -311,9 +332,11 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
         <ResultSection
           r={r}
           bureau={bureau}
-          businessLabel={activities[0].details.type.toLowerCase()}
+          businessLabel={nameOf(activities[0]).toLowerCase()}
           failedRules={resultFresh && !eligible ? failed.map(f => f.message) : undefined}
           products={fresh?.products}
+          maxLenders={master?.limits.maxLenders}
+          debtCap={master?.limits.debtCap}
         />
       ) : null}
     </ScreenLayout>

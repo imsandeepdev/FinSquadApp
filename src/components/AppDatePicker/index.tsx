@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { View, Text, Pressable } from "react-native";
+import { Keyboard, View, Text, Pressable } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../../utils/provider/themeProvider";
+import { useFormField } from "../../utils/provider/formFocusProvider";
 import { getStyles } from "./styles";
 import CalendarModal from "../CalendarModal";
 
@@ -53,8 +54,15 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
 
   const selectedDate = parseDate(value);
 
+  const open = () => {
+    if (disabled) return;
+    Keyboard.dismiss(); // else iOS brings the keyboard back on the old input when the calendar closes
+    setVisible(true);
+  };
+  const field = useFormField({ picker: true, enabled: !disabled, filled: !!value, focus: open });
+
   return (
-    <View style={[styles.topView, disabled && { opacity: 0.5 }]}>
+    <View ref={field.node} style={[styles.topView, disabled && { opacity: 0.5 }]}>
       {title ? (
         <Text style={styles.headerTitle}>
           {title}
@@ -63,7 +71,7 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
       ) : null}
 
       <Pressable
-        onPress={() => !disabled && setVisible(true)}
+        onPress={open}
         style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.borderInput }]}
       >
         <View style={styles.leftIconView}>
@@ -87,7 +95,11 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
         initialDate={selectedDate}
         maxDate={maxDate}
         minDate={minDate}
-        onSelect={date => onChange(formatDate(date))}
+        onSelect={date => {
+          onChange(formatDate(date));
+          field.onPicked();
+        }}
+        onDismiss={field.onDismiss}
       />
     </View>
   );

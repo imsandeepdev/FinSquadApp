@@ -11,11 +11,12 @@ import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { GpsFix, getLocation } from '../../../../utils/location';
 import { fromApiDate, isSessionError, toApiDate } from '../../../../reduxSaga/Helper/apiHelper';
-import { gpsAccurateEnough } from '../../../../reduxSaga/Helper/groupHelper';
+import { frequencyFixed, gpsAccurateEnough } from '../../../../reduxSaga/Helper/groupHelper';
 import { centerRequests } from '../../../../reduxSaga/Slice/centerSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
 import { Center, CenterBody } from '../../../../reduxSaga/TypeRequest/centerTypes';
 import { stageProps, STEP } from '../../const';
+import FileGate from '../../Onboarding/FileGate';
 import { leaveForm, missingHint, useDirty } from '../../Onboarding/hooks';
 import { useApiError } from '../../Onboarding/useOnboarding';
 import { useCenterApi } from '../../useStageApi';
@@ -36,14 +37,38 @@ const formOf = (c: Center): CenterFormValues => ({
   time: c.meetingTime,
   week: String(c.weekOfMonth ?? 1),
   anchorDate: fromApiDate(c.meetingAnchorDate),
+  targetGroups: c.targetGroups ?? INITIAL_FORM.targetGroups,
 });
 
 /**
  * Center formation as two steps of one screen: `place` (GPS, village, meeting place) then `meeting` (schedule, target groups).
  * New: POST /centers (23). Route param `centerId`: edit with PUT /centers/:id (25, its officer only).
- * The GPS fix must be within ±100 m; a mock-location phone is refused.
+ * The GPS fix must be within ±100 m; a mock-location phone is refused. An edit keeps the center's own spot unless re-captured.
  */
 const CenterFormScreen = () => {
+  const editId: number | undefined = useRoute<any>().params?.centerId;
+  const { dispatch, center, call } = useCenterApi();
+  const ready = editId === undefined || center.center?.id === editId;
+  const read = call('fetchCenter');
+
+  useEffect(() => {
+    if (!ready) dispatch(centerRequests.fetchCenter(editId));
+  }, [dispatch, editId, ready]);
+
+  return ready ? (
+    <CenterForm />
+  ) : (
+    <FileGate
+      title="Edit center"
+      loading={read.loading || !read.error}
+      error={read.error}
+      errorTitle="Could not load the center"
+      onRetry={() => dispatch(centerRequests.fetchCenter(editId))}
+    />
+  );
+};
+
+const CenterForm = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const editId: number | undefined = route.params?.centerId;
@@ -59,7 +84,12 @@ const CenterFormScreen = () => {
 
   const [step, setStep] = useState<Step>('place');
   const [form, setForm] = useState<CenterFormValues>(editing ? formOf(editing) : INITIAL_FORM);
-  const [gps, setGps] = useState<GpsFix | null>(null);
+  const [gps, setGps] = useState<GpsFix | null>(
+    editing?.latitude != null && editing.longitude != null
+      ? { latitude: editing.latitude, longitude: editing.longitude, accuracy: editing.gpsAccuracyM ?? 0, mocked: false }
+      : null,
+  );
+  const fixedFrequency = frequencyFixed(editing);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [serverError, setServerError] = useState<ApiError | null>(null);
@@ -79,7 +109,7 @@ const CenterFormScreen = () => {
 
   useEffect(() => {
     if (!center.villages.length) dispatch(centerRequests.fetchVillages());
-    capture();
+    if (!gps) capture();
     // Once per open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -196,6 +226,7 @@ const CenterFormScreen = () => {
               onSelect={villageId => set({ villageId })}
               searchable
               isError={!!field('villageId')}
+              errorMessage={field('villageId')}
             />
             <AppTextInput
               title="Meeting place"
@@ -217,6 +248,7 @@ const CenterFormScreen = () => {
               sheetTitle="Frequency"
               value={form.frequency}
               options={FREQUENCIES}
+              disabled={fixedFrequency}
               onSelect={frequency => set({ frequency: frequency as CenterFormValues['frequency'] })}
             />
             {form.frequency === 'MONTHLY' ? (
@@ -242,7 +274,9 @@ const CenterFormScreen = () => {
               <Stepper value={form.targetGroups} min={1} max={8} onChange={targetGroups => set({ targetGroups })} />
             </View>
           </View>
-          <AppText variant="xs" tone="muted">Members’ loans must repay at the center’s frequency.</AppText>
+          <AppText variant="xs" tone="muted">
+            {fixedFrequency ? 'A group has started its training: the frequency can no longer change.' : 'Members’ loans must repay at the center’s frequency.'}
+          </AppText>
         </SectionCard>
       )}
     </ScreenLayout>

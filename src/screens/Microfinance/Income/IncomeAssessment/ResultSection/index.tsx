@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AnimatedNumber, AppIcon, AppText, Callout, Card, InfoNote } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { formatINR } from '../../../../../utils/format';
-import { INCOME_CAP, LOAN_TENURE_MONTHS, MAX_LENDERS, MFI_DEBT_CAP, METER_SCALE, OBLIGATION_CAP } from '../const';
+import { MAX_LENDERS, MFI_DEBT_CAP } from '../const';
 import { IncomeProductLimit } from '../../../../../reduxSaga/TypeRequest/loanTypes';
 import { Assessment, BureauRow } from '../types';
 import CapMeter from '../CapMeter';
@@ -18,6 +18,9 @@ interface Props {
   failedRules?: string[];
   /** 18 result.products: the eligible amount per scheme. */
   products?: IncomeProductLimit[];
+  /** lookups.limits. */
+  maxLenders?: number;
+  debtCap?: number;
 }
 
 interface LedgerLine {
@@ -34,7 +37,7 @@ const pct = (n: number) => `${n.toFixed(1)}%`;
  * Page 4: the assessment result: eligible, income over cap, obligation over cap, or another refusal (no surplus,
  * below every scheme minimum). No loan amount is applied for yet: the application comes after.
  */
-const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules, products }) => {
+const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules, products, maxLenders = MAX_LENDERS, debtCap = MFI_DEBT_CAP }) => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
 
@@ -61,9 +64,10 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
       label="Annual income"
       value={formatINR(r.annualIncome)}
       caption="household"
-      percent={(r.annualIncome / METER_SCALE) * 100}
-      capPercent={(INCOME_CAP / METER_SCALE) * 100}
-      capLabel={`cap ${formatINR(INCOME_CAP)}`}
+      // The cap marker sits at 75 % of the bar.
+      percent={(r.annualIncome / r.incomeCap) * 75}
+      capPercent={75}
+      capLabel={`cap ${formatINR(r.incomeCap)}`}
       ok={r.incomeOk}
     />
   );
@@ -74,8 +78,8 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
       value={pct(r.obligationPct)}
       caption={`${formatINR(r.existingEmi)} of ${formatINR(r.householdIncome)}`}
       percent={r.obligationPct}
-      capPercent={OBLIGATION_CAP}
-      capLabel={`cap ${OBLIGATION_CAP}%`}
+      capPercent={r.obligationCap}
+      capLabel={`cap ${r.obligationCap}%`}
       ok={r.obligationOk}
     />
   );
@@ -93,7 +97,7 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
           tone="danger"
           icon="xOct"
           title="Above the microfinance income limit"
-          description={`Household income is ${formatINR(r.annualIncome - INCOME_CAP)} a year over ${formatINR(INCOME_CAP)}. This can’t be a JLG loan.`}
+          description={`Household income is ${formatINR(r.annualIncome - r.incomeCap)} a year over ${formatINR(r.incomeCap)}. This can’t be a JLG loan.`}
         />
       </>
     );
@@ -114,14 +118,14 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
         <Callout
           tone="danger"
           icon="xOct"
-          title={r.obligationOk ? 'This household cannot take a group loan' : 'Repayments over half the household income'}
+          title={r.obligationOk ? 'This household cannot take a group loan' : 'Repayments are too much of the household income'}
           description={
             failedRules?.length
               ? failedRules.join(' · ')
-              : `All EMIs must stay within ${OBLIGATION_CAP}%. ${LOAN_TENURE_MONTHS} months is already the longest tenure.`
+              : `All EMIs must stay within ${r.obligationCap}%.`
           }
         />
-        {r.eligibleLoan > 0 ? (
+        {!failedRules && r.eligibleLoan > 0 ? (
           <Card variant="selected">
             <View style={s.pick}>
               <View style={s.pickIcon}>
@@ -130,7 +134,7 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
               <View style={s.grow}>
                 <AnimatedNumber variant="h2" value={r.eligibleLoan} format={n => `Eligible: ${formatINR(Math.round(n))}`} />
                 <AppText variant="xs" tone="muted" num>
-                  EMI {formatINR(r.eligibleEmi)} · obligation {pct(r.eligibleObligationPct)} · lenders {r.lenders} of {MAX_LENDERS}
+                  EMI {formatINR(r.eligibleEmi)} · obligation {pct(r.eligibleObligationPct)} · lenders {r.lenders} of {maxLenders}
                 </AppText>
               </View>
               <View style={s.radio}>
@@ -161,10 +165,10 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
         <Card style={s.tile}>
           <AppText variant="caps" tone="muted">Max affordable EMI</AppText>
           <AppText variant="title" num style={s.tileValue}>{formatINR(r.maxEmi)}</AppText>
-          <AppText variant="caption" tone="muted">{r.maxEmiBasis === 'surplus' ? '50% of surplus' : `${OBLIGATION_CAP}% obligation cap`}</AppText>
+          <AppText variant="caption" tone="muted">{r.maxEmiBasis === 'surplus' ? '50% of surplus' : `${r.obligationCap}% obligation cap`}</AppText>
         </Card>
         <Card style={s.tile}>
-          <AppText variant="caps" tone="muted">Eligible loan · {LOAN_TENURE_MONTHS} mo</AppText>
+          <AppText variant="caps" tone="muted">Eligible loan</AppText>
           <AnimatedNumber variant="title" num style={s.tileValue} value={r.eligibleLoan} format={n => formatINR(Math.round(n))} />
           <AppText variant="caption" tone="success" bold>The most she can borrow</AppText>
         </Card>
@@ -182,7 +186,7 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
         </Card>
       ) : null}
       <InfoNote icon={r.guardrailsOk ? 'checkCircle' : 'alert'} tone={r.guardrailsOk ? 'success' : 'danger'} center>
-        {`Lenders ${r.lenders} of ${MAX_LENDERS} · Microfinance debt ${formatINR(r.mfiDebt)} of ${formatINR(MFI_DEBT_CAP)} · Days past due ${r.maxDpd}`}
+        {`Lenders ${r.lenders} of ${maxLenders} · Microfinance debt ${formatINR(r.mfiDebt)} of ${formatINR(debtCap)} · Days past due ${r.maxDpd}`}
       </InfoNote>
     </>
   );

@@ -1,10 +1,14 @@
 /**
  * The income form <-> the agent API (17 GET /income, 18 PUT /income).
- * The form keeps its own line keys ("kharif", "dailySales"); the server takes lookup codes, a period and timesPerYear.
+ * Business lines keep the form's own keys ("kharif", "dailySales"); the server takes lookup codes, a period and timesPerYear.
+ * Other income, household expenses and the business details are lookup codes already.
  */
+import { FieldRules, visibleBody } from '../../../../reduxSaga/Helper/fieldHelper';
+import { relationLabel as codeLabel } from '../../../../reduxSaga/Helper/loanHelper';
+import { IncomeLookups, LookupOption } from '../../../../reduxSaga/TypeRequest/masterTypes';
 import { BureauSummary, IncomeActivity, IncomeAssessment, IncomeBody, IncomeCategory, IncomeLine, IncomePeriod, IncomeResult } from '../../../../reduxSaga/TypeRequest/loanTypes';
-import { CATEGORIES } from './const';
-import { Activity, Assessment, BureauRow, Category, Values } from './types';
+import { BLANK_DETAILS, CATEGORIES } from './const';
+import { Activity, Assessment, BureauRow, Category, DetailKey, LineDef, Values } from './types';
 import { activityTotals, num } from './utils';
 
 const CATEGORY_NAME: Record<Category, IncomeCategory> = {
@@ -12,39 +16,6 @@ const CATEGORY_NAME: Record<Category, IncomeCategory> = {
   manufacturing: 'Manufacturing',
   trading: 'Trading',
   service: 'Service',
-};
-
-/** Form "Activity type" option -> lookups.income.activityTypes code. */
-const ACTIVITY_TYPE: Record<string, string> = {
-  'Crop + dairy': 'CROP_DAIRY',
-  'Crops only': 'CROP',
-  'Dairy / livestock': 'DAIRY',
-  Tailoring: 'TAILORING',
-  Handicrafts: 'HANDICRAFT',
-  'Food processing': 'HANDICRAFT',
-  'Kirana shop': 'KIRANA',
-  'Vegetable vendor': 'KIRANA',
-  'Cloth shop': 'KIRANA',
-  'Beauty parlour': 'TAILORING',
-  'Repair shop': 'TAILORING',
-  'Tea stall': 'KIRANA',
-};
-const DEFAULT_TYPE: Record<Category, string> = { agriculture: 'CROP', manufacturing: 'HANDICRAFT', trading: 'KIRANA', service: 'TAILORING' };
-
-const SEASONALITY: Record<string, string> = {
-  '1 crop / yr': 'SEASONAL_1',
-  '2 crops / yr': 'SEASONAL_2',
-  '3 crops / yr': 'SEASONAL_2',
-  Seasonal: 'SEASONAL_1',
-};
-
-const PLACE: Record<string, string> = {
-  Farm: 'FIELD',
-  'At home': 'HOME',
-  Workshop: 'SHOP',
-  Shop: 'SHOP',
-  'Market stall': 'MOBILE',
-  Mobile: 'MOBILE',
 };
 
 type LineMap = { item: string; period: IncomePeriod; timesPerYear?: number };
@@ -86,28 +57,31 @@ const LINES: Record<Category, Record<string, LineMap>> = {
   },
 };
 
-export const OTHER_INCOME_CODE: Record<string, string> = {
-  spouse: 'SPOUSE_EARNINGS',
-  remittance: 'REMITTANCE',
-  pension: 'PENSION_SCHEMES',
-  rental: 'RENTAL_OTHER',
+/** Income items (the rest are expenses) when the lookups have not arrived. */
+const INCOME_ITEMS = ['KHARIF_SALE', 'RABI_SALE', 'MILK_LIVESTOCK', 'VEG_OTHER', 'SALES'];
+const MAPPED = new Set(['SALES', ...Object.values(LINES).flatMap(m => Object.values(m).map(l => l.item))]);
+
+/** A code the form has no line for, as one monthly line: "in:HONEY". */
+const extraKey = (item: string, lookups: IncomeLookups) =>
+  `${(lookups.businessIncome.length ? lookups.businessIncome.some(o => o.code === item) : INCOME_ITEMS.includes(item)) ? 'in' : 'ex'}:${item}`;
+
+const labelOf = (list: LookupOption[], code: string) => list.find(o => o.code === code)?.label ?? codeLabel(code);
+
+/** The form's lines of one activity plus a line for every code it has none for: new on the panel, or saved another way. */
+export const linesOf = (a: Activity, lookups: IncomeLookups): { income: LineDef[]; expenses: LineDef[] } => {
+  const more = (kind: 'in' | 'ex', list: LookupOption[]): LineDef[] => {
+    const keys = [...list.filter(o => !MAPPED.has(o.code)).map(o => `${kind}:${o.code}`), ...Object.keys(a.values).filter(k => k.startsWith(`${kind}:`))];
+    return [...new Set(keys)].map(key => ({ key, label: labelOf(list, key.slice(3)), unit: '/ month' }));
+  };
+  const cfg = CATEGORIES[a.category];
+  return { income: [...cfg.incomeLines, ...more('in', lookups.businessIncome)], expenses: [...cfg.expenseLines, ...more('ex', lookups.businessExpenses)] };
 };
 
-export const HOUSEHOLD_CODE: Record<string, string> = {
-  food: 'FOOD',
-  education: 'EDUCATION',
-  health: 'HEALTH',
-  rentUtilities: 'RENT_UTILITIES',
-  transport: 'TRANSPORT',
-  festivals: 'FESTIVALS',
-  other: 'OTHER_EXP',
-  insurance: 'INSURANCE_SAVINGS',
-};
+/** Monthly lines of a code list (other income, household expenses); a saved code no longer on the list stays. */
+export const codeLines = (list: LookupOption[], values: Values): LineDef[] =>
+  [...new Set([...list.map(o => o.code), ...Object.keys(values)])].map(code => ({ key: code, label: labelOf(list, code), unit: '/ month' }));
 
-const int = (s: string | undefined, min: number, max: number) => {
-  const n = Math.round(num(s));
-  return n ? Math.min(max, Math.max(min, n)) : undefined;
-};
+const int = (s: string, min: number, max: number) => (s.trim() && num(s) >= min ? Math.min(max, Math.round(num(s))) : undefined);
 
 /** Same item and period added up: the form can have two keys on one code (rent + electricity -> SHOP_RENT). */
 const merge = (lines: IncomeLine[]) =>
@@ -118,92 +92,124 @@ const merge = (lines: IncomeLine[]) =>
     return out;
   }, []);
 
-const activityToApi = (a: Activity): IncomeActivity => {
+const activityToApi = (a: Activity, rules: FieldRules): IncomeActivity => {
   const v = a.values;
-  const lines: IncomeLine[] = Object.entries(LINES[a.category])
-    .map(([key, m]) => ({ item: m.item, amount: num(v[key]), period: m.period, ...(m.timesPerYear ? { timesPerYear: m.timesPerYear } : {}) }))
-    .filter(l => l.amount > 0);
+  const lines: IncomeLine[] = [
+    ...Object.entries(LINES[a.category]).map(([key, m]) => ({ item: m.item, amount: num(v[key]), period: m.period, ...(m.timesPerYear ? { timesPerYear: m.timesPerYear } : {}) })),
+    ...Object.keys(v).filter(k => /^(in|ex):/.test(k)).map(k => ({ item: k.slice(3), amount: num(v[k]), period: 'MONTH' as IncomePeriod })),
+  ].filter(l => l.amount > 0);
   // Daily sales: working days in the form are per month, the server wants them per year.
   const days = Math.min(366, Math.round(num(v.workingDays) * 12));
   if (a.category === 'trading' && num(v.dailySales) > 0) {
-    lines.unshift({ item: 'SALES', amount: num(v.dailySales), period: 'DAY', timesPerYear: days || 312, marginPct: num(v.margin) || undefined });
+    lines.unshift({ item: 'SALES', amount: num(v.dailySales), period: 'DAY', timesPerYear: days, marginPct: num(v.margin) || undefined });
   }
   if (a.category === 'service' && num(v.dailyEarnings) > 0) {
-    lines.unshift({ item: 'SALES', amount: num(v.dailyEarnings), period: 'DAY', timesPerYear: days || 288 });
+    lines.unshift({ item: 'SALES', amount: num(v.dailyEarnings), period: 'DAY', timesPerYear: days });
   }
   const land = num(v.land);
   return {
     category: CATEGORY_NAME[a.category],
-    activityType: ACTIVITY_TYPE[a.details.type] ?? DEFAULT_TYPE[a.category],
-    yearsInActivity: int(a.details.years, 0, 60),
-    placeOfBusiness: PLACE[a.details.place] ?? 'HOME',
-    workers: int(a.details.workers, 1, 50) ?? 1,
-    seasonality: SEASONALITY[a.details.seasonality] ?? 'STEADY',
+    activityType: a.details.type,
+    ...visibleBody(
+      { yearsInActivity: int(a.details.years, 0, 60), placeOfBusiness: a.details.place, workers: int(a.details.workers, 1, 50), seasonality: a.details.seasonality },
+      rules,
+    ),
     ...(a.category === 'agriculture' && land >= 0.1 ? { landAcres: Math.min(50, land) } : {}),
     lines: merge(lines),
   };
 };
 
-const codes = (values: Values, map: Record<string, string>) =>
-  Object.fromEntries(Object.entries(map).map(([key, code]) => [code, num(values[key])]).filter(([, n]) => (n as number) > 0));
+const amounts = (values: Values) => Object.fromEntries(Object.entries(values).map(([code, v]) => [code, num(v)] as const).filter(([, n]) => n > 0));
 
-/** 18 body from the form. */
-export const toIncomeBody = (activities: Activity[], otherIncome: Values, household: Values, notInBureau: string): IncomeBody => ({
-  activities: activities.map(activityToApi),
-  otherIncome: codes(otherIncome, OTHER_INCOME_CODE),
-  householdExpenses: codes(household, HOUSEHOLD_CODE),
+/** 18 body from the form: blank amounts, blank optional details and hidden ones are left out. */
+export const toIncomeBody = (activities: Activity[], otherIncome: Values, household: Values, notInBureau: string, rules: FieldRules): IncomeBody => ({
+  activities: activities.map(a => activityToApi(a, rules)),
+  otherIncome: amounts(otherIncome),
+  householdExpenses: amounts(household),
   declaredOtherEmi: num(notInBureau),
 });
 
-const back = (map: Record<string, string>, saved: Record<string, number> | undefined): Values =>
-  Object.fromEntries(Object.entries(map).map(([key, code]) => [key, String(saved?.[code] ?? 0)]));
+const DETAIL_OF: Record<string, DetailKey> = { activityType: 'type', placeOfBusiness: 'place', yearsInActivity: 'years', workers: 'workers', seasonality: 'seasonality' };
+
+/**
+ * 18 VALIDATION `fields` (flat keys) -> the form: which activity, and the message under its line or detail.
+ * "activities.0.lines.2.amount" counts the lines of the body that was sent.
+ */
+export const incomeFieldErrors = (fields: Record<string, string>, body: IncomeBody, activities: Activity[]) => {
+  const out = { activities: {} as Record<number, Record<string, string>>, codes: {} as Record<string, string> };
+  Object.entries(fields).forEach(([field, message]) => {
+    const [group, at, name, line] = field.split('.');
+    if (group !== 'activities') {
+      if (at) out.codes[at] = message;
+      return;
+    }
+    const a = activities[Number(at)];
+    const item = line !== undefined ? body.activities[Number(at)]?.lines[Number(line)] : undefined;
+    if (!a) return;
+    const key = item
+      ? item.item === 'SALES' && item.period === 'DAY'
+        ? a.category === 'trading' ? 'dailySales' : 'dailyEarnings'
+        : Object.entries(LINES[a.category]).find(([k, m]) => m.item === item.item && m.period === item.period && num(a.values[k]) > 0)?.[0] ??
+          Object.keys(a.values).find(k => k.slice(3) === item.item)
+      : DETAIL_OF[name];
+    if (key) out.activities[a.id] = { ...out.activities[a.id], [key]: message };
+  });
+  return out;
+};
+
+const back = (saved: Record<string, number> | undefined): Values => Object.fromEntries(Object.entries(saved ?? {}).map(([code, n]) => [code, String(n)]));
 
 const categoryOf = (name: string): Category =>
   (Object.keys(CATEGORY_NAME) as Category[]).find(c => CATEGORY_NAME[c] === name) ?? 'agriculture';
 
-/** The saved assessment (17) back into the form. Lossy where two form keys share a code: the first key gets it. */
-export const fromIncomeAssessment = (saved: IncomeAssessment) => {
+const PER_YEAR: Record<IncomePeriod, number> = { DAY: 312, WEEK: 52, MONTH: 12, SEASON: 1, YEAR: 1 };
+
+/** The saved assessment (17) back into the form. Two form keys on one code: the first gets the sum, so the totals stay. */
+export const fromIncomeAssessment = (saved: IncomeAssessment, lookups: IncomeLookups) => {
   const activities: Activity[] = saved.activities.map((a, i) => {
     const category = categoryOf(a.category);
-    const d = CATEGORIES[category].defaults;
-    const values: Values = Object.fromEntries(Object.keys(d.values).map(k => [k, '0']));
-    const used = new Set<string>();
-    a.lines.forEach(l => {
-      if (l.item === 'SALES' && l.period === 'DAY') {
+    const values: Values = {};
+    a.lines.forEach((l: IncomeLine & { monthly?: number }) => {
+      const period = l.period ?? 'MONTH';
+      if (l.item === 'SALES' && period === 'DAY' && (category === 'trading' || category === 'service')) {
         values[category === 'trading' ? 'dailySales' : 'dailyEarnings'] = String(l.amount);
         if (l.timesPerYear) values.workingDays = String(Math.round(l.timesPerYear / 12));
-        if (l.marginPct) values.margin = String(l.marginPct);
+        if (category === 'trading') values.margin = String(l.marginPct ?? 100);
         return;
       }
-      const key = Object.entries(LINES[category]).find(([k, m]) => !used.has(k) && m.item === l.item && m.period === (l.period ?? 'MONTH'))?.[0];
-      if (key) {
-        used.add(key);
-        values[key] = String(l.amount);
+      const [key, m] = Object.entries(LINES[category]).find(([k, x]) => !(k in values) && x.item === l.item && x.period === period) ?? [];
+      if (key && m) values[key] = String(Math.round((l.amount * (l.timesPerYear ?? 1)) / (m.timesPerYear ?? l.timesPerYear ?? 1)));
+      // No such line in this form (another period, or a code new on the panel): kept as its monthly figure.
+      else {
+        const monthly = l.monthly ?? (l.amount * (l.timesPerYear ?? PER_YEAR[period]) * (l.marginPct ?? 100)) / 1200;
+        const extra = extraKey(l.item, lookups);
+        values[extra] = String(num(values[extra]) + Math.round(monthly));
       }
     });
     if (a.landAcres) values.land = String(a.landAcres);
-    const typeLabel = Object.entries(ACTIVITY_TYPE).find(([label, code]) => code === a.activityType && CATEGORIES[category].options.type.includes(label))?.[0];
     return {
       id: i + 1,
       category,
-      // The server keeps no business photo: an assessment saved before counts as photographed.
-      photo: true,
       details: {
-        ...d.details,
-        type: typeLabel ?? d.details.type,
-        years: a.yearsInActivity != null ? String(a.yearsInActivity) : d.details.years,
-        workers: a.workers != null ? String(a.workers) : d.details.workers,
+        type: a.activityType,
+        place: a.placeOfBusiness ?? '',
+        seasonality: a.seasonality ?? '',
+        years: a.yearsInActivity != null ? String(a.yearsInActivity) : '',
+        workers: a.workers != null ? String(a.workers) : '',
       },
       values,
     };
   });
-  return {
-    activities,
-    otherIncome: back(OTHER_INCOME_CODE, saved.otherIncome),
-    household: back(HOUSEHOLD_CODE, saved.householdExpenses),
-    notInBureau: String(saved.declaredOtherEmi ?? 0),
-  };
+  return { activities, otherIncome: back(saved.otherIncome), household: back(saved.householdExpenses), notInBureau: String(saved.declaredOtherEmi || '') };
 };
+
+/** A new customer's form: one blank activity. */
+export const blankForm = () => ({
+  activities: [{ id: 1, category: 'agriculture', details: BLANK_DETAILS, values: {} } as Activity],
+  otherIncome: {} as Values,
+  household: {} as Values,
+  notInBureau: '',
+});
 
 /** Bureau of 17 as the form's table row. */
 export const bureauRows = (bureau: BureauSummary | null | undefined): BureauRow[] => [
@@ -229,9 +235,11 @@ export const fromServerResult = (res: IncomeResult, local: Assessment, activitie
   existingEmi: (res.existingObligationMonthly ?? 0) + (res.declaredOtherEmi ?? 0),
   surplus: res.monthlySurplus,
   annualIncome: res.annualHouseholdIncome ?? res.householdIncomeMonthly * 12,
+  incomeCap: res.incomeCap ?? local.incomeCap,
   incomeOk: res.incomeCapOk ?? true,
   newEmi: 0,
   obligationPct: res.obligationRatioPercent ?? local.obligationPct,
+  obligationCap: res.obligationCapPercent ?? local.obligationCap,
   obligationOk: res.obligationCapOk ?? true,
   maxEmi: res.maxAffordableInstalment,
   eligibleLoan: res.eligibleLoanAmount,

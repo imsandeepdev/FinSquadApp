@@ -10,11 +10,13 @@ interface Props {
   optional?: boolean;
   /** Children are AppDropdown / AppDatePicker (they carry their own top margin). */
   pullUp?: boolean;
+  /** Server message of this field (VALIDATION `fields`). */
+  error?: string;
   children: React.ReactNode;
 }
 
 /** Label with the red asterisk for controls that have none of their own (dropdown, date, stepper, chips). */
-const FormField: React.FC<Props> = ({ label, required, optional, pullUp, children }) => {
+const FormField: React.FC<Props> = ({ label, required, optional, pullUp, error, children }) => {
   const { theme: { themeColor: c } } = useTheme();
   const s = getStyles(c);
   return (
@@ -25,6 +27,7 @@ const FormField: React.FC<Props> = ({ label, required, optional, pullUp, childre
         {optional ? <AppText variant="xs" tone="subtle">{'   Optional'}</AppText> : null}
       </AppText>
       <View style={pullUp && s.pullUp}>{children}</View>
+      {error ? <AppText variant="xs" tone="danger" style={s.error}>{error}</AppText> : null}
     </View>
   );
 };

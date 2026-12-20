@@ -13,6 +13,7 @@ export const getStyles = (c: ThemeColorType) =>
     pullUp: { marginTop: -rs(12) },
     note: { flexDirection: 'row', alignItems: 'center', gap: rs(6), marginTop: rs(8) },
     noteText: { flex: 1 },
+    error: { marginTop: rs(4) },
   });
 
 export const layout = StyleSheet.create({

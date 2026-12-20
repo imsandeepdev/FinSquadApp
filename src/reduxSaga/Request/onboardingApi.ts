@@ -11,6 +11,7 @@ import {
   CreateCustomerResponse,
   CustomerFile,
   DocumentType,
+  DocumentUploadArgs,
   KycIdsBody,
   KycIdsResponse,
   LivePhotoBody,
@@ -37,7 +38,7 @@ export const onboardingApi = {
   /** The whole customer file: where to resume. */
   getCustomer: (id: number) => apiRequest<CustomerFile>({ url: ENDPOINTS.CUSTOMER(id) }),
 
-  /** Fix the NEW_CUSTOMER form (pen icon). Response shape is not documented: may not be the file. */
+  /** Fix the NEW_CUSTOMER form (pen icon). Answers the customer file. */
   updateCustomer: (id: number, body: UpdateCustomerBody) =>
     apiRequest<CustomerFile | null>({ url: ENDPOINTS.CUSTOMER(id), method: 'PATCH', body }),
 
@@ -77,16 +78,16 @@ export const onboardingApi = {
   saveKycIds: (id: number, body: KycIdsBody) =>
     apiRequest<KycIdsResponse>({ url: ENDPOINTS.KYC_IDS(id), method: 'PUT', body }),
 
-  /** 15. One call per photo; uploading again replaces the old one. */
-  uploadDocument: (id: number, type: DocumentType, file: UploadFile) =>
+  /** 15. One call per photo; uploading again replaces a copy nobody reviewed. latitude / longitude for a geoTagged document. */
+  uploadDocument: (id: number, { type, file, latitude, longitude }: DocumentUploadArgs) =>
     apiRequest<CustomerFile>({
       url: ENDPOINTS.DOCUMENT(id, type),
       method: 'POST',
-      body: fileForm(file),
+      body: fileForm(file, { latitude, longitude }),
       timeoutMs: UPLOAD_TIMEOUT_MS,
     }),
 
-  /** Remove a photo. Response shape is not documented. */
+  /** Remove a photo nobody reviewed. Answers the customer file. */
   deleteDocument: (id: number, type: DocumentType) =>
     apiRequest<CustomerFile | null>({ url: ENDPOINTS.DOCUMENT(id, type), method: 'DELETE' }),
 

@@ -12,6 +12,8 @@ export const authRequests = {
   fetchMe: apiAction<void, MeResponse>('auth/fetchMe'),
   /** Splash: load the saved token and, if there is one, check it with /mobile/me. */
   restoreSession: apiAction<void, MeResponse | null>('auth/restoreSession'),
+  /** The notification token changed (call it from the messaging library's token listener). */
+  registerPushToken: apiAction<string, { updated: boolean }>('auth/registerPushToken'),
   /** More > Logout. */
   logout: apiAction<void, unknown>('auth/logout'),
 };

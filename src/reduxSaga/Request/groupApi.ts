@@ -7,6 +7,7 @@ import {
   CgtResponse,
   CreateGroupBody,
   Group,
+  GroupListItem,
   GrtRequestBody,
   PledgeBody,
   UpdateGroupBody,
@@ -15,7 +16,7 @@ import { apiRequest } from '.';
 
 export const groupApi = {
   /** 27. */
-  getCenterGroups: (centerId: number) => apiRequest<ListResponse<Group>>({ url: ENDPOINTS.CENTER_GROUPS(centerId) }),
+  getCenterGroups: (centerId: number) => apiRequest<ListResponse<GroupListItem>>({ url: ENDPOINTS.CENTER_GROUPS(centerId) }),
 
   /** 28. Then add members with 31. */
   createGroup: (centerId: number, body: CreateGroupBody) =>

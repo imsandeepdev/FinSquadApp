@@ -8,6 +8,7 @@ import { bandOf } from '../../../../components/Gauge';
 import { ListRowProps } from '../../../../components/ListRow';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
+import { nextTarget, withCreditTeam } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { STAGES, TABS, TOTAL_STAGES, goToTab, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
@@ -72,11 +73,14 @@ const ApplicationHubScreen = () => {
     onPress: () => (r.state === 'locked' ? locked(r) : go(r)),
   });
 
+  // With the credit team or decided: the status screen shows it.
+  const credit = withCreditTeam(file);
   const actions: ActionBarAction[] = hub.next
     ? [{ label: hub.next.label, icon: hub.next.icon, onPress: () => go(hub.next!) }]
+    : credit
+    ? [{ label: 'See the decision', icon: 'arrowRight', onPress: () => go(nextTarget(file)) }]
     : [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }];
-  const submitted = application?.status === 'Submitted';
-  const stopped = !hub.next && !submitted;
+  const stopped = !hub.next && !credit;
 
   return (
     <ScreenLayout
@@ -129,8 +133,13 @@ const ApplicationHubScreen = () => {
           description={hub.next.description}
           progress={{ done, total: MY_STEPS, label: `${done} of ${MY_STEPS} steps done` }}
         />
-      ) : submitted ? (
-        <NextStepCard state="waiting" who="Credit team" title="Sent to credit" description="The credit team reviews and sanctions the loan." />
+      ) : credit ? (
+        <NextStepCard
+          state={file.decision ? 'done' : 'waiting'}
+          who="Credit team"
+          title={file.decision ? 'Credit has decided' : 'Sent to credit'}
+          description={file.decision?.reason ?? 'The credit team reviews and sanctions the loan.'}
+        />
       ) : stopped ? (
         <Callout tone="danger" icon="xOct" title="This application cannot go ahead" description={file.creditCheck?.description ?? 'Open the customer to see why.'} />
       ) : null}

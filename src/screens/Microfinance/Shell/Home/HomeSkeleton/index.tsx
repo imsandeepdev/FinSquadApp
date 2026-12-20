@@ -9,7 +9,7 @@ const HomeSkeleton = () => (
     <View style={styles.row}>
       {[0, 1, 2, 3].map(i => (
         <View key={i} style={styles.tile}>
-          <Skeleton height={88} radius={12} />
+          <Skeleton height={96} radius={16} />
         </View>
       ))}
     </View>

@@ -7,13 +7,15 @@ import {
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { hasCode, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
+import { fromApiDate, hasCode, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
+import { meetingLine } from '../../../../reduxSaga/Helper/groupHelper';
+import { applicationLocked } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { centerRequests } from '../../../../reduxSaga/Slice/centerSlice';
 import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
 import FileGate from '../../Onboarding/FileGate';
-import { useApiError } from '../../Onboarding/useOnboarding';
+import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useCenterApi } from '../../useStageApi';
 import MapPreview from '../MapPreview';
 import { getStyles } from './styles';
@@ -31,16 +33,17 @@ const GROUP_TONE: Record<string, 'success' | 'warning' | 'info' | 'danger' | 'ne
 
 /**
  * Center detail (route param `centerId`): GET /centers/:id (24) and its groups (27).
- * With the open customer at the center step, the primary chooses this center for her loan (PUT /customers/:id/center, 26);
+ * Opened to choose (`pick`), the primary chooses this center for the open customer's loan (PUT /customers/:id/center, 26);
  * once her loan is in this center, it creates (or opens) her group.
  */
 const ApiCenterDetail = () => {
   const navigation = useNavigation<any>();
-  const centerId: number = useRoute<any>().params?.centerId;
+  const { centerId, pick } = useRoute<any>().params as { centerId: number; pick?: boolean };
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const toast = useToast();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, center: state, call } = useCenterApi();
   const groups = useAppSelector(st => st.group.byCenter[centerId] ?? NO_GROUPS);
   const read = call('fetchCenter');
@@ -60,17 +63,17 @@ const ApiCenterDetail = () => {
   }
 
   const customer = file?.customer;
-  const atCenterStep = file?.nextAction?.screen === 'CENTER';
   const inThisCenter = file?.center?.id === centerId;
+  const choosing = !!pick && !!file?.loanApplication && !inThisCenter && !file.group && !applicationLocked(file);
   const atGroupStep = inThisCenter && file?.nextAction?.screen === 'GROUP';
   const frequencyClash = hasCode(assigning.error, 'FREQUENCY_MISMATCH') ? assigning.error : null;
 
   const choose = () =>
     dispatch(
       centerRequests.assignCenter(centerId, {
-        onSuccess: () => {
+        onSuccess: res => {
           toast.show(`${customer?.name} joins ${center.name}`);
-          navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true });
+          openNext(res);
         },
         onError: (e: ApiError) => {
           // A frequency clash shows its own callout with the way out.
@@ -82,7 +85,7 @@ const ApiCenterDetail = () => {
 
   let actions: ActionBarAction[];
   let next: string | undefined;
-  if (atCenterStep && customer) {
+  if (choosing && customer) {
     actions = [{ label: `Choose for ${customer.name.split(' ')[0]}`, icon: 'check', onPress: choose, loading: assigning.loading, disabled: center.status === 'Inactive' }];
     next = 'Group formation in this center';
   } else {
@@ -96,10 +99,10 @@ const ApiCenterDetail = () => {
       subtitle={`${center.code} · ${center.village?.name ?? ''} · ${center.status}`}
       headerRight={[{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.CENTER_FORM, { centerId }) }]}
       footer={<ActionBar next={next} actions={actions} />}>
-      {atCenterStep && customer ? (
+      {choosing && customer ? (
         <NextStepCard
           title={`Choose this center for ${customer.name}`}
-          description={`Meets ${center.schedule}. Her loan must repay at the same frequency.`}
+          description={`Meets ${meetingLine(center)}. Her loan must repay at the same frequency.`}
         />
       ) : atGroupStep ? (
         <NextStepCard title="Next: her group" description="Create a group in this center, or open one that is still forming, and add her." />
@@ -124,7 +127,7 @@ const ApiCenterDetail = () => {
             <AppIcon name="calendar" size={20} color={themeColor.primaryLightText} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText variant="sm" bold>{center.schedule}</AppText>
+            <AppText variant="sm" bold>{meetingLine(center)}</AppText>
             <AppText variant="xs" tone="muted">{[center.meetingPlace, center.landmark].filter(Boolean).join(' · ')}</AppText>
           </View>
         </View>
@@ -133,7 +136,7 @@ const ApiCenterDetail = () => {
             <View style={s.next}>
               <AppText variant="caps" tone="muted">Next meeting</AppText>
               <StatusChip
-                label={`${center.nextMeeting.movedFrom ? `${center.nextMeeting.movedFrom} → ` : ''}${center.nextMeeting.date} · ${center.nextMeeting.time}`}
+                label={`${center.nextMeeting.movedFrom ? `${fromApiDate(center.nextMeeting.movedFrom)} → ` : ''}${fromApiDate(center.nextMeeting.date)} · ${center.nextMeeting.time}`}
                 tone={center.nextMeeting.movedFrom ? 'warning' : 'info'}
                 icon="calendar"
                 keepCase
@@ -153,16 +156,26 @@ const ApiCenterDetail = () => {
           />
         </Card>
       ) : null}
+      {center.leader ? (
+        <Card padded={false}>
+          <ListRow leading={<Avatar name={center.leader.name} size={36} />} title={center.leader.name} subtitle="Center leader" />
+        </Card>
+      ) : null}
       {center.farFromBranch ? <Callout tone="neutral" icon="info" description="More than 25 km from the branch." /> : null}
 
-      <SectionCard title={`Groups · ${groups.length}`} icon="users" titleStyle="bold" flush>
+      <SectionCard
+        title={`Groups · ${groups.length}${center.targetGroups ? ` of ${center.targetGroups}` : ''}`}
+        icon="users"
+        titleStyle="bold"
+        meta={center.activeGroupCount ? `${center.activeGroupCount} active` : undefined}
+        flush>
         {groups.length ? (
           groups.map((g, i) => (
             <ListRow
               key={g.id}
               divider={i > 0}
               title={g.name}
-              subtitle={`${g.code ? `${g.code} · ` : ''}${g.size?.members ?? g.members?.length ?? 0} members · ${g.statusText ?? g.status}`}
+              subtitle={`${g.code ? `${g.code} · ` : ''}${g.memberCount} members · ${g.statusText ?? g.status}`}
               icon="users"
               right={<StatusChip label={g.status} tone={GROUP_TONE[g.status] ?? 'neutral'} size="sm" />}
               onPress={() => navigation.navigate(MFI_ROUTES.GROUP, { groupId: g.id })}

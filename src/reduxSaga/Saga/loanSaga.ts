@@ -1,5 +1,6 @@
 import { PayloadAction } from '@reduxjs/toolkit';
 import { call, put, select, takeEvery, takeLatest, takeLeading } from 'redux-saga/effects';
+import { isSessionError } from '../Helper/apiHelper';
 import { missingLoanConsents } from '../Helper/loanHelper';
 import { loanApi } from '../Request/loanApi';
 import { loanActions, LoanApiKey, loanRequests } from '../Slice/loanSlice';
@@ -20,8 +21,9 @@ import {
   IncomeView,
 } from '../TypeRequest/loanTypes';
 import { CustomerFile } from '../TypeRequest/onboardingTypes';
+import { spotIfKnown } from '../../utils/location';
 import { clientError, runApi } from './apiSaga';
-import { customerId } from './onboardingSaga';
+import { customerId, refreshStaleFile } from './onboardingSaga';
 
 function* fetchIncome(action: ApiRequestAction<void, IncomeView>) {
   yield* runApi(loanActions, 'fetchIncome', action.meta, function* () {
@@ -60,7 +62,7 @@ function* saveApplication(action: ApiRequestAction<ApplicationBody, ApplicationS
     const id: number = yield* customerId();
     const res: ApplicationSaveResponse = yield call(loanApi.saveApplication, id, action.payload);
     yield put(onboardingActions.fileLoaded(res));
-    yield put(loanActions.applicationSaved({ customerId: id, form: action.payload, quote: res.quote ?? null, flags: res.flags ?? [] }));
+    yield put(loanActions.applicationSaved({ customerId: id, quote: res.quote ?? null, flags: res.flags ?? [] }));
     return res;
   });
 }
@@ -97,7 +99,8 @@ function* confirmLoan(action: ApiRequestAction<ConfirmBody, ConfirmResponse>) {
       throw clientError('CONSENT_REQUIRED', 'Tick every consent first.');
     }
     if (!action.payload.signatures?.borrower?.image) throw clientError('VALIDATION', 'The borrower must sign first.');
-    const res: ConfirmResponse = yield call(loanApi.confirm, id, action.payload);
+    const spot: Awaited<ReturnType<typeof spotIfKnown>> = yield call(spotIfKnown);
+    const res: ConfirmResponse = yield call(loanApi.confirm, id, { ...spot, ...action.payload });
     yield put(onboardingActions.fileLoaded(res));
     yield put(loanActions.confirmationClosed());
     return res;
@@ -118,14 +121,13 @@ function* declineLoan(action: ApiRequestAction<DeclineBody, CustomerFile>) {
 
 /**
  * Errors that mean the screen's data is out of date: read it again so the agent sees the current state.
- * CONSENT_VERSION_STALE / STATE_CHANGED on 38 -> 36; STATE_CHANGED on 20 -> 19.
+ * Any refusal of 37 / 38 -> 36 (a new blocker, new terms or new consent texts); 20 refused -> 19 (the scheme's settings may have changed).
  */
 function* refreshStale({ payload }: PayloadAction<{ key: LoanApiKey; error: ApiError }>) {
   const { key, error } = payload;
-  if (key === 'confirmLoan' && (error.code === 'CONSENT_VERSION_STALE' || error.code === 'STATE_CHANGED')) {
-    yield put(loanRequests.fetchConfirmation());
-  }
-  if (key === 'saveApplication' && error.code === 'STATE_CHANGED') yield put(loanRequests.fetchApplication());
+  if (error.status === 0 || isSessionError(error)) return;
+  if (key === 'confirmLoan' || key === 'sendConfirmationOtp') yield put(loanRequests.fetchConfirmation());
+  if (key === 'saveApplication') yield put(loanRequests.fetchApplication());
 }
 
 export default function* loanSaga() {
@@ -139,4 +141,5 @@ export default function* loanSaga() {
   yield takeLeading(loanRequests.confirmLoan.type, confirmLoan);
   yield takeLeading(loanRequests.declineLoan.type, declineLoan);
   yield takeEvery(loanActions.apiFail.type, refreshStale);
+  yield takeEvery(loanActions.apiFail.type, refreshStaleFile);
 }

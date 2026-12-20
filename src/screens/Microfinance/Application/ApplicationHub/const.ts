@@ -1,7 +1,7 @@
 import { IconName } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR } from '../../../../utils/format';
-import { routeForScreen } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { nextTarget } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { CustomerFile, OnboardingStep } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
 import { STAGES, STEP } from '../../const';
 
@@ -134,8 +134,7 @@ export const hubOf = (file: CustomerFile): Hub => {
   const icon: Record<number, IconName> = {
     [STEP.income]: 'trending', [STEP.apply]: 'file', [STEP.center]: 'mapPin', [STEP.group]: 'users', [STEP.confirm]: 'pen',
   };
-  // The server's next screen; center / group open the rows' own routes (they need the center or group id).
-  const target = current && (current.step === STEP.center || current.step === STEP.group) ? current : null;
+  const target = nextTarget(file);
   return {
     step,
     rows,
@@ -145,8 +144,8 @@ export const hubOf = (file: CustomerFile): Hub => {
           description: na.hint ?? STAGES[step - 1]?.blurb ?? '',
           label: na.text,
           icon: icon[step] ?? 'arrowRight',
-          route: target ? target.route : routeForScreen(na.screen),
-          params: target?.params,
+          route: target.route,
+          params: target.params,
         }
       : null,
   };

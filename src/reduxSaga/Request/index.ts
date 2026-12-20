@@ -1,5 +1,5 @@
 /** The one function every API call goes through. Resolves with the parsed body or throws an ApiError. */
-import { API_TIMEOUT_MS, BASE_URL, getAuthToken } from '../Config';
+import { API_TIMEOUT_MS, BASE_URL, DEMO_GATE_URL, getAuthToken } from '../Config';
 import { errorFromResponse } from '../Helper/apiHelper';
 import { ApiError, ApiRequestConfig, QueryParams } from '../TypeRequest';
 
@@ -38,21 +38,32 @@ export async function apiRequest<T = unknown>({
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+  const send = () =>
+    fetch(buildUrl(url, params), {
+      method,
+      headers: {
+        Accept: 'application/json',
+        // Photo APIs: FormData sets its own multipart boundary, so no Content-Type here.
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+      signal: controller.signal,
+    });
+
   try {
     let res: Response;
+    let data: unknown;
     try {
-      res = await fetch(buildUrl(url, params), {
-        method,
-        headers: {
-          Accept: 'application/json',
-          // Photo APIs: FormData sets its own multipart boundary, so no Content-Type here.
-          ...(isForm ? {} : { 'Content-Type': 'application/json' }),
-          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
-          ...headers,
-        },
-        body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
-        signal: controller.signal,
-      });
+      res = await send();
+      data = await parseBody(res);
+      // The demo gate answers in plain text (the API always sends JSON), before the API runs: a retry never saves twice.
+      if (DEMO_GATE_URL && res.status === 403 && typeof data === 'string') {
+        await fetch(DEMO_GATE_URL, { signal: controller.signal });
+        res = await send();
+        data = await parseBody(res);
+      }
     } catch (e) {
       const timedOut = (e as Error)?.name === 'AbortError';
       throw {
@@ -62,7 +73,6 @@ export async function apiRequest<T = unknown>({
       } as ApiError;
     }
 
-    const data = await parseBody(res);
     if (!res.ok) throw errorFromResponse(res.status, data);
     return data as T;
   } finally {

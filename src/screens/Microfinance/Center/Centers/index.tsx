@@ -94,7 +94,7 @@ const CentersScreen = () => {
         }
         renderItem={({ item, index }) => (
           <Reveal index={index}>
-            <CenterCard center={item} onPress={() => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId: item.id, ...params })} />
+            <CenterCard center={item} loanFrequency={pick ? file?.loanApplication?.frequency : undefined} onPress={() => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId: item.id, ...params })} />
           </Reveal>
         )}
       />

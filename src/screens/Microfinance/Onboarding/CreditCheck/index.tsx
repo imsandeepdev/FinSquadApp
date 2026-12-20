@@ -5,24 +5,25 @@ import {
   ActionBar, AppIcon, AppText, Callout, Card, Gauge, Reveal, ScreenLayout, SectionCard, SkeletonList, StatusChip,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { MFI_ROUTES } from '../../../../utils/const';
 import { creditCheckDone, creditCheckFailed, routeForError } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
-import { STEP, TABS, goToTab } from '../../const';
+import { TABS, goToTab } from '../../const';
 import { stepSubtitle } from '../const';
 import FileGate from '../FileGate';
 import OnboardingSteps from '../OnboardingSteps';
-import { useOnboarding } from '../useOnboarding';
+import { useOnboarding, useOpenNext } from '../useOnboarding';
 import Stats from './Stats';
 import { styles } from './styles';
 
 /**
  * CREDIT_CHECK (API 16). Runs on open unless the file already has a result. Not eligible still answers 200:
  * creditCheck.eligible false with a title / description, and no next action. Eligible opens a Draft application.
+ * With a result on file it only runs again when the agent asks: the report is older than 30 days, or a new loan after a cancelled one.
  */
 const CreditCheckScreen = () => {
   const navigation = useNavigation<any>();
   const { theme: { themeColor: c } } = useTheme();
+  const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const check = call('runCreditCheck');
   // A stored `Failed` (bureau down earlier) has no figures: it counts as not run yet.
@@ -79,6 +80,8 @@ const CreditCheckScreen = () => {
   }
 
   const eligible = !creditCheckFailed(file);
+  // The server asks for the check again although there is a result: an old report, or a new loan.
+  const again = !!result.expired || file.nextAction?.screen === 'CREDIT_CHECK';
   const tone = eligible ? 'success' : 'danger';
   const hint = (
     <View style={styles.hint}>
@@ -106,23 +109,25 @@ const CreditCheckScreen = () => {
       banner={<OnboardingSteps current={eligible ? 6 : 4} failed={!eligible} />}
       footer={
         <ActionBar
-          next={eligible ? `Step ${STEP.income} of 10 · Income assessment` : undefined}
+          next={eligible && !again ? file.nextAction?.text : undefined}
           hint={hint}
           actions={
             eligible && file.nextAction
               ? [
                   { label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) },
-                  {
-                    label: 'Continue to application',
-                    icon: 'arrowRight',
-                    // Loan stages (income onwards) run from the application hub, whose primary is the file's nextAction.
-                    onPress: () => navigation.navigate(MFI_ROUTES.APPLICATION_HUB),
-                  },
+                  again
+                    ? { label: result.expired ? 'Run credit check again' : 'Start a new loan', icon: 'refresh', loading: check.loading, onPress: run }
+                    : { label: 'Continue to application', icon: 'arrowRight', onPress: () => openNext(file) },
                 ]
               : [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }]
           }
         />
       }>
+      {check.error && !check.loading ? (
+        <Callout tone={check.error.status === 0 || check.error.status >= 500 ? 'warning' : 'danger'} icon="alert" title="Credit check did not run" description={check.error.message} />
+      ) : result.expired ? (
+        <Callout tone="warning" icon="clock" title="This report is older than 30 days" description="Run the credit check again. The household income may then have to be saved again." />
+      ) : null}
       <Card>
         <Gauge score={result.score} />
       </Card>

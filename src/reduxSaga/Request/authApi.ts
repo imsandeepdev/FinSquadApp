@@ -1,6 +1,6 @@
 /** Auth API calls: 1 login, password change, 2 profile, logout. */
 import { ENDPOINTS } from '../Config';
-import { ChangePasswordBody, LoginBody, LoginResponse, MeResponse } from '../TypeRequest/authTypes';
+import { ChangePasswordBody, LoginBody, LoginResponse, MeResponse, PushTokenBody } from '../TypeRequest/authTypes';
 import { apiRequest } from '.';
 
 export const authApi = {
@@ -13,6 +13,9 @@ export const authApi = {
 
   /** 2. App reopened with a saved token. */
   me: () => apiRequest<MeResponse>({ url: ENDPOINTS.ME }),
+
+  /** The phone got a new notification token: kept on this login's session. */
+  pushToken: (body: PushTokenBody) => apiRequest<{ updated: boolean }>({ url: ENDPOINTS.PUSH_TOKEN, method: 'PUT', body }),
 
   logout: () => apiRequest<unknown>({ url: ENDPOINTS.LOGOUT, method: 'POST' }),
 };

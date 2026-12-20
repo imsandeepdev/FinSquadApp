@@ -21,7 +21,7 @@ export interface GroupCheck {
   key: CheckKey;
   label: string;
   status: CheckStatus;
-  detail: string;
+  detail: string | null;
 }
 
 export interface CgtTopic {
@@ -64,6 +64,9 @@ export interface Group {
   nextAction: { key: GroupNextKey; text: string; waitingOn?: string };
 }
 
+/** 27: a group in its center's list; the full group is 29. */
+export type GroupListItem = Pick<Group, 'id' | 'code' | 'name' | 'status' | 'statusText'> & { memberCount: number };
+
 /** 28. */
 export interface CreateGroupBody {
   name: string;
@@ -77,7 +80,7 @@ export interface UpdateGroupBody {
   noRelativesAttested?: boolean;
 }
 
-/** 31. 4-10 members; any problem refuses the whole call (details.members). */
+/** 31. 4-10 members; any problem refuses the whole call (`members`). */
 export interface AddMembersBody {
   customerIds: number[];
 }

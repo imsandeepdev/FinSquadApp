@@ -8,13 +8,13 @@ export type Section = 'activity' | 'expenses' | 'household' | 'result';
 /** Raw digits as typed ("18000", "0.5"); amounts are formatted only for display. */
 export type Values = Record<string, string>;
 
+/** type, seasonality and place are lookups.income codes; blank = not told. */
 export interface Details {
   type: string;
   seasonality: string;
-  product: string;
+  place: string;
   years: string;
   workers: string;
-  place: string;
 }
 export type DetailKey = keyof Details;
 
@@ -22,9 +22,8 @@ export interface Activity {
   id: number;
   category: Category;
   details: Details;
+  /** By form line key; a lookup code the form has no line for sits under "in:CODE" / "ex:CODE" (monthly). */
   values: Values;
-  /** Geo-tagged business photo taken. */
-  photo: boolean;
 }
 export type Draft = Pick<Activity, 'details' | 'values'>;
 
@@ -47,14 +46,10 @@ export interface CategoryConfig {
   icon: IconName;
   /** Income card on the activity page. */
   card: { title: string; icon: IconName; meta: string };
-  /** Rows of Business details fields. */
-  rows: DetailKey[][];
-  options: { type: string[]; seasonality: string[]; place: string[] };
   incomeLines: LineDef[];
   expenseLines: LineDef[];
   /** Expenses sit in the same card as the income (all but agriculture). */
   expensesOnActivity: boolean;
-  defaults: Draft;
 }
 
 export interface BureauRow {
@@ -92,9 +87,13 @@ export interface Assessment {
   existingEmi: number;
   surplus: number;
   annualIncome: number;
+  /** Yearly household income limit. */
+  incomeCap: number;
   incomeOk: boolean;
   newEmi: number;
   obligationPct: number;
+  /** All EMIs as a share of the household income, at most. */
+  obligationCap: number;
   obligationOk: boolean;
   maxEmi: number;
   /** What limits the EMI: half the surplus, or the 50 % obligation cap. */

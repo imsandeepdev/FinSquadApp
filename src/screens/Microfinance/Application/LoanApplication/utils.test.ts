@@ -1,4 +1,4 @@
-import { ageOn, amountOptions, buildQuote, dueDates, formatDay, insurancePremium, processingFee } from './utils';
+import { ageOn, amountOptions, buildQuote, dueDates, formatDay, monthlyOf } from './utils';
 
 // The numbers on the mockups (134-142): ₹30,000 · 24 months · 24 % reducing.
 describe('loan quote', () => {
@@ -19,9 +19,10 @@ describe('loan quote', () => {
     expect(rows[23]).toEqual({ n: 24, amount: 1590, principal: 1559, interest: 31, balance: 0 });
   });
 
-  test('fee, insurance and net disbursal', () => {
-    expect([processingFee(30000), insurancePremium(30000)]).toEqual([354, 450]);
-    expect(30000 - 354 - 450).toBe(29196);
+  test("the scheme's own rate, and the monthly figure of an instalment", () => {
+    expect(buildQuote(20000, 24, 'weekly', 24).emi).toBe(243); // API 20 sample
+    expect(monthlyOf(243, 'weekly')).toBe(1053);
+    expect(buildQuote(12000, 12, 'monthly', 0)).toEqual(expect.objectContaining({ emi: 1000, interest: 0 }));
   });
 });
 

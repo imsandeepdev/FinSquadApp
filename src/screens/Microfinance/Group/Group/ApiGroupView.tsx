@@ -5,11 +5,12 @@ import {
   ActionBar, ActionBarAction, AppButton, AppDropdown, AppIcon, AppText, AppTextInput, BottomSheet, Callout, Card, ListRow, NextStepCard,
   ScreenLayout, SectionCard, StatusChip, Toggle,
 } from '../../../../components';
+import { formatDate } from '../../../../components/AppDatePicker';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR } from '../../../../utils/format';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
+import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
 import { canEditMembers, memberProblems, openChecks, waitingOnBranchManager } from '../../../../reduxSaga/Helper/groupHelper';
 import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
@@ -17,7 +18,7 @@ import { ApiError } from '../../../../reduxSaga/TypeRequest';
 import { CheckStatus, GroupMember } from '../../../../reduxSaga/TypeRequest/groupTypes';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
-import { useApiError } from '../../Onboarding/useOnboarding';
+import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useGroupApi } from '../../useStageApi';
 
 const CHECK_TONE: Record<CheckStatus, { tone: 'success' | 'warning' | 'danger' | 'neutral'; icon: 'checkCircle' | 'alert' | 'xCircle' | 'clock' }> = {
@@ -25,6 +26,12 @@ const CHECK_TONE: Record<CheckStatus, { tone: 'success' | 'warning' | 'danger' |
   warning: { tone: 'warning', icon: 'alert' },
   failed: { tone: 'danger', icon: 'xCircle' },
   pending: { tone: 'neutral', icon: 'clock' },
+};
+
+/** "21/12/2026 · 11:00" in the phone's time. */
+const dayAndTime = (iso: string) => {
+  const d = new Date(iso);
+  return `${formatDate(d)} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
 /**
@@ -38,6 +45,7 @@ const ApiGroupView = () => {
   const { theme: { themeColor } } = useTheme();
   const toast = useToast();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, group: state, call } = useGroupApi();
   const read = call('fetchGroup');
   const g = state.group?.id === groupId ? state.group : null;
@@ -105,6 +113,12 @@ const ApiGroupView = () => {
     );
 
   const go = (route: string) => navigation.navigate(route, { groupId });
+  // Her file still says GROUP until it is read again after the Branch Manager passed the GRT.
+  const isMember = !!file && g.members.some(m => m.customerId === file.customer.id);
+  const openMember = (customerId: number) =>
+    dispatch(onboardingRequests.getCustomer(customerId, { onSuccess: res => openNext(res, 'navigate'), onError: onApiError }));
+  // The group may be opened from its center with no customer open: each member's row then leads to her confirmation.
+  const passed = g.nextAction.key === 'done';
   const backToHub = () => navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true });
   let primary: ActionBarAction;
   switch (g.nextAction.key) {
@@ -121,7 +135,7 @@ const ApiGroupView = () => {
       primary = { label: 'Request GRT', icon: 'send', onPress: () => go(MFI_ROUTES.GRT_REQUEST) };
       break;
     case 'done':
-      primary = file ? { label: 'Back to application', onPress: backToHub } : { label: 'Refresh', icon: 'refresh', onPress: load };
+      primary = isMember ? { label: 'Continue to confirmation', icon: 'arrowRight', onPress: () => openMember(file.customer.id) } : { label: 'Refresh', icon: 'refresh', onPress: load };
       break;
     case 'fix_checks':
       primary = { label: 'Refresh checks', icon: 'refresh', onPress: load, loading: read.loading };
@@ -129,18 +143,20 @@ const ApiGroupView = () => {
     default:
       primary = { label: 'Refresh', icon: 'refresh', onPress: load, loading: read.loading };
   }
-  const actions: ActionBarAction[] = file && g.nextAction.key !== 'done' ? [{ label: 'Back to application', onPress: backToHub }, primary] : [primary];
+  const actions: ActionBarAction[] = isMember && g.nextAction.key !== 'done' ? [{ label: 'Back to application', onPress: backToHub }, primary] : [primary];
 
   return (
     <ScreenLayout
       title={g.name}
       subtitle={`Step ${STEP.group} of 10 · ${g.code ?? String(g.center?.name ?? '')} · ${g.status}`}
       stage={stageProps(STEP.group)}
+      onRefresh={load}
+      refreshing={read.loading}
       footer={<ActionBar actions={actions} hint={g.statusText} />}>
       {waiting ? (
         <NextStepCard state="waiting" who="Branch Manager" title={g.nextAction.text} description="The Branch Manager schedules and holds the GRT on the web panel. Pull to refresh later." />
       ) : (
-        <NextStepCard title={g.nextAction.text} description={open[0] ? `${open[0].label}: ${open[0].detail || open[0].status}` : g.statusText} />
+        <NextStepCard title={g.nextAction.text} description={passed ? 'Tap a member to confirm her loan.' : open[0] ? `${open[0].label}: ${open[0].detail || open[0].status}` : g.statusText} />
       )}
       {read.error && !read.loading ? <Callout tone="warning" icon="alert" title="Could not refresh" description={read.error.message} /> : null}
 
@@ -155,6 +171,8 @@ const ApiGroupView = () => {
             key={m.customerId}
             divider={i > 0}
             title={m.name}
+            onPress={passed ? () => openMember(m.customerId) : undefined}
+            chevron={passed}
             subtitle={[m.role, m.amount ? formatINR(m.amount) : null, m.frequency?.toLowerCase(), m.distanceM != null ? `${m.distanceM} m` : null].filter(Boolean).join(' · ')}
             right={
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -218,7 +236,7 @@ const ApiGroupView = () => {
           divider
           icon="clipboard"
           title="Training (CGT)"
-          subtitle={`${g.cgt.done} of 3 sessions${g.cgt.grtDueBy ? ` · GRT by ${g.cgt.grtDueBy}` : ''}`}
+          subtitle={`${g.cgt.done} of 3 sessions${g.cgt.grtDueBy ? ` · GRT by ${fromApiDate(g.cgt.grtDueBy)}` : ''}`}
           onPress={g.cgt.next ? () => go(MFI_ROUTES.CGT_SESSION) : undefined}
           chevron={!!g.cgt.next}
         />
@@ -226,7 +244,7 @@ const ApiGroupView = () => {
           divider
           icon="shieldCheck"
           title="Group Recognition Test (GRT)"
-          subtitle={g.grt ? `${g.grt.status}${g.grt.scheduledFor ? ` · ${g.grt.scheduledFor}` : g.grt.proposedFor ? ` · proposed ${g.grt.proposedFor}` : ''}${g.grt.remarks ? ` · ${g.grt.remarks}` : ''}` : 'Not requested'}
+          subtitle={g.grt ? `${g.grt.status}${g.grt.scheduledFor ? ` · ${dayAndTime(g.grt.scheduledFor)}` : g.grt.proposedFor && g.grt.status === 'Requested' ? ` · proposed ${dayAndTime(g.grt.proposedFor)}` : ''}${g.grt.remarks ? ` · ${g.grt.remarks}` : ''}` : 'Not requested'}
           right={g.grt?.status === 'Passed' ? <StatusChip label="Passed" tone="success" icon="check" size="sm" /> : undefined}
         />
       </Card>

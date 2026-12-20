@@ -5,6 +5,7 @@ import {
   CgtResponse,
   CgtSessionResult,
   Group,
+  GroupListItem,
   GrtRequestBody,
   PledgeBody,
   RemoveMemberArgs,
@@ -20,7 +21,7 @@ import { sessionCleared } from './authSlice';
  */
 export const groupRequests = {
   /** 27. The groups of a center. */
-  fetchCenterGroups: apiAction<number, Group[]>('group/fetchCenterGroups'),
+  fetchCenterGroups: apiAction<number, GroupListItem[]>('group/fetchCenterGroups'),
   /** 28. New group in a center; it becomes the open group. */
   createGroup: apiAction<{ centerId: number; name: string }, Group>('group/createGroup'),
   /** 29. Group screen: open / refresh. */
@@ -45,7 +46,7 @@ export type GroupApiKey = keyof typeof groupRequests;
 
 export interface GroupState {
   /** 27, per center id. */
-  byCenter: Record<number, Group[]>;
+  byCenter: Record<number, GroupListItem[]>;
   groupId: number | null;
   group: Group | null;
   /** 34: the session just recorded (restarted, Incomplete message). */
@@ -57,12 +58,14 @@ export interface GroupState {
 
 const initialState: GroupState = { byCenter: {}, groupId: null, group: null, lastCgt: null, candidates: [], status: {} };
 
+const listItem = ({ id, code, name, status, statusText, size }: Group): GroupListItem => ({ id, code, name, status, statusText, memberCount: size.members });
+
 const groupSlice = createSlice({
   name: 'group',
   initialState,
   reducers: {
     ...statusReducers<GroupApiKey>(),
-    centerGroupsLoaded(state, { payload }: PayloadAction<{ centerId: number; items: Group[] }>) {
+    centerGroupsLoaded(state, { payload }: PayloadAction<{ centerId: number; items: GroupListItem[] }>) {
       state.byCenter[payload.centerId] = payload.items;
     },
     groupLoaded(state, { payload }: PayloadAction<Group>) {
@@ -72,11 +75,11 @@ const groupSlice = createSlice({
       // Keep the center's list in step.
       Object.values(state.byCenter).forEach(list => {
         const i = list.findIndex(g => g.id === payload.id);
-        if (i >= 0) list[i] = payload;
+        if (i >= 0) list[i] = listItem(payload);
       });
     },
     groupAdded(state, { payload }: PayloadAction<{ centerId: number; group: Group }>) {
-      (state.byCenter[payload.centerId] ??= []).push(payload.group);
+      (state.byCenter[payload.centerId] ??= []).push(listItem(payload.group));
     },
     cgtRecorded(state, { payload }: PayloadAction<CgtSessionResult | null>) {
       state.lastCgt = payload;

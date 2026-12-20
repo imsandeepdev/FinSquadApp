@@ -1,5 +1,6 @@
 /** Loan steps of one customer: income (17, 18), loan application (19, 20), loan confirmation (36 to 39). */
-import type { ApplicationRef, CustomerFile } from './onboardingTypes';
+import type { ApplicationRef, CustomerDocument, CustomerFile } from './onboardingTypes';
+import type { FieldLevels } from './masterTypes';
 
 // ---------- Income assessment (17, 18) ----------
 
@@ -14,7 +15,7 @@ export interface IncomeLine {
   period?: IncomePeriod;
   /** Needed for DAY (working days a year, 1-366) and SEASON (crops a year, 1-3). */
   timesPerYear?: number;
-  /** Trading sales only, 1-100. */
+  /** Business income only, 1-100. */
   marginPct?: number;
 }
 
@@ -27,7 +28,7 @@ export interface IncomeActivity {
   workers?: number;
   seasonality?: string;
   activeMonthsPerYear?: number;
-  landAcres?: number;
+  landAcres?: number | null;
   /** At least one income line above 0. */
   lines: IncomeLine[];
 }
@@ -51,6 +52,8 @@ export interface IncomeProductLimit {
 }
 
 export interface IncomeResult {
+  businessIncome?: number;
+  businessExpenses?: number;
   netBusinessIncome: number;
   otherHouseholdIncome: number;
   householdIncomeMonthly: number;
@@ -102,6 +105,8 @@ export interface IncomeView {
   customerId: number;
   application: ApplicationRef;
   bureau: BureauSummary | null;
+  /** Levels of placeOfBusiness, yearsInActivity, workers, seasonality. */
+  fields?: FieldLevels;
   income: IncomeAssessment | null;
 }
 
@@ -126,9 +131,15 @@ export interface Scheme {
   frequencies: LoanFrequency[];
   purposes: string[];
   interestRate: number;
+  /** Insurance as a share of the loan or a fixed ₹ amount; both null: no insurance on this scheme. */
   insurancePercent: number | null;
-  /** false for Emergency: send no `utilisation`. */
-  utilisationRequired: boolean;
+  insuranceAmount: number | null;
+  /** YYYY-MM-DD: not offered before this day. */
+  startsOn: string | null;
+  /** Levels of coApplicant, nominee, utilisation.*, coApplicant.mobile / .occupation, nominee.mobile. */
+  fields: FieldLevels;
+  /** The scheme's documents, uploaded with 15; needed to confirm the loan, not to save it. */
+  documents: CustomerDocument[];
 }
 
 export interface CoApplicantBody {
@@ -137,13 +148,16 @@ export interface CoApplicantBody {
   relation: string;
   /** DD/MM/YYYY; 18-70 years. */
   dob: string;
-  /** Blank = the borrower's mobile. */
+  /** Blank = the saved own number, else the borrower's. */
   mobile?: string;
+  /** Drops a saved own number: the borrower's is used again. */
+  sharesBorrowerMobile?: boolean;
+  /** A code of lookups.occupation. */
   occupation?: string;
 }
 
 export interface NomineeBody {
-  /** Default true. When false, name / relation / dob (18+) are required. */
+  /** Default true; false when there is no co-applicant. When false, name / relation / dob (18+) are required. */
   sameAsCoApplicant: boolean;
   name?: string;
   relation?: string;
@@ -151,10 +165,11 @@ export interface NomineeBody {
   mobile?: string;
 }
 
+/** Only the fields the scheme shows (`utilisation.*` levels). */
 export interface UtilisationBody {
-  assetOrActivity: string;
-  quotationAmount: number;
-  ownContribution: number;
+  assetOrActivity?: string;
+  quotationAmount?: number;
+  ownContribution?: number;
   supplierName?: string;
   expectedExtraIncome?: number;
 }
@@ -169,10 +184,48 @@ export interface ApplicationBody {
   purpose: string;
   purposeNote?: string;
   insurance?: boolean;
-  coApplicant: CoApplicantBody;
+  /** Left out when the scheme hides it, or leaves it optional and it is blank. */
+  coApplicant?: CoApplicantBody;
+  /** Needed with insurance whatever the scheme says. */
   nominee?: NomineeBody;
-  /** Required unless the scheme says utilisationRequired false. */
   utilisation?: UtilisationBody;
+}
+
+/** The co-applicant as 19 and the file give it back: mobile masked (null = the borrower's), dob YYYY-MM-DD. */
+export interface SavedCoApplicant {
+  name: string;
+  relation: string;
+  relationLabel?: string;
+  dob: string;
+  mobile: string | null;
+  sharesBorrowerMobile?: boolean;
+  occupation?: string | null;
+}
+
+export interface SavedNominee {
+  sameAsCoApplicant: boolean;
+  name?: string | null;
+  relation?: string | null;
+  relationLabel?: string;
+  dob?: string | null;
+  mobile?: string | null;
+}
+
+/** 19 `form`: what was saved with 20, as the server keeps it. coApplicant is null when the loan has none. */
+export interface SavedApplication {
+  productId: number;
+  productName?: string;
+  amount: number;
+  tenureMonths: number;
+  frequency: LoanFrequency;
+  purpose: string;
+  purposeNote?: string | null;
+  insurance?: boolean;
+  coApplicant: SavedCoApplicant | null;
+  nominee: SavedNominee | null;
+  utilisation: { [K in keyof UtilisationBody]: UtilisationBody[K] | null } | null;
+  /** Masked. */
+  borrowerMobile?: string;
 }
 
 export interface FeeLine {
@@ -227,8 +280,9 @@ export interface ApplicationView {
   loanCycle: number;
   schemes: Scheme[];
   relations: string[];
-  /** The saved form in the shape PUT takes (co-applicant mobile masked). */
-  form: ApplicationBody | null;
+  form: SavedApplication | null;
+  /** Why the saved form must be saved again: the scheme's settings changed after it. */
+  problems?: string[];
   quote: LoanQuote | null;
 }
 
@@ -267,36 +321,44 @@ export interface LoanConsentText {
 
 export type DeclineReason = 'AMOUNT_TOO_LOW' | 'INTEREST_TOO_HIGH' | 'INSTALMENT_TOO_HIGH' | 'CHANGED_MIND' | 'FAMILY_DISAGREEMENT' | 'OTHER';
 
-/** KFS loan block: amount, instalment, instalments, firstDueDate, totalRepayable ... (documented loosely: all optional). */
+/** KFS loan block. */
 export interface KfsLoan {
+  productName?: string;
   amount?: number;
   tenureMonths?: number;
   frequency?: string;
-  roi?: number;
-  apr?: number;
+  interestRate?: number;
+  instalmentLabel?: string;
   instalment?: number;
   instalments?: number;
-  firstDueDate?: string;
+  lastInstalment?: number;
+  totalInterest?: number;
   totalRepayable?: number;
-  totalFees?: number;
-  netDisbursal?: number;
-  [key: string]: unknown;
+  /** YYYY-MM-DD, estimated until the money is paid out. */
+  firstDueDate?: string;
 }
 
 /** The KFS on the application's terms. The same terms give the same sha256. */
 export interface Kfs {
   sha256: string;
   loan?: KfsLoan;
-  fees?: { name?: string; total?: number }[];
-  totalFees?: number;
+  fees?: { lines: FeeLine[]; totalFees: number; insurancePremium?: number };
   netDisbursal?: number;
   apr?: number;
   prepaymentCharges?: string | number;
   penalCharges?: string | number;
   coolingOffDays?: number;
-  grievance?: string | { name?: string; [key: string]: unknown };
+  nominee?: { name: string; relation?: string } | null;
+  grievance?: { officer?: string; phone?: string; email?: string; ombudsman?: string };
   schedule?: ScheduleRow[];
-  [key: string]: unknown;
+}
+
+/** 36 `revised`: credit approved other terms than the customer accepted. */
+export interface RevisedTerms {
+  askedAmount: number;
+  askedTenureMonths: number;
+  amount: number;
+  tenureMonths: number;
 }
 
 /** 36. ready is true once the group has passed its GRT and nothing else is open. */
@@ -304,10 +366,13 @@ export interface ConfirmationView {
   customerId: number;
   application: ApplicationRef;
   ready: boolean;
+  /** Set while the customer must accept credit's other terms: show both, take the OTP and signatures again. */
+  revised: RevisedTerms | null;
   errors: ConfirmationBlocker[];
   kfs: Kfs | null;
   consents: LoanConsentText[];
   borrower: { name: string; mobile: string };
+  /** null: the loan has none, only the borrower signs. */
   coApplicant: { name: string; relation: string } | null;
   languages: { value: string; label: string }[];
   declineReasons: { code: DeclineReason; label: string }[];
@@ -322,7 +387,7 @@ export interface ConfirmationOtpResponse {
   resendAfterSec: number;
 }
 
-/** 38. Every consent of 36 with its version; both signatures. */
+/** 38. Every consent of 36 with its version; the co-applicant signs only when the loan has one. */
 export interface ConfirmBody {
   language: string;
   otp: string;
@@ -337,6 +402,8 @@ export interface ConfirmBody {
 export interface ConfirmResponse extends CustomerFile {
   kfsId?: number;
   sha256?: string;
+  /** A revised KFS was accepted: the loan stays Sanctioned. */
+  revised?: boolean;
 }
 
 /** 39. note 5-300 letters, required for OTHER. */

@@ -4,8 +4,7 @@ import { AppIcon, AppText, Avatar, StatusChip } from '../../../../../components'
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../../utils/provider/toastProvider';
 import { OFFICER } from '../../../mock';
-import HeroStats from '../HeroStats';
-import { DATE_LINE, HERO_STATS, UNREAD_NOTIFICATIONS } from '../const';
+import { DATE_LINE, UNREAD_NOTIFICATIONS } from '../const';
 import { getStyles } from './styles';
 
 interface Props {
@@ -15,7 +14,6 @@ interface Props {
   /** Demo switch: long-press on the greeting. */
   onToggleOffline: () => void;
   onOpenSync: () => void;
-  onStat: (index: number) => void;
 }
 
 const greeting = () => {
@@ -23,8 +21,8 @@ const greeting = () => {
   return h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,';
 };
 
-/** Graphite top of Home: greeting, date and branch, bell, sync status, the four work-queue tiles. */
-const Hero: React.FC<Props> = ({ offline, waiting, onToggleOffline, onOpenSync, onStat }) => {
+/** Graphite top of Home, always on screen: greeting, bell, date and branch, sync status. The work-queue tiles scroll under it. */
+const Hero: React.FC<Props> = ({ offline, waiting, onToggleOffline, onOpenSync }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
   const toast = useToast();
@@ -58,7 +56,6 @@ const Hero: React.FC<Props> = ({ offline, waiting, onToggleOffline, onOpenSync, 
           <StatusChip tone={offline ? 'warning' : 'success'} icon={offline ? 'wifiOff' : 'check'} size="sm" keepCase label={syncLabel} />
         </Pressable>
       </View>
-      <HeroStats items={HERO_STATS} onPress={onStat} />
     </View>
   );
 };

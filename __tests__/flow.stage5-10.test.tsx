@@ -51,7 +51,7 @@ describe('stage 6 · KFS', () => {
 
 describe('stage 7 · status, credit review and decision', () => {
   test('awaiting: Next member shows the sent-back application, Fix loops through the loan form, Resend exits to Home', async () => {
-    const app = await launch(R.APPLICATION_STATUS);
+    const app = await launch(R.APPLICATION_STATUS, { scenario: 'awaiting' });
     expect(app.see('Credit decides in the admin panel')).toBe(true);
     await app.press('Next member');
     expect(app.see('Sent back by credit')).toBe(true);
@@ -70,7 +70,7 @@ describe('stage 7 · status, credit review and decision', () => {
   });
 
   test('awaiting: Home exits to the Home tab', async () => {
-    const app = await launch(R.APPLICATION_STATUS);
+    const app = await launch(R.APPLICATION_STATUS, { scenario: 'awaiting' });
     await app.press('Back to Home');
     app.expectRoute('Home');
     await app.unmount();
@@ -427,7 +427,7 @@ const COVERED: [string, string, object | undefined][] = [
   ['Income · income over the cap', R.INCOME_ASSESSMENT, { scenario: 'incomeOverCap' }],
   ['Income · obligation over the cap', R.INCOME_ASSESSMENT, { scenario: 'obligationOverCap' }],
   ['KFS', R.KFS, undefined],
-  ['Application status', R.APPLICATION_STATUS, undefined],
+  ['Application status', R.APPLICATION_STATUS, { scenario: 'awaiting' }],
   ['Application status · sent back', R.APPLICATION_STATUS, { scenario: 'sentBack' }],
   ['Credit review', R.CREDIT_REVIEW, undefined],
   ['Credit decision', R.CREDIT_DECISION, undefined],

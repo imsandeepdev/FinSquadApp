@@ -94,23 +94,26 @@ describe('Address (API 13) has no house photo', () => {
   });
 });
 
+/** The panel asks for the PAN card too, next to both sides of the Voter ID. */
+const askPan = (required: boolean) => () => fake.api().extraDocs.push(fake.doc('PAN', 'PAN Card', { required }));
+
 describe('Other KYC · Voter ID (API 14) and upload sheet (API 15)', () => {
-  test('no ration card; Upload -> Take a photo uploads each photo; Run credit check saves the IDs and opens the check', async () => {
-    const app = await launch(R.OTHER_KYC);
-    expect(app.see('Ration')).toBe(false);
+  test('the list is the server’s; Upload -> Take a photo uploads each photo; Run credit check saves the IDs and opens the check', async () => {
+    const app = await launch(R.OTHER_KYC, undefined, { setup: askPan(true) });
+    expect(app.see('passbook')).toBe(false);
     expect(app.see('0 of 3 uploaded')).toBe(true);
-    for (const t of ['Voter ID · front', 'Voter ID · back', 'Not needed', 'Bank passbook · first page']) expect(app.see(t)).toBe(true);
+    for (const t of ['Voter ID · front', 'Voter ID · back', 'PAN Card', 'JPEG, PNG or PDF · up to 5 MB']) expect(app.see(t)).toBe(true);
     await app.type('ABC1234567', 'ABC1237731');
 
-    for (const [done, name] of [[1, 'Voter ID · front'], [2, 'Voter ID · back'], [3, 'Bank passbook · first page']] as const) {
-      await app.press('Upload'); // the helper takes the last one: passbook first, then back, then front
+    for (const [done, name] of [[1, 'Voter ID · front'], [2, 'Voter ID · back'], [3, 'PAN Card']] as const) {
+      await app.press('Upload'); // the helper takes the last one: the PAN first, then back, then front
       expect(app.see('Choose from gallery')).toBe(true);
       await app.press('Take a photo');
       expect(app.see(`${done} of 3 uploaded`)).toBe(true);
       void name;
     }
     expect(launchCamera).toHaveBeenCalledTimes(3);
-    expect(fake.calls.filter(c => c.method === 'POST' && /documents\/\w+$/.test(c.path)).map(c => c.path.split('/').pop())).toEqual(['passbook', 'voterBack', 'voterFront']);
+    expect(fake.calls.filter(c => c.method === 'POST' && /documents\/\w+$/.test(c.path)).map(c => c.path.split('/').pop())).toEqual(['PAN', 'voterBack', 'voterFront']);
     expect(app.tree.root.findAll(n => n.props.source?.uri === 'file:///mock/photo.jpg').length).toBeGreaterThan(0); // thumbnail
     await app.press('Run credit check');
     expect(fake.calls.find(c => c.path.endsWith('/kyc-ids'))!.body).toEqual({ voterId: 'ABC1237731' }); // no PAN change: key left out
@@ -119,13 +122,13 @@ describe('Other KYC · Voter ID (API 14) and upload sheet (API 15)', () => {
   });
 
   test('a removed required document gates the primary and says which one; Replace opens the sheet with Remove', async () => {
-    const app = await launch(R.OTHER_KYC, undefined, { stage: 'kyc' }); // Voter ID and both photos on file
+    const app = await launch(R.OTHER_KYC, undefined, { stage: 'kyc', setup: askPan(false) }); // Voter ID and both photos on file, the PAN card is optional
     expect(app.see('2 of 3 uploaded')).toBe(true);
     await tap(app, 'Remove Voter ID · back');
     expect(fake.calls.some(c => c.method === 'DELETE' && c.path.endsWith('/documents/voterBack'))).toBe(true);
     expect(app.see('1 of 3 uploaded')).toBe(true);
     await stuck(app, 'Run credit check');
-    expect(app.see('Upload Voter ID · back to continue')).toBe(true);
+    expect(app.see('Still needed: Voter ID · back')).toBe(true);
 
     await tap(app, 'Replace Voter ID · front'); // replacing opens the sheet, with Remove for a file that exists
     expect(app.see('Upload Voter ID · front')).toBe(true);
@@ -133,14 +136,14 @@ describe('Other KYC · Voter ID (API 14) and upload sheet (API 15)', () => {
     await app.press('Choose from gallery');
     expect(launchImageLibrary).toHaveBeenCalledTimes(1);
 
-    await app.press('Upload'); // two Upload buttons (back, passbook): the helper takes the last one, the passbook
+    await app.press('Upload'); // two Upload buttons (back, PAN): the helper takes the last one, the PAN
     await app.press('Take a photo');
     expect(app.see('2 of 3 uploaded')).toBe(true);
     await stuck(app, 'Run credit check');
     await app.press('Upload');
     await app.press('Take a photo');
     expect(app.see('3 of 3 uploaded')).toBe(true);
-    expect(app.see('to continue')).toBe(false);
+    expect(app.see('Still needed')).toBe(false);
     await app.press('Run credit check');
     app.expectRoute(R.CREDIT_CHECK);
     await app.unmount();

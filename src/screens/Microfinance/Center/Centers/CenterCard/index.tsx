@@ -2,7 +2,9 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppIcon, AppText, Card, StatusChip } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
+import { frequencyLabel, meetingLine } from '../../../../../reduxSaga/Helper/groupHelper';
 import { Center } from '../../../../../reduxSaga/TypeRequest/centerTypes';
+import { LoanFrequency } from '../../../../../reduxSaga/TypeRequest/loanTypes';
 import { getStyles } from './styles';
 
 const STATUS = {
@@ -11,8 +13,15 @@ const STATUS = {
   Inactive: { tone: 'neutral', icon: 'xCircle' },
 } as const;
 
+interface Props {
+  center: Center;
+  /** Choosing for a loan: a center that meets at another frequency says so (26 would refuse it). */
+  loanFrequency?: LoanFrequency;
+  onPress: () => void;
+}
+
 /** One center in the list (API 22): name, code · village, status, meeting rule, groups and members. */
-const CenterCard: React.FC<{ center: Center; onPress: () => void }> = ({ center, onPress }) => {
+const CenterCard: React.FC<Props> = ({ center, loanFrequency, onPress }) => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const status = STATUS[center.status] ?? STATUS.Forming;
@@ -31,7 +40,10 @@ const CenterCard: React.FC<{ center: Center; onPress: () => void }> = ({ center,
         </View>
         <StatusChip label={center.status} tone={status.tone} icon={status.icon} />
       </View>
-      <AppText variant="xs" style={s.meeting}>{center.schedule}</AppText>
+      <AppText variant="xs" style={s.meeting}>{meetingLine(center)}</AppText>
+      {loanFrequency && center.meetingFrequency !== loanFrequency ? (
+        <StatusChip label={`Loan is ${frequencyLabel(loanFrequency)}: does not match`} tone="warning" icon="alert" size="sm" keepCase />
+      ) : null}
       <View style={s.bottom}>
         <AppText variant="sm" tone="muted" bold style={{ flex: 1 }}>
           {`Groups ${center.groupCount ?? 0} · ${center.memberCount ?? 0} members${center.farFromBranch ? ' · far from branch' : ''}`}

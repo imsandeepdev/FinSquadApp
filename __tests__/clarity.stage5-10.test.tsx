@@ -26,7 +26,7 @@ const SCREENS: [string, string, object | undefined, Label][] = [
   ['Income · income over the cap', R.INCOME_ASSESSMENT, { scenario: 'incomeOverCap' }, 'Do this now'],
   ['Income · obligation over the cap', R.INCOME_ASSESSMENT, { scenario: 'obligationOverCap' }, 'Do this now'],
   ['KFS', R.KFS, undefined, 'Do this now'],
-  ['Application status', R.APPLICATION_STATUS, undefined, 'Waiting'],
+  ['Application status', R.APPLICATION_STATUS, { scenario: 'awaiting' }, 'Waiting'],
   ['Application status · sent back', R.APPLICATION_STATUS, { scenario: 'sentBack' }, 'Do this now'],
   ['Credit review', R.CREDIT_REVIEW, undefined, 'Do this now'],
   ['Credit decision', R.CREDIT_DECISION, undefined, 'Do this now'],

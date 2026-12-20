@@ -48,3 +48,12 @@ export const getLocation = async (): Promise<GpsFix> => {
     );
   });
 };
+
+/** The spot for calls that take it as evidence only (11, 33, 38): after 6 seconds, or with the GPS off, the call goes without it. */
+export const spotIfKnown = (): Promise<{ latitude?: number; longitude?: number }> =>
+  new Promise(resolve => {
+    const timer = setTimeout(() => resolve({}), 6000);
+    getLocation()
+      .then(({ latitude, longitude }) => resolve({ latitude, longitude }), () => resolve({}))
+      .finally(() => clearTimeout(timer));
+  });

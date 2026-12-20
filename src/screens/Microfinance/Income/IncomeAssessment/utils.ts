@@ -1,7 +1,4 @@
-import {
-  CATEGORIES, HOUSEHOLD_LINES, INCOME_CAP, LOAN_ROI_PERCENT, LOAN_TENURE_MONTHS, MAX_DPD, MAX_LENDERS,
-  MFI_DEBT_CAP, OBLIGATION_CAP, OTHER_INCOME_LINES,
-} from './const';
+import { CATEGORIES, INCOME_CAP, LOAN_ROI_PERCENT, LOAN_TENURE_MONTHS, MAX_DPD, MAX_LENDERS, MFI_DEBT_CAP, OBLIGATION_CAP } from './const';
 import { Activity, Assessment, AssessmentInput, Category, LineDef, Values } from './types';
 
 export const num = (s?: string) => parseFloat(s ?? '') || 0;
@@ -11,6 +8,12 @@ export const monthly = (l: LineDef, v: Values) => num(v[l.key]) / (l.per ? 12 : 
 
 export const sumLines = (lines: LineDef[], v: Values) => Math.round(lines.reduce((t, l) => t + monthly(l, v), 0));
 
+/** Values that are all monthly amounts (other income, household expenses: keyed by lookup code). */
+export const sumValues = (v: Values) => Math.round(Object.values(v).reduce((t, x) => t + num(x), 0));
+
+/** Monthly amounts of the codes the form has no own line for ("in:CODE" income, "ex:CODE" expenses). */
+const extras = (v: Values, kind: 'in' | 'ex') => sumValues(Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(`${kind}:`))));
+
 const GROSS: Record<Category, (v: Values) => number> = {
   agriculture: v => sumLines(CATEGORIES.agriculture.incomeLines.filter(l => !l.plain), v),
   manufacturing: v => num(v.sales),
@@ -19,8 +22,8 @@ const GROSS: Record<Category, (v: Values) => number> = {
 };
 
 export const activityTotals = (a: Activity) => {
-  const gross = GROSS[a.category](a.values);
-  const expenses = sumLines(CATEGORIES[a.category].expenseLines, a.values);
+  const gross = GROSS[a.category](a.values) + extras(a.values, 'in');
+  const expenses = sumLines(CATEGORIES[a.category].expenseLines, a.values) + extras(a.values, 'ex');
   return { gross, expenses, net: gross - expenses };
 };
 
@@ -38,12 +41,12 @@ const loanForEmi = (maxEmi: number) => {
   return Math.max(0, p);
 };
 
-/** The income assessment (spec M16-M20): everything on the result screen derives from here. */
+/** The running figures while the agent types (spec M16-M20); after a check the server's result replaces them. */
 export const assess = (i: AssessmentInput): Assessment => {
   const netBusiness = i.activities.reduce((t, a) => t + activityTotals(a).net, 0);
-  const otherIncome = sumLines(OTHER_INCOME_LINES, i.otherIncome);
+  const otherIncome = sumValues(i.otherIncome);
   const householdIncome = netBusiness + otherIncome;
-  const householdExpenses = sumLines(HOUSEHOLD_LINES, i.household);
+  const householdExpenses = sumValues(i.household);
   const existingEmi = i.bureau.reduce((t, b) => t + b.emi, 0) + num(i.notInBureau);
   const surplus = householdIncome - householdExpenses - existingEmi;
   const annualIncome = householdIncome * 12;
@@ -70,9 +73,11 @@ export const assess = (i: AssessmentInput): Assessment => {
     existingEmi,
     surplus,
     annualIncome,
+    incomeCap: INCOME_CAP,
     incomeOk: annualIncome <= INCOME_CAP,
     newEmi,
     obligationPct,
+    obligationCap: OBLIGATION_CAP,
     obligationOk: obligationPct <= OBLIGATION_CAP,
     maxEmi,
     maxEmiBasis: halfSurplus <= headroom ? 'surplus' : 'cap',

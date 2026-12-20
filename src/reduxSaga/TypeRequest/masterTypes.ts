@@ -1,5 +1,10 @@
 /** Master data: dropdown lookups (3), PIN check (4), consent texts (6). */
 
+/** How the admin asks a form field: required = star, optional = may stay blank, hidden = not drawn. */
+export type FieldLevel = 'required' | 'optional' | 'hidden';
+/** Level per field key ("mother", "utilisation.supplierName"). A key that is missing is always required. */
+export type FieldLevels = Record<string, FieldLevel>;
+
 export interface LookupOption {
   code: string;
   label: string;
@@ -32,6 +37,8 @@ export interface Lookups {
   states: string[];
   languages: LanguageOption[];
   limits: LookupLimits;
+  /** Levels before a customer is open (NEW_CUSTOMER draws the PAN by it). */
+  fields?: FieldLevels;
   /** Income screen dropdowns (18): codes, not labels, are sent. */
   income?: IncomeLookups;
 }

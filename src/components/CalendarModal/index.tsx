@@ -9,6 +9,8 @@ export interface CalendarModalProps {
   visible: boolean;
   onClose: () => void;
   onSelect: (date: Date) => void;
+  /** iOS only: the calendar has finished closing. */
+  onDismiss?: () => void;
   /** Currently selected date, if any - used to open the calendar on the right month/year and highlight it. */
   initialDate?: Date;
   /** Latest selectable date. Defaults to today (common for a Date of Birth picker). */
@@ -34,6 +36,7 @@ const CalendarModal: React.FC<CalendarModalProps> = ({
   visible,
   onClose,
   onSelect,
+  onDismiss,
   initialDate,
   maxDate,
   minDate,
@@ -128,7 +131,7 @@ const CalendarModal: React.FC<CalendarModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
       <Pressable style={styles.backdrop} onPress={onClose} />
 
       <View style={styles.sheet}>

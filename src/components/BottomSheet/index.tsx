@@ -3,6 +3,7 @@ import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressabl
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from '../AppText';
 import { useTheme } from '../../utils/provider/themeProvider';
+import { FormFocusProvider } from '../../utils/provider/formFocusProvider';
 import { SCREEN, responsiveSize as rs } from '../../res';
 import { motionEnabled, spring, timing } from '../../utils/motion';
 import { getStyles } from './styles';
@@ -90,7 +91,7 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, meta, footer, m
               ) : null}
             </View>
             <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false}>
-              {children}
+              <FormFocusProvider>{children}</FormFocusProvider>
             </ScrollView>
             {footer ? <View style={s.foot}>{footer}</View> : null}
           </Animated.View>

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import {
   ActionBar, ActionBarAction, AppIcon, AppText, Card, OtpInput, ScreenLayout, SectionCard, StatusChip, SuccessBurst, Toggle,
 } from '../../../../components';
@@ -9,7 +8,7 @@ import { useToast } from '../../../../utils/provider/toastProvider';
 import { maskAadhaar } from '../../../../utils/format';
 import { hasCode } from '../../../../reduxSaga/Helper/apiHelper';
 import { AADHAAR_OTP_CONSENTS, consentsToSend } from '../../../../reduxSaga/Helper/masterHelper';
-import { isWrongOtp, nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { isWrongOtp } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
@@ -21,16 +20,16 @@ import { useCountdown } from '../useCountdown';
 import FacePhoto from '../FacePhoto';
 import MaskedInput from '../MaskedInput';
 import OnboardingSteps from '../OnboardingSteps';
-import { useApiError, useOnboarding } from '../useOnboarding';
+import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import { groupAadhaar, isValidAadhaar } from './const';
 import { styles } from './styles';
 
 /** AADHAAR_KYC: send the UIDAI OTP (API 9), verify it (10). The verified eKYC comes back in the customer file. */
 const AadhaarKycScreen = () => {
-  const navigation = useNavigation<any>();
   const { theme: { themeColor: c } } = useTheme();
   const toast = useToast();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const texts = useAppSelector(s => s.master.consentTexts);
   const sentOtp = useAppSelector(s => s.onboarding.aadhaarOtp);
@@ -99,7 +98,7 @@ const AadhaarKycScreen = () => {
   };
 
   const action: ActionBarAction = verified
-    ? { label: 'Take live photo', icon: 'scanFace', onPress: () => navigation.navigate(nextRoute(file)) }
+    ? { label: 'Take live photo', icon: 'scanFace', onPress: () => openNext(file, 'navigate') }
     : otpSent
       ? { label: 'Verify OTP', disabled: !consent || otp.length < 6 || celebrating || hasCode(otpError, 'OTP_LOCKED'), loading: verifying, onPress: verifyOtp }
       : { label: 'Send OTP', icon: 'send', disabled: !consent || !aadhaarOk || !consentText, loading: sending, onPress: sendOtp };
@@ -172,6 +171,7 @@ const AadhaarKycScreen = () => {
             value={otp}
             onChange={v => { setOtp(v); setOtpError(null); }}
             state={celebrating ? 'success' : otpError ? 'error' : 'default'}
+            autoFocus
           />
           {celebrating ? (
             <View style={styles.success}>

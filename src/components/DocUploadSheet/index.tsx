@@ -1,5 +1,5 @@
 import React from 'react';
-import { launchCamera, launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
+import { Asset, launchCamera, launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
 import AppText from '../AppText';
 import BottomSheet from '../BottomSheet';
 import Card from '../Card';
@@ -13,8 +13,8 @@ interface Props {
   onClose: () => void;
   /** Name of the document: the sheet is titled "Upload <docName>". */
   docName: string;
-  /** Called with the file uri of the photo that was taken or chosen. */
-  onPicked: (uri: string) => void;
+  /** Called with the file uri of the photo that was taken or chosen, and the picker's asset (type, size, name). */
+  onPicked: (uri: string, asset: Asset) => void;
   /** Hide the gallery: geo-tagged photos must be taken live. */
   cameraOnly?: boolean;
   /** Shows a "Remove" row (pass it when a file already exists). */
@@ -40,9 +40,9 @@ const DocUploadSheet: React.FC<Props> = ({ visible, onClose, docName, onPicked, 
   const toast = useToast();
 
   const handle = (r: ImagePickerResponse) => {
-    const uri = r.assets?.[0]?.uri;
-    if (uri) {
-      onPicked(uri);
+    const asset = r.assets?.[0];
+    if (asset?.uri) {
+      onPicked(asset.uri, asset);
     } else if (r.errorCode) {
       toast.show(r.errorMessage || "Couldn't open the picker. Check the camera and photo permissions in Settings.", { tone: 'danger' });
     } else {

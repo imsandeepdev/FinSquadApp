@@ -1,12 +1,13 @@
-import { call, put, takeLatest, takeLeading } from 'redux-saga/effects';
+import { PayloadAction } from '@reduxjs/toolkit';
+import { call, put, takeEvery, takeLatest, takeLeading } from 'redux-saga/effects';
 import { centerApi } from '../Request/centerApi';
 import { centerActions, centerRequests } from '../Slice/centerSlice';
 import { onboardingActions } from '../Slice/onboardingSlice';
-import { ApiRequestAction } from '../TypeRequest';
+import { ApiError, ApiRequestAction } from '../TypeRequest';
 import { Center, CenterBody, CenterQuery, ListResponse, Village } from '../TypeRequest/centerTypes';
 import { CustomerFile } from '../TypeRequest/onboardingTypes';
 import { runApi } from './apiSaga';
-import { customerId } from './onboardingSaga';
+import { customerId, refreshStaleFile } from './onboardingSaga';
 
 function* fetchVillages(action: ApiRequestAction<void, Village[]>) {
   yield* runApi(centerActions, 'fetchVillages', action.meta, function* () {
@@ -59,6 +60,11 @@ function* assignCenter(action: ApiRequestAction<number, CustomerFile>) {
   });
 }
 
+/** 24 to 26 CENTER_NOT_FOUND: gone, or another agent's. Read the list again. */
+function* refreshCenters({ payload }: PayloadAction<{ error: ApiError }>) {
+  if (payload.error.code === 'CENTER_NOT_FOUND') yield put(centerRequests.fetchCenters());
+}
+
 export default function* centerSaga() {
   yield takeLatest(centerRequests.fetchVillages.type, fetchVillages);
   yield takeLatest(centerRequests.fetchCenters.type, fetchCenters);
@@ -66,4 +72,6 @@ export default function* centerSaga() {
   yield takeLatest(centerRequests.fetchCenter.type, fetchCenter);
   yield takeLeading(centerRequests.updateCenter.type, updateCenter);
   yield takeLeading(centerRequests.assignCenter.type, assignCenter);
+  yield takeEvery(centerActions.apiFail.type, refreshCenters);
+  yield takeEvery(centerActions.apiFail.type, refreshStaleFile);
 }

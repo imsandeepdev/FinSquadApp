@@ -8,18 +8,22 @@ import { TimelineStatus } from '../../../../components/Timeline';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { withCreditTeam } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
-import { StepStatus } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
+import { DecisionOutcome, StepStatus } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
 import { STEP, TABS, goToTab } from '../../const';
 import { stepSubtitle } from '../const';
 import FileGate from '../FileGate';
-import { useApiError, useOnboarding } from '../useOnboarding';
+import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import JourneyChain from './JourneyChain';
 import { styles } from './styles';
 
 const STEP_STATUS: Record<StepStatus, TimelineStatus> = {
   done: 'done', current: 'current', pending: 'pending', failed: 'failed', blocked: 'locked',
+};
+
+const CREDIT_TITLE: Record<DecisionOutcome | 'WAITING', string> = {
+  WAITING: 'With the credit team', SENT_BACK: 'Sent back by credit', SANCTIONED: 'Loan sanctioned', REJECTED: 'Not approved by credit',
 };
 
 const at = (iso: string | null) =>
@@ -34,6 +38,7 @@ const CustomerOnboardingScreen = () => {
   const route = useRoute<any>();
   const { theme: { themeColor: c } } = useTheme();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, customerId, call } = useOnboarding();
   const id: number | null = route.params?.customerId ?? customerId;
   const loading = call('getCustomer');
@@ -48,7 +53,10 @@ const CustomerOnboardingScreen = () => {
     return <FileGate title="Customer onboarding" loading={loading.loading || id !== null} error={loading.error} onRetry={load} />;
   }
 
-  const { customer, nextAction, otherKyc, application } = file;
+  const { customer, nextAction, otherKyc, application, group } = file;
+  // No next action: with the credit team, decided, not eligible, or in the cool-off after a rejection.
+  const credit = withCreditTeam(file);
+  const stopped = file.eligibilityStatus === 'Not Eligible' ? 'Not eligible for a loan' : credit ? CREDIT_TITLE[file.decision?.outcome ?? 'WAITING'] : 'Onboarding finished';
   const facts: { icon: IconName; text: string }[] = [
     { icon: 'phone', text: maskMobile(customer.mobile) },
     { icon: 'idcard', text: otherKyc?.voterId ? `Voter ID XXX${otherKyc.voterId.slice(-4)}` : 'Voter ID next' },
@@ -63,19 +71,21 @@ const CustomerOnboardingScreen = () => {
       headerRight={[{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER, { edit: true }) }]}
       footer={
         <ActionBar
-          next={nextAction ? `Step ${file.doneCount + 1} of ${file.totalSteps}` : undefined}
+          next={nextAction && file.doneCount < file.totalSteps ? `Step ${file.doneCount + 1} of ${file.totalSteps}` : undefined}
           hint={nextAction?.hint}
           actions={[
             nextAction
-              ? { label: nextAction.text, icon: 'arrowRight', onPress: () => navigation.navigate(nextRoute(file)) }
+              ? { label: nextAction.text, icon: 'arrowRight', onPress: () => openNext(file, 'navigate') }
+              : credit
+              ? { label: 'See the application', icon: 'arrowRight', onPress: () => openNext(file, 'navigate') }
               : { label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) },
           ]}
         />
       }>
       <NextStepCard
         state={nextAction ? 'now' : 'done'}
-        title={nextAction?.text ?? (file.eligibilityStatus === 'Not Eligible' ? 'Not eligible for a loan' : 'Onboarding finished')}
-        description={nextAction?.hint ?? file.creditCheck?.description ?? undefined}
+        title={nextAction?.text ?? stopped}
+        description={nextAction?.hint ?? file.decision?.reason ?? file.creditCheck?.description ?? undefined}
         progress={{ done: file.doneCount, total: file.totalSteps, label: file.progress }}
       />
       <Card>
@@ -102,7 +112,7 @@ const CustomerOnboardingScreen = () => {
             items={[
               { label: 'Customer', id: customer.customerNo, sub: 'KYC', current: !application },
               { label: 'Application', id: application?.applicationNo ?? 'Not yet', sub: application?.status ?? `stage ${STEP.apply}`, current: !!application },
-              { label: 'Group', id: 'Not yet', sub: 'GRT' },
+              { label: 'Group', id: group?.code ?? group?.name ?? 'Not yet', sub: group?.status ?? 'GRT' },
               { label: 'Loan', id: 'Not yet', sub: 'disbursal' },
             ]}
           />

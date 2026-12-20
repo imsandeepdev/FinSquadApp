@@ -1,23 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppIcon, AppText, Callout, Card, Eyebrow, InfoNote, ListRow, NextStepCard, OtpInput, PartStepper, Reveal,
+  ActionBar, ActionBarAction, AppIcon, AppText, Callout, Card, Eyebrow, InfoNote, KeyValueList, ListRow, NextStepCard, OtpInput, PartStepper, Reveal,
   ScreenLayout, SignatureSheet, SignatureResult, SuccessBurst, Toggle,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
+import { formatINR } from '../../../../utils/format';
 import { useStepBack } from '../../../../utils/hooks/useStepBack';
 import { motionEnabled } from '../../../../utils/motion';
 import { hasCode, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { WITNESS_LABELS, allLoanConsents, confirmationBlockers, padSignature } from '../../../../reduxSaga/Helper/loanHelper';
-import { isWrongOtp, routeForScreen } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { WITNESS_LABELS, allLoanConsents, padSignature } from '../../../../reduxSaga/Helper/loanHelper';
+import { isWrongOtp, targetForScreen } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { loanRequests } from '../../../../reduxSaga/Slice/loanSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
-import { ConfirmationBlocker, PadSignature } from '../../../../reduxSaga/TypeRequest/loanTypes';
-import { TABS, TOTAL_STAGES, goToTab, stageProps, STEP } from '../../const';
+import { PadSignature } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { TOTAL_STAGES, stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
+import { leaveForm } from '../../Onboarding/hooks';
 import { useCountdown } from '../../Onboarding/useCountdown';
 import { useApiError } from '../../Onboarding/useOnboarding';
 import { useLoan } from '../../useStageApi';
@@ -32,7 +34,8 @@ type Who = 'borrower' | 'coApplicant';
 /**
  * Stage 6 · loan confirmation: KFS -> consents -> OTP + signatures.
  * GET /confirmation (36) gives the KFS, the consents and what still blocks it (ready false: each blocker opens its screen).
- * "Send OTP" (37) is bound to the KFS hash; "Confirm & send" (38) accepts the KFS and submits to credit; decline is 39.
+ * "Send OTP" (37) is bound to the KFS hash, so a changed KFS starts over; "Confirm & send" (38) accepts the KFS and submits to
+ * credit; decline is 39. `revised`: credit approved other terms, the customer accepts those the same way.
  */
 const KfsScreen = () => {
   const navigation = useNavigation<any>();
@@ -51,7 +54,7 @@ const KfsScreen = () => {
   const [signing, setSigning] = useState<Who | null>(null);
   const [signed, setSigned] = useState<Partial<Record<Who, Signed & { pad: PadSignature }>>>({});
   const [declining, setDeclining] = useState(false);
-  const [blockers, setBlockers] = useState<ConfirmationBlocker[]>([]);
+  const [readAloud, setReadAloud] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const resend = useCountdown(loan.confirmationOtp?.resendAfterSec ?? 0);
 
@@ -64,9 +67,25 @@ const KfsScreen = () => {
   // Accepted: a short moment, then the status screen (replace: back from it goes where the officer came from).
   useEffect(() => {
     if (!accepted) return;
-    const t = setTimeout(() => navigation.dispatch(StackActions.replace(MFI_ROUTES.APPLICATION_STATUS)), motionEnabled() ? 1200 : 0);
+    const t = setTimeout(() => leaveForm(navigation, MFI_ROUTES.APPLICATION_STATUS), motionEnabled() ? 1200 : 0);
     return () => clearTimeout(t);
   }, [accepted, navigation]);
+
+  // Other terms or another language = another KFS: the ticks, the OTP and the signatures were for the old one.
+  const sha = view?.kfs?.sha256;
+  const lastSha = useRef(sha);
+  useEffect(() => {
+    if (!sha || sha === lastSha.current) return;
+    if (lastSha.current) {
+      setTicked({});
+      setOtp('');
+      setOtpError(null);
+      setSigned({});
+      setReadAloud(false);
+      setPhase('kfs');
+    }
+    lastSha.current = sha;
+  }, [sha]);
 
   const index = PHASES.indexOf(phase);
   const stepBack = index > 0 ? () => setPhase(PHASES[index - 1]) : undefined;
@@ -87,7 +106,9 @@ const KfsScreen = () => {
 
   const firstName = view.borrower.name.split(' ')[0];
   const language = loan.language;
-  const open = blockers.length ? blockers : view.errors;
+  const { revised } = view;
+  // A sent-back application is a Draft again and a revised KFS is not accepted yet: the old confirmation does not count.
+  const confirmed = !!view.confirmation && !revised && view.application?.status !== 'Draft';
   const header = {
     title: 'Confirm the loan terms',
     subtitle: `Step ${STEP.confirm} of ${TOTAL_STAGES} · ${view.borrower.name} · ${view.application?.applicationNo ?? ''}`,
@@ -95,20 +116,21 @@ const KfsScreen = () => {
   };
 
   // Already confirmed, or something earlier is still open: say so, nothing to sign yet.
-  if (view.confirmation || !view.ready) {
+  if (confirmed || !view.ready) {
     return (
       <ScreenLayout
         {...header}
         footer={<ActionBar actions={[{ label: 'Back to application', onPress: () => navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true }) }]} />}>
-        {view.confirmation ? (
-          <Callout tone="success" icon="checkCircle" title="Loan confirmed" description="The KFS is accepted and the application is with the credit team." />
+        {confirmed ? (
+          <Callout tone="success" icon="checkCircle" title="Loan confirmed" description={`The customer accepted the KFS. The application is ${view.application?.status}.`} />
         ) : (
           <>
             <NextStepCard state="waiting" title="Not ready to confirm yet" description="Finish these first. Each one opens its screen." />
             <Card padded={false}>
-              {open.map((b, i) => (
-                <ListRow key={`${b.stage}-${i}`} divider={i > 0} icon="lock" title={b.message} subtitle={b.stage} chevron onPress={() => navigation.navigate(routeForScreen(b.screen))} />
-              ))}
+              {view.errors.map((b, i) => {
+                const { route, params } = targetForScreen(b.screen, file);
+                return <ListRow key={`${b.stage}-${i}`} divider={i > 0} icon="lock" title={b.message} chevron onPress={() => navigation.navigate(route, params)} />;
+              })}
             </Card>
           </>
         )}
@@ -122,16 +144,6 @@ const KfsScreen = () => {
   const missing = [otp.length < 6 && 'OTP', !signed.borrower && 'borrower signature', needsCo && !signed.coApplicant && 'co-applicant signature'].filter(Boolean);
   const sending = call('confirmLoan').loading;
 
-  const blocked = (e: ApiError) => {
-    const list = confirmationBlockers(e);
-    if (list.length) {
-      setBlockers(list);
-      dispatch(loanRequests.fetchConfirmation());
-      return true;
-    }
-    return false;
-  };
-
   const sendOtp = () =>
     dispatch(
       loanRequests.sendConfirmationOtp(undefined, {
@@ -142,9 +154,8 @@ const KfsScreen = () => {
           setPhase('otp');
           toast.show(`OTP sent to ${res.sentTo}`, { tone: 'info' });
         },
-        onError: e => {
-          if (!isSessionError(e) && !blocked(e)) onApiError(e);
-        },
+        // The saga reads 36 again after any refusal: a new blocker or new terms show by themselves.
+        onError: onApiError,
       }),
     );
 
@@ -167,7 +178,7 @@ const KfsScreen = () => {
         {
           language,
           otp,
-          readAloud: true,
+          readAloud,
           consents: allLoanConsents(consents),
           signatures: { borrower: signed.borrower!.pad, ...(signed.coApplicant ? { coApplicant: signed.coApplicant.pad } : {}) },
         },
@@ -186,7 +197,7 @@ const KfsScreen = () => {
               toast.show(e.message, { tone: 'warning' });
               return;
             }
-            if (!blocked(e)) onApiError(e);
+            onApiError(e);
           },
         },
       ),
@@ -201,7 +212,8 @@ const KfsScreen = () => {
           onSuccess: () => {
             setDeclining(false);
             toast.show(`Loan declined · ${view.borrower.name}`, { tone: 'warning' });
-            goToTab(navigation, TABS.CUSTOMERS);
+            // A new loan starts only when the agent taps it on the customer's file.
+            leaveForm(navigation, MFI_ROUTES.CUSTOMER_ONBOARDING, { customerId: view.customerId });
           },
           onError: onApiError,
         },
@@ -227,8 +239,8 @@ const KfsScreen = () => {
     nextStep = 'OTP & signatures';
   } else {
     actions = [declineAction, { label: 'Confirm & send', disabled: missing.length > 0, loading: sending, onPress: confirm }];
-    hint = otpError ?? (missing.length ? `Still needed: ${missing.join(' · ')}` : 'Needs internet · accepts the KFS and sends to credit');
-    nextStep = 'Application status · sent to credit';
+    hint = otpError ?? (missing.length ? `Still needed: ${missing.join(' · ')}` : revised ? 'Needs internet · accepts the revised KFS' : 'Needs internet · accepts the KFS and sends to credit');
+    nextStep = revised ? 'Application status · sanctioned' : 'Application status · sent to credit';
   }
 
   const ticks = consents.filter(c => ticked[c.type]).length;
@@ -275,6 +287,7 @@ const KfsScreen = () => {
           <DeclineSheet
             visible={declining}
             onClose={() => setDeclining(false)}
+            canChangeTerms={!revised}
             reasons={view.declineReasons}
             name={firstName}
             loading={call('declineLoan').loading}
@@ -283,8 +296,8 @@ const KfsScreen = () => {
           {accepted ? (
             <Reveal style={[StyleSheet.absoluteFill, s.accepted]}>
               <SuccessBurst size={72} />
-              <AppText variant="h2">KFS accepted</AppText>
-              <AppText variant="sm" tone="muted">Sent to credit · {view.borrower.name}</AppText>
+              <AppText variant="h2">{revised ? 'Revised KFS accepted' : 'KFS accepted'}</AppText>
+              <AppText variant="sm" tone="muted">{`${revised ? 'Loan sanctioned' : 'Sent to credit'} · ${view.borrower.name}`}</AppText>
             </Reveal>
           ) : null}
         </>
@@ -293,7 +306,25 @@ const KfsScreen = () => {
       <Card>
         <PartStepper parts={PART_LABELS} current={index} onPress={sending || accepted ? undefined : i => setPhase(PHASES[i])} />
       </Card>
-      {phase === 'kfs' ? <KfsTable view={view} language={language} onLanguage={l => dispatch(loanRequests.fetchConfirmation(l))} /> : null}
+      {revised ? (
+        <Callout tone="warning" icon="alert" title="Credit approved other terms" description="The customer must accept these again with a new OTP and signature.">
+          <KeyValueList
+            items={[
+              { label: 'Amount', value: formatINR(revised.amount), bold: true, changed: revised.amount !== revised.askedAmount, was: revised.amount !== revised.askedAmount ? formatINR(revised.askedAmount) : undefined },
+              { label: 'Tenure', value: `${revised.tenureMonths} months`, changed: revised.tenureMonths !== revised.askedTenureMonths, was: revised.tenureMonths !== revised.askedTenureMonths ? `${revised.askedTenureMonths} months` : undefined },
+            ]}
+          />
+        </Callout>
+      ) : null}
+      {phase === 'kfs' ? (
+        <KfsTable
+          view={view}
+          language={language}
+          onLanguage={l => dispatch(loanRequests.fetchConfirmation(l, { onError: onApiError }))}
+          readAloud={readAloud}
+          onReadAloud={setReadAloud}
+        />
+      ) : null}
 
       {phase === 'consent' ? (
         <>

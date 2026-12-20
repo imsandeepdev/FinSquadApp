@@ -1,50 +1,59 @@
 import React from 'react';
 import { View } from 'react-native';
-import { AppTextInput, FieldRow, InfoNote, SectionCard } from '../../../../../components';
+import { AppTextInput, InfoNote, SectionCard } from '../../../../../components';
 import { formatINR, formatNumber } from '../../../../../utils/format';
-import { Utilisation } from '../types';
+import { FieldRules } from '../../../../../reduxSaga/Helper/fieldHelper';
+import { UtilisationValues } from '../types';
 import { styles } from './styles';
 
 interface Props {
-  values: Utilisation;
-  onChange: (patch: Partial<Utilisation>) => void;
+  values: UtilisationValues;
+  onChange: (patch: Partial<UtilisationValues>) => void;
+  /** The scheme's levels: each field is required, optional or hidden. */
+  rules: FieldRules;
   loanAmount: number;
-  emi: number;
-  cycle: string;
+  /** Message under a field: utilisation.quotationAmount, ... */
+  errorOf: (field: string) => string | undefined;
 }
 
 const digits = (t: string) => t.replace(/\D/g, '').slice(0, 7);
 const grouped = (d: string) => (d ? formatNumber(Number(d)) : '');
 
-/** What the money buys: asset, quotation vs own contribution (must cover the loan), supplier, extra income. */
-const UtilisationSection: React.FC<Props> = ({ values, onChange, loanAmount, emi, cycle }) => {
-  const quotation = Number(values.quotation);
-  const own = Number(values.own);
+/** What the money buys. Quotation less own contribution should cover the loan; the server only warns when it does not. */
+const UtilisationSection: React.FC<Props> = ({ values, onChange, rules, loanAmount, errorOf }) => {
+  const shown = (key: keyof UtilisationValues) => rules.shown(`utilisation.${key}`);
+  const props = (key: keyof UtilisationValues) => {
+    const message = errorOf(`utilisation.${key}`);
+    return { ...rules.label(`utilisation.${key}`), isError: !!message, errorMessage: message };
+  };
+  const money = (title: string, key: 'quotationAmount' | 'ownContribution' | 'expectedExtraIncome') => (
+    <AppTextInput
+      title={title}
+      prefix="₹"
+      keyboardType="number-pad"
+      value={grouped(values[key])}
+      onChangeText={t => onChange({ [key]: digits(t) })}
+      {...props(key)}
+    />
+  );
+  const quotation = shown('quotationAmount') ? Number(values.quotationAmount) : 0;
+  const own = shown('ownContribution') ? Number(values.ownContribution) : 0;
   const shortBy = loanAmount - (quotation - own);
-  const sum = `${formatINR(quotation)} − ${formatINR(own)}`;
-  const extra = Number(values.extraIncome);
+  const sum = own ? `${formatINR(quotation)} − ${formatINR(own)}` : formatINR(quotation);
 
   return (
     <SectionCard title="Loan utilisation" icon="target" bodyStyle={styles.body}>
-      <AppTextInput title="Asset / activity" required value={values.asset} onChangeText={asset => onChange({ asset })} />
-      <FieldRow>
+      {shown('assetOrActivity') ? (
         <AppTextInput
-          title="Quotation"
-          required
-          prefix="₹"
-          keyboardType="number-pad"
-          value={grouped(values.quotation)}
-          onChangeText={t => onChange({ quotation: digits(t) })}
+          title="Asset / activity"
+          placeholder="What she will buy or do"
+          value={values.assetOrActivity}
+          onChangeText={assetOrActivity => onChange({ assetOrActivity })}
+          {...props('assetOrActivity')}
         />
-        <AppTextInput
-          title="Own contribution"
-          required
-          prefix="₹"
-          keyboardType="number-pad"
-          value={grouped(values.own)}
-          onChangeText={t => onChange({ own: digits(t) })}
-        />
-      </FieldRow>
+      ) : null}
+      {shown('quotationAmount') ? money('Quotation', 'quotationAmount') : null}
+      {shown('ownContribution') ? money('Own contribution', 'ownContribution') : null}
       {quotation > 0 ? (
         <View style={styles.note}>
           {shortBy <= 0 ? (
@@ -54,19 +63,10 @@ const UtilisationSection: React.FC<Props> = ({ values, onChange, loanAmount, emi
           )}
         </View>
       ) : null}
-      <FieldRow>
-        <AppTextInput title="Supplier" optional value={values.supplier} onChangeText={supplier => onChange({ supplier })} />
-        <AppTextInput title="Loan cycle" locked value={cycle} />
-      </FieldRow>
-      <AppTextInput
-        title="Expected extra income / month"
-        required
-        prefix="₹"
-        keyboardType="number-pad"
-        value={grouped(values.extraIncome)}
-        onChangeText={t => onChange({ extraIncome: digits(t) })}
-        helperText={extra > 0 ? `${(extra / emi).toFixed(1)} × the EMI` : undefined}
-      />
+      {shown('supplierName') ? (
+        <AppTextInput title="Supplier" value={values.supplierName} onChangeText={supplierName => onChange({ supplierName })} {...props('supplierName')} />
+      ) : null}
+      {shown('expectedExtraIncome') ? money('Expected extra income / month', 'expectedExtraIncome') : null}
     </SectionCard>
   );
 };

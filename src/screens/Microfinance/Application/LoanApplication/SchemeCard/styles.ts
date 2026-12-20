@@ -6,6 +6,7 @@ export const getStyles = (c: ThemeColorType) =>
   StyleSheet.create({
     // A horizontal rail keeps a fixed card width, so the third card peeks in.
     card: { width: rs(162), gap: rs(6) },
+    closed: { opacity: 0.6 },
     top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     tile: { width: rs(32), height: rs(32), borderRadius: rs(8), alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface3 },
     tileOn: { backgroundColor: c.primaryText },

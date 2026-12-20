@@ -1,20 +1,23 @@
+import { PayloadAction } from '@reduxjs/toolkit';
 import { call, put, select, takeEvery, takeLatest, takeLeading } from 'redux-saga/effects';
 import { customersApi } from '../Request/customersApi';
 import { groupApi } from '../Request/groupApi';
 import { groupActions, GroupApiKey, groupRequests } from '../Slice/groupSlice';
 import type { RootState } from '../Store';
-import { ApiRequestAction } from '../TypeRequest';
+import { ApiError, ApiRequestAction } from '../TypeRequest';
 import { ListResponse } from '../TypeRequest/centerTypes';
 import { CustomerListItem, CustomerListResponse } from '../TypeRequest/customersTypes';
 import {
   CgtBody,
   CgtResponse,
   Group,
+  GroupListItem,
   GrtRequestBody,
   PledgeBody,
   RemoveMemberArgs,
   UpdateGroupBody,
 } from '../TypeRequest/groupTypes';
+import { spotIfKnown } from '../../utils/location';
 import { clientError, runApi } from './apiSaga';
 
 /** The open group's id (from 28 or 29); 30 to 35 need it. */
@@ -36,9 +39,9 @@ const groupSave = <P>(key: GroupApiKey, api: (groupId: number, payload: P) => Pr
     });
   };
 
-function* fetchCenterGroups(action: ApiRequestAction<number, Group[]>) {
+function* fetchCenterGroups(action: ApiRequestAction<number, GroupListItem[]>) {
   yield* runApi(groupActions, 'fetchCenterGroups', action.meta, function* () {
-    const res: ListResponse<Group> = yield call(groupApi.getCenterGroups, action.payload);
+    const res: ListResponse<GroupListItem> = yield call(groupApi.getCenterGroups, action.payload);
     const items = res?.items ?? [];
     yield put(groupActions.centerGroupsLoaded({ centerId: action.payload, items }));
     return items;
@@ -79,8 +82,15 @@ const READY_SCREENS = ['CENTER', 'GROUP'];
 
 function* fetchCandidates(action: ApiRequestAction<void, CustomerListItem[]>) {
   yield* runApi(groupActions, 'fetchCandidates', action.meta, function* () {
-    const page: CustomerListResponse = yield call(customersApi.list, { segment: 'applications', limit: 50 });
-    const items = (page?.items ?? []).filter(i => READY_SCREENS.includes(i.screen) && !i.group);
+    const items: CustomerListItem[] = [];
+    let before: number | undefined;
+    // shortcut: at most 10 pages (500 customers); use a server filter for "ready for a group" when an agent has more.
+    for (let n = 0; n < 10; n++) {
+      const page: CustomerListResponse = yield call(customersApi.list, { segment: 'applications', status: 'draft', limit: 50, before });
+      items.push(...(page?.items ?? []).filter(i => READY_SCREENS.includes(i.screen) && !i.group));
+      if (!page?.nextCursor) break;
+      before = page.nextCursor;
+    }
     yield put(groupActions.candidatesLoaded(items));
     return items;
   });
@@ -102,11 +112,18 @@ const removeMember = groupSave<RemoveMemberArgs>(
     if (n < 5 || n > 200) throw clientError('VALIDATION', 'Write the reason in 5 to 200 letters.');
   },
 );
-const signPledge = groupSave<PledgeBody>('signPledge', groupApi.signPledge, ({ image, mode, witness }) => {
+const signPledge = groupSave<PledgeBody>('signPledge', async (id, body) => groupApi.signPledge(id, { ...(await spotIfKnown()), ...body }), ({ image, mode, witness }) => {
   if (!image) throw clientError('VALIDATION', 'The signature pad is empty.');
   if (mode === 'THUMB' && !witness) throw clientError('VALIDATION', 'Choose the witness for a thumb impression.');
 });
 const requestGrt = groupSave<GrtRequestBody>('requestGrt', groupApi.requestGrt);
+
+/** The group is at another stage now (30 to 35): read it again (29). */
+function* refreshStaleGroup({ payload }: PayloadAction<{ key: GroupApiKey; error: ApiError }>) {
+  if (!['GROUP_LOCKED', 'GROUP_NOT_READY', 'CGT_COMPLETE', 'MEMBER_NOT_FOUND'].includes(payload.error.code)) return;
+  const id: number | null = yield select((s: RootState) => s.group.groupId);
+  if (id !== null) yield put(groupRequests.fetchGroup(id));
+}
 
 export default function* groupSaga() {
   yield takeLatest(groupRequests.fetchCenterGroups.type, fetchCenterGroups);
@@ -120,4 +137,5 @@ export default function* groupSaga() {
   yield takeLeading(groupRequests.recordCgt.type, recordCgt);
   yield takeLeading(groupRequests.requestGrt.type, requestGrt);
   yield takeLatest(groupRequests.fetchCandidates.type, fetchCandidates);
+  yield takeEvery(groupActions.apiFail.type, refreshStaleGroup);
 }

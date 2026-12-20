@@ -12,7 +12,11 @@
 // export const BASE_URL = __DEV__ ? DEV_HOST : PROD_HOST;
 
 // shortcut: temporary ngrok tunnel for dev and release; the URL changes on each ngrok restart, restore the hosts above then.
-export const BASE_URL = 'https://ad68-2401-4900-1c82-f4df-f52a-773d-7161-7b61.ngrok-free.app';
+// export const BASE_URL = 'https://ad68-2401-4900-1c82-f4df-f52a-773d-7161-7b61.ngrok-free.app';
+export const BASE_URL = 'https://loansetu.tail8a9a57.ts.net';
+
+// shortcut: the demo host answers 403 until this link sets its 30-day cookie; remove with the demo host (the link is a key: keep it out of public code).
+export const DEMO_GATE_URL: string | null = `${BASE_URL}/_demo/FX163im5zGEKYBHO`;
 
 export const API_TIMEOUT_MS = 30000;
 /** Photo uploads (API 11 and 15) get longer on slow field networks. */
@@ -29,6 +33,7 @@ export const ENDPOINTS = {
   CHANGE_PASSWORD: '/mobile/auth/change-password',
   ME: '/mobile/me',
   LOGOUT: '/mobile/auth/logout',
+  PUSH_TOKEN: '/mobile/auth/push-token',
   // Master data (3, 4, 6)
   LOOKUPS: '/mobile/lookups',
   PINCODE: (code: string) => `/mobile/pincodes/${encodeURIComponent(code)}`,
@@ -45,8 +50,8 @@ export const ENDPOINTS = {
   PERSONAL: (id: number) => `${customer(id)}/personal`,
   ADDRESS: (id: number) => `${customer(id)}/address`,
   KYC_IDS: (id: number) => `${customer(id)}/kyc-ids`,
-  DOCUMENT: (id: number, type: string) => `${customer(id)}/documents/${type}`,
-  DOCUMENT_FILE: (id: number, type: string) => `${customer(id)}/documents/${type}/file`,
+  DOCUMENT: (id: number, type: string) => `${customer(id)}/documents/${encodeURIComponent(type)}`,
+  DOCUMENT_FILE: (id: number, type: string) => `${customer(id)}/documents/${encodeURIComponent(type)}/file`,
   CREDIT_CHECK: (id: number) => `${customer(id)}/credit-check`,
   // Income (17, 18) and loan application (19, 20)
   INCOME: (id: number) => `${customer(id)}/income`,

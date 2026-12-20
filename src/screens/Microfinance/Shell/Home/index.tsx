@@ -13,6 +13,7 @@ import CentersRail from './CentersRail';
 import CollectionCard from './CollectionCard';
 import FollowUps from './FollowUps';
 import Hero from './Hero';
+import HeroStats from './HeroStats';
 import HomeSkeleton from './HomeSkeleton';
 import LifecycleGrid from './LifecycleGrid';
 import NextMeetingCard from './NextMeetingCard';
@@ -74,19 +75,19 @@ const HomeScreen = () => {
           waiting={WAITING_TOTAL}
           onToggleOffline={() => setOffline(o => !o)}
           onOpenSync={openQueue}
-          onStat={i => go(HERO_STATS[i].to)}
         />
-      }>
+      }
+      hero={<HeroStats items={HERO_STATS} onPress={i => go(HERO_STATS[i].to)} />}>
       {loading ? (
         <HomeSkeleton />
       ) : (
         <>
           <QuickActions
             items={[
-              { label: 'New customer', icon: 'userPlus', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) },
-              { label: 'Create group', icon: 'users', onPress: () => navigation.navigate(MFI_ROUTES.CREATE_GROUP) },
-              { label: 'Collect', icon: 'wallet', onPress: () => goToTab(navigation, TABS.COLLECT) },
-              { label: 'Sync', icon: 'sync', onPress: openQueue, badge: offline ? WAITING_TOTAL : undefined },
+              { label: 'New customer', icon: 'userPlus', primary: true, onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) },
+              { label: 'Create group', icon: 'users', tone: 'info', onPress: () => navigation.navigate(MFI_ROUTES.CREATE_GROUP) },
+              { label: 'Collect', icon: 'wallet', tone: 'success', onPress: () => goToTab(navigation, TABS.COLLECT) },
+              { label: 'Sync', icon: 'sync', tone: 'review', onPress: openQueue, badge: offline ? WAITING_TOTAL : undefined },
             ]}
           />
           <AttentionCard items={attention} onSelect={i => go(i.to)} />

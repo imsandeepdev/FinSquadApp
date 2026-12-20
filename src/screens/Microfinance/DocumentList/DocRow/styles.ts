@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { responsiveSize as rs } from '../../../../../res';
-import { ThemeColorType } from '../../../../../res/colors/theme.types';
+import { responsiveSize as rs } from '../../../../res';
+import { ThemeColorType } from '../../../../res/colors/theme.types';
 
 export const getStyles = (c: ThemeColorType) =>
   StyleSheet.create({

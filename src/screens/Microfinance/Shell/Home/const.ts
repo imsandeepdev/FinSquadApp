@@ -21,11 +21,11 @@ export type Target = { route: string; params?: object } | { tab: (typeof TABS)[k
 /** Open work behind the header tiles and the lifecycle badges (same numbers in both places). */
 export const PENDING = { kyc: 5, grt: 2, credit: 7, disburse: 3 };
 
-export const HERO_STATS: { label: string; value: number; to: Target; amber?: boolean }[] = [
-  { label: 'KYC pending', value: PENDING.kyc, to: { route: MFI_ROUTES.WORKLIST, params: { stage: 'kyc_pending' } } },
-  { label: 'GRT scheduled today', value: PENDING.grt, to: { route: MFI_ROUTES.WORKLIST, params: { stage: 'grt_today' } } },
-  { label: 'Awaiting credit approval', value: PENDING.credit, to: { route: MFI_ROUTES.WORKLIST, params: { stage: 'awaiting_credit' } } },
-  { label: 'Disbursements pending', value: PENDING.disburse, to: { route: MFI_ROUTES.DISBURSEMENT }, amber: true },
+export const HERO_STATS: { label: string; value: number; icon: IconName; tone: ToneName; to: Target }[] = [
+  { label: 'KYC pending', value: PENDING.kyc, icon: 'idcard', tone: 'info', to: { route: MFI_ROUTES.WORKLIST, params: { stage: 'kyc_pending' } } },
+  { label: 'GRT scheduled today', value: PENDING.grt, icon: 'calendar', tone: 'success', to: { route: MFI_ROUTES.WORKLIST, params: { stage: 'grt_today' } } },
+  { label: 'Awaiting credit approval', value: PENDING.credit, icon: 'hourglass', tone: 'review', to: { route: MFI_ROUTES.WORKLIST, params: { stage: 'awaiting_credit' } } },
+  { label: 'Disbursements pending', value: PENDING.disburse, icon: 'banknote', tone: 'warning', to: { route: MFI_ROUTES.DISBURSEMENT } },
 ];
 
 export const DATE_LINE = `${TODAY.date} · ${OFFICER.branch} · ${OFFICER.branchCode}`;
@@ -174,7 +174,7 @@ export interface Activity {
 export const ACTIVITY: Activity[] = [
   { icon: 'receipt', tone: 'success', title: 'Receipt saved', sub: '₹1,586 · OFF-7F2A-0040', time: '08:42', unsynced: true, to: { route: MFI_ROUTES.RECEIPT } },
   { icon: 'users', tone: 'info', title: 'GRT passed', sub: 'Sita JLG-1 · 5 members', time: '08:15' },
-  { icon: 'pen', tone: 'success', title: 'KFS accepted', sub: 'Sunita Devi · APP-1066', time: 'Yesterday', to: { route: MFI_ROUTES.APPLICATION_STATUS } },
+  { icon: 'pen', tone: 'success', title: 'KFS accepted', sub: 'Sunita Devi · APP-1066', time: 'Yesterday', to: { route: MFI_ROUTES.APPLICATION_STATUS, params: { scenario: 'awaiting' } } },
   { icon: 'shieldCheck', tone: 'success', title: 'Account verified', sub: 'Chandni Gupta · penny drop ₹1', time: 'Yesterday' },
   {
     icon: 'userPlus',

@@ -16,7 +16,7 @@ const credit = (key: string, p: Person, age: string, center = p.center!): WorkRo
   chip: { label: 'Credit', tone: 'review', icon: 'eye' },
   age,
   route: MFI_ROUTES.APPLICATION_STATUS,
-  params: { person: key },
+  params: { person: key, scenario: 'awaiting' },
 });
 
 const kyc = (key: string, p: Person, sub: string, age: string, center: string): WorkRow => ({

@@ -26,6 +26,7 @@ import {
   PersonalBody,
   UpdateCustomerBody,
 } from '../TypeRequest/onboardingTypes';
+import { spotIfKnown } from '../../utils/location';
 import { clientError, runApi } from './apiSaga';
 
 /** The open customer's id (from 5 or getCustomer); calls 7 to 16 need it. */
@@ -35,7 +36,7 @@ export function* customerId() {
   return id;
 }
 
-/** Store the returned customer file; for undocumented responses (PATCH, DELETE) fetch the file instead. */
+/** Store the returned customer file; should an answer not be a file, fetch it. */
 function* storeFile(data: unknown, id: number) {
   const file: CustomerFile = isCustomerFile(data) ? data : yield call(onboardingApi.getCustomer, id);
   yield put(onboardingActions.fileLoaded(file));
@@ -73,6 +74,19 @@ function* refreshStaleConsents({ payload }: PayloadAction<{ key: OnboardingApiKe
   if (payload.error.code === 'VERIFICATION_NOT_FOUND' || payload.error.code === 'VERIFICATION_NOT_PENDING') {
     yield put(onboardingActions.aadhaarOtpSent(null));
   }
+}
+
+/** The customer moved on (another phone, the panel): what the screen shows is out of date. */
+const STALE_FILE_CODES = [
+  'APPLICATION_SUBMITTED', 'APPLICATION_STARTED', 'STATE_CHANGED', 'IDENTITY_LOCKED', 'FIELD_NOT_EDITABLE',
+  'DOCUMENT_TYPE_UNKNOWN', 'DOCUMENT_REVIEWED', 'DOCUMENT_NOT_FOUND',
+];
+
+/** Reads the customer file again after such an error. Also used by the loan and center sagas. */
+export function* refreshStaleFile({ payload }: PayloadAction<{ key: string; error: ApiError }>) {
+  if (payload.key === 'getCustomer' || !STALE_FILE_CODES.includes(payload.error.code)) return;
+  const id: number | null = yield select((s: RootState) => s.onboarding.customerId);
+  if (id !== null) yield put(onboardingRequests.getCustomer(id));
 }
 
 function* createCustomer(action: ApiRequestAction<CreateCustomerBody, CreateCustomerResponse>) {
@@ -161,12 +175,11 @@ function* runCreditCheck(action: ApiRequestAction<void, CreditCheckResponse>) {
   });
 }
 
-const uploadLivePhoto = fileSave<LivePhotoBody>('uploadLivePhoto', onboardingApi.livePhoto);
+// The group's 1 km check (29) measures from where the live photo was taken.
+const uploadLivePhoto = fileSave<LivePhotoBody>('uploadLivePhoto', async (id, body) => onboardingApi.livePhoto(id, { ...(await spotIfKnown()), ...body }));
 const savePersonal = fileSave<PersonalBody>('savePersonal', onboardingApi.savePersonal);
 const saveAddress = fileSave<AddressBody>('saveAddress', onboardingApi.saveAddress);
-const uploadDocument = fileSave<DocumentUploadArgs>('uploadDocument', (id, { type, file }) =>
-  onboardingApi.uploadDocument(id, type, file),
-);
+const uploadDocument = fileSave<DocumentUploadArgs>('uploadDocument', onboardingApi.uploadDocument);
 
 export default function* onboardingSaga() {
   // Reads: latest wins. Saves: takeLeading ignores a double tap while the first save runs.
@@ -186,4 +199,5 @@ export default function* onboardingSaga() {
   yield takeEvery(onboardingRequests.deleteDocument.type, deleteDocument);
   yield takeLeading(onboardingRequests.runCreditCheck.type, runCreditCheck);
   yield takeEvery(onboardingActions.apiFail.type, refreshStaleConsents);
+  yield takeEvery(onboardingActions.apiFail.type, refreshStaleFile);
 }

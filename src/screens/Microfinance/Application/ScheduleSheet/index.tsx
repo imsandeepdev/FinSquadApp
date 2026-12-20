@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { AppButton, AppText, BottomSheet, Column, DataTable, InfoNote, StatusChip } from '../../../../components';
 import { formatINR, formatNumber } from '../../../../utils/format';
+import { ScheduleRow } from '../../../../reduxSaga/TypeRequest/loanTypes';
 import { DEMO_LOAN } from '../../mock';
 import { Frequency, buildQuote, dueDates, formatDay } from '../LoanApplication/utils';
 import { BRANCH_HOLIDAYS, FIRST_DUE, SCHEDULE_LABEL } from './const';
@@ -14,11 +15,13 @@ interface Props {
   amount?: number;
   tenureMonths?: number;
   frequency?: Frequency;
+  /** The live loan's instalments: shown as they are, without due dates (the first one is known only after the payout). */
+  schedule?: ScheduleRow[];
 }
 
 interface Row {
   n: number;
-  due: string;
+  due?: string;
   /** Set when a branch holiday moves the due date. */
   movedTo?: string;
   amount: string;
@@ -50,6 +53,8 @@ const COLUMNS: Column<Row>[] = [
   { key: 'balance', title: 'Balance', flex: 5.5, align: 'right' },
 ];
 
+const LIVE_COLUMNS = COLUMNS.filter(c => c.key !== 'due');
+
 /** Repayment schedule sheet (S33): every instalment, due on the center's meeting days, holiday shift marked. */
 const ScheduleSheet: React.FC<Props> = ({
   visible,
@@ -57,8 +62,19 @@ const ScheduleSheet: React.FC<Props> = ({
   amount = DEMO_LOAN.amount,
   tenureMonths = DEMO_LOAN.tenureMonths,
   frequency = 'monthly',
+  schedule,
 }) => {
-  const { quote, rows } = useMemo(() => {
+  const { total, rows } = useMemo(() => {
+    if (schedule) {
+      const live: Row[] = schedule.map(r => ({
+        n: r.no,
+        amount: formatNumber(r.instalment),
+        principal: formatNumber(r.principal),
+        interest: formatNumber(r.interest),
+        balance: formatNumber(r.balance),
+      }));
+      return { total: schedule.reduce((t, r) => t + r.instalment, 0), rows: live };
+    }
     const q = buildQuote(amount, tenureMonths, frequency);
     const dates = dueDates(FIRST_DUE, frequency, q.count);
     const tableRows: Row[] = q.rows.map((r, i) => {
@@ -73,8 +89,8 @@ const ScheduleSheet: React.FC<Props> = ({
         balance: formatNumber(r.balance),
       };
     });
-    return { quote: q, rows: tableRows };
-  }, [amount, tenureMonths, frequency]);
+    return { total: q.total, rows: tableRows };
+  }, [amount, tenureMonths, frequency, schedule]);
 
   const note = BRANCH_HOLIDAYS.find(h => rows.some(r => r.movedTo === formatDay(h.movedTo)))?.note;
 
@@ -87,11 +103,11 @@ const ScheduleSheet: React.FC<Props> = ({
       maxHeight={0.95}
       footer={<AppButton variant="secondary" title="Close" onPress={onClose} />}>
       <View style={styles.chips}>
-        <StatusChip label={SCHEDULE_LABEL[frequency]} icon="calendar" keepCase />
-        <StatusChip label={`Total ${formatINR(quote.total)}`} icon="banknote" keepCase />
+        <StatusChip label={schedule ? `${rows.length} instalments` : SCHEDULE_LABEL[frequency]} icon="calendar" keepCase />
+        <StatusChip label={`Total ${formatINR(total)}`} icon="banknote" keepCase />
       </View>
       <DataTable
-        columns={COLUMNS}
+        columns={schedule ? LIVE_COLUMNS : COLUMNS}
         rows={rows}
         rowTone={r => (r.movedTo ? 'warning' : undefined)}
       />

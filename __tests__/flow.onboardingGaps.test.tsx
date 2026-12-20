@@ -76,17 +76,18 @@ describe('stage 1 · onboarding gaps', () => {
     await checked.unmount();
   });
 
-  test('Other KYC leaves the PAN out when it did not change (the server keeps the saved one)', async () => {
+  test('Other KYC sends only what changed: nothing at all when both numbers are as saved', async () => {
     const app = await launch(R.OTHER_KYC, undefined, { stage: 'kyc' });
     await app.press('Run credit check');
-    expect(lastCall('PUT', /\/kyc-ids$/)!.body).toEqual({ voterId: 'ABC1237731' });
+    expect(lastCall('PUT', /\/kyc-ids$/)).toBeUndefined();
+    app.expectRoute(R.CREDIT_CHECK);
     await app.unmount();
   });
 
-  test('a customer card whose next screen is GROUP opens the application hub (the group needs its id)', async () => {
+  test('a customer card whose next screen is GROUP opens her center, where the groups are', async () => {
     const app = await launch(R.CUSTOMERS, undefined, { stage: 'centered' });
     await app.press('Sunita Devi');
-    app.expectRoute(R.APPLICATION_HUB);
+    app.expectRoute(R.CENTER_DETAIL);
     await app.unmount();
   });
 
@@ -102,6 +103,22 @@ describe('stage 1 · onboarding gaps', () => {
   });
 });
 
+test('New customer reads the panel settings again: a PAN made hidden after the login is not asked', async () => {
+  const app = await launch(R.CUSTOMERS);
+  fake.api().fields.pan = 'hidden';
+  await app.press('New', { exact: true });
+  app.expectRoute(R.NEW_CUSTOMER);
+  expect(app.see('Full name')).toBe(true);
+  expect(app.see('PAN')).toBe(false);
+  await app.unmount();
+});
+
+test('the customer file reads the server once per visit, not again after every answer', async () => {
+  const app = await launch(R.CUSTOMER_ONBOARDING, undefined, { stage: 'checked' });
+  expect(fake.calls.filter(c => c.method === 'GET' && /\/customers\/\d+$/.test(c.path))).toHaveLength(1);
+  await app.unmount();
+});
+
 describe('stage 2 · income gaps', () => {
   test('before a passed credit check, 17 answers STEP_OUT_OF_ORDER and the gate opens the credit check', async () => {
     const app = await launch(R.INCOME_ASSESSMENT, undefined, { stage: 'kyc' });
@@ -111,7 +128,7 @@ describe('stage 2 · income gaps', () => {
   });
 
   test('a VALIDATION field of 18 (activities.0.lines) opens that part with the message', async () => {
-    const app = await launch(R.INCOME_ASSESSMENT, undefined, {
+    const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'eligible' }, {
       setup: () => fake.api().failNext.set(`PUT /mobile/customers/${ID}/income`, [400, { error: 'Enter at least one income line', code: 'VALIDATION', fields: { 'activities.0.lines': 'Enter at least one income line' } }]),
     });
     await app.press('Next: Expenses');
@@ -123,7 +140,7 @@ describe('stage 2 · income gaps', () => {
   });
 
   test('the result lists the eligible amount per scheme; a submitted application makes the income read-only', async () => {
-    const app = await launch(R.INCOME_ASSESSMENT);
+    const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'eligible' });
     await app.press('Next: Expenses');
     await app.press('Next: Household');
     await app.press('Check eligibility');

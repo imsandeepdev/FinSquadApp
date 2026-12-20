@@ -9,7 +9,7 @@ import { StatusChipProps } from '../../../../components/StatusChip';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { hasMoreCustomers, routeForCustomer } from '../../../../reduxSaga/Helper/customersHelper';
+import { hasMoreCustomers, targetForCustomer } from '../../../../reduxSaga/Helper/customersHelper';
 import { callState } from '../../../../reduxSaga/Slice/apiStatus';
 import { customersRequests } from '../../../../reduxSaga/Slice/customersSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
@@ -70,9 +70,10 @@ const CustomersScreen = () => {
   const open = (item: CustomerListItem) => {
     setOpening(item.id);
     dispatch(onboardingRequests.getCustomer(item.id, {
-      onSuccess: () => {
+      onSuccess: file => {
         setOpening(null);
-        navigation.navigate(routeForCustomer(item), { customerId: item.id });
+        const { route, params } = targetForCustomer(item, file);
+        navigation.navigate(route, params);
       },
       onError: e => {
         setOpening(null);

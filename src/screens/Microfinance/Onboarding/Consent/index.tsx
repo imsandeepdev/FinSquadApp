@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import {
   ActionBar, AppButton, AppIcon, AppText, Callout, Card, OtpInput, ScreenLayout, SegmentedControl, SkeletonList, SuccessBurst, Toggle,
 } from '../../../../components';
@@ -9,7 +8,7 @@ import { useToast } from '../../../../utils/provider/toastProvider';
 import { maskMobile } from '../../../../utils/format';
 import { hasCode } from '../../../../reduxSaga/Helper/apiHelper';
 import { consentsToSend } from '../../../../reduxSaga/Helper/masterHelper';
-import { isWrongOtp, nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
+import { isWrongOtp } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { masterRequests } from '../../../../reduxSaga/Slice/masterSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
@@ -20,7 +19,7 @@ import FileGate from '../FileGate';
 import { useCelebrate } from '../hooks';
 import { useCountdown } from '../useCountdown';
 import OnboardingSteps from '../OnboardingSteps';
-import { useApiError, useOnboarding } from '../useOnboarding';
+import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import { LANGUAGES } from './const';
 import { styles } from './styles';
 
@@ -28,10 +27,10 @@ type Phase = 'consent' | 'otp';
 
 /** CONSENT: the 4 consent texts (API 6), mobile OTP (7), verify with the consents (8). */
 const ConsentScreen = () => {
-  const navigation = useNavigation<any>();
   const { theme: { themeColor: c } } = useTheme();
   const toast = useToast();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const texts = useAppSelector(s => s.master.consentTexts);
   const textsCall = useAppSelector(s => s.master.status.fetchConsentTexts);
@@ -84,7 +83,7 @@ const ConsentScreen = () => {
       {
         onSuccess: saved => celebrate(() => {
           toast.show('Consent saved');
-          navigation.replace(nextRoute(saved));
+          openNext(saved);
         }),
         onError: e => {
           if (isWrongOtp(e) || hasCode(e, 'OTP_LOCKED')) {

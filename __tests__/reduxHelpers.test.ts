@@ -1,18 +1,21 @@
 /** Unit tests for the API layer's helpers, the income form mapper and the loan slice's stale-data rules. */
 import { MFI_ROUTES as R } from '../src/utils/const';
-import { apiDateToDate, errorFromResponse, fromApiDate, toApiDate } from '../src/reduxSaga/Helper/apiHelper';
-import { memberProblems, openChecks, waitingOnBranchManager } from '../src/reduxSaga/Helper/groupHelper';
+import { apiDateToDate, errorFromResponse, errorList, fromApiDate, isSessionError, toApiDate } from '../src/reduxSaga/Helper/apiHelper';
+import { documentLine, fileProblem, formatsLine, missingDocuments } from '../src/reduxSaga/Helper/documentHelper';
+import { fieldRules, visibleBody } from '../src/reduxSaga/Helper/fieldHelper';
+import { frequencyFixed, meetingLine, memberProblems, openChecks, waitingOnBranchManager } from '../src/reduxSaga/Helper/groupHelper';
 import {
-  allLoanConsents, amountProblem, confirmationBlockers, eligibleSchemes, failedIncomeRules, incomeRefused, missingLoanConsents, padSignature,
+  allLoanConsents, amountProblem, eligibleSchemes, failedIncomeRules, incomeRefused, insurancePremium, missingLoanConsents, padSignature, relationLabel, schemeClosed,
 } from '../src/reduxSaga/Helper/loanHelper';
-import { creditCheckDone, creditCheckFailed, pinProblem, routeForError, routeForScreen } from '../src/reduxSaga/Helper/onboardingHelper';
+import { creditCheckDone, creditCheckFailed, nextTarget, pinProblem, routeForError, routeForScreen } from '../src/reduxSaga/Helper/onboardingHelper';
 import loan, { loanActions } from '../src/reduxSaga/Slice/loanSlice';
 import { onboardingActions } from '../src/reduxSaga/Slice/onboardingSlice';
-import { fromIncomeAssessment, toIncomeBody } from '../src/screens/Microfinance/Income/IncomeAssessment/api';
-import { SCENARIOS } from '../src/screens/Microfinance/Income/IncomeAssessment/const';
+import { fromIncomeAssessment, incomeFieldErrors, linesOf, toIncomeBody } from '../src/screens/Microfinance/Income/IncomeAssessment/api';
+import { INCOME_LOOKUPS, SCENARIOS } from '../src/screens/Microfinance/Income/IncomeAssessment/const';
+import { activityTotals } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';
 import * as fake from './helpers/fakeApi';
 
-const scheme = { id: 1, code: 'MF_INCOME_GEN', name: 'Income Generation', minAmount: 10000, amountStep: 1000, eligibleAmount: 37000, tenures: [12], frequencies: ['WEEKLY'], purposes: [], interestRate: 24, insurancePercent: 1.5, utilisationRequired: true } as any;
+const scheme = { id: 1, code: 'MF_INCOME_GEN', name: 'Income Generation', minAmount: 10000, amountStep: 1000, eligibleAmount: 37000, tenures: [12], frequencies: ['WEEKLY'], purposes: [], interestRate: 24, insurancePercent: 1.5, insuranceAmount: null, startsOn: null, fields: {}, documents: [] } as any;
 
 describe('apiHelper', () => {
   test('dates convert between the pickers (DD/MM/YYYY) and the API (YYYY-MM-DD)', () => {
@@ -24,10 +27,12 @@ describe('apiHelper', () => {
     expect(apiDateToDate('2026-12-20')!.getDate()).toBe(20);
   });
 
-  test('an error body keeps code, fields, screen and details', () => {
-    const e = errorFromResponse(400, { error: 'Not ready', code: 'SUBMIT_BLOCKED', screen: 'GROUP', details: { errors: [{ stage: 'group', screen: 'GROUP', message: 'x' }] } });
+  test('an error body keeps code, fields and screen; lists sit at the top level (or in details)', () => {
+    const e = errorFromResponse(400, { error: 'Not ready', code: 'SUBMIT_BLOCKED', screen: 'GROUP', errors: [{ stage: 'group', screen: 'GROUP', message: 'x' }] });
     expect(e).toEqual(expect.objectContaining({ status: 400, code: 'SUBMIT_BLOCKED', message: 'Not ready', screen: 'GROUP' }));
-    expect(confirmationBlockers(e)).toHaveLength(1);
+    expect(errorList(e, 'errors')).toHaveLength(1);
+    expect(errorList(e, 'members')).toEqual([]);
+    expect(isSessionError(errorFromResponse(403, { code: 'DEVICE_SESSION_REQUIRED', error: 'x' }))).toBe(true);
   });
 });
 
@@ -73,6 +78,12 @@ describe('loanHelper', () => {
     expect(eligibleSchemes([scheme, { ...scheme, id: 2, eligibleAmount: 0 }]).map(s => s.id)).toEqual([1]);
   });
 
+  test('why a scheme is closed, its premium (share, fixed or none) and relation codes as words', () => {
+    expect([schemeClosed(scheme), schemeClosed({ ...scheme, eligibleAmount: 0 }), schemeClosed({ ...scheme, startsOn: '2027-01-05' })]).toEqual([null, 'Not eligible', 'Starts 05/01/2027']);
+    expect([insurancePremium(scheme, 20000), insurancePremium({ ...scheme, insuranceAmount: 500 }, 20000), insurancePremium({ ...scheme, insurancePercent: null }, 20000)]).toEqual([300, 500, null]);
+    expect([relationLabel('FATHER_IN_LAW'), relationLabel(null)]).toEqual(['Father in law', '']);
+  });
+
   test('income refusal and its rules', () => {
     const result = { eligible: false, failedRules: [{ code: 'NO_SURPLUS', message: 'Nothing left' }] } as any;
     expect(incomeRefused({ result })).toBe(true);
@@ -103,12 +114,18 @@ describe('groupHelper', () => {
     expect(openChecks(g).map(c => c.key)).toEqual(['distance', 'size_roles']);
     expect(waitingOnBranchManager(g)).toBe(true);
   });
+
+  test('the meeting line is built from the rule, and the frequency is fixed once training started', () => {
+    expect(meetingLine({ meetingDay: 3, meetingTime: '10:00', meetingFrequency: 'WEEKLY' })).toBe('Wednesday · 10:00 · Weekly');
+    expect(meetingLine({ meetingDay: 2, meetingTime: '11:30', meetingFrequency: 'MONTHLY', weekOfMonth: 2 })).toBe('2nd Tuesday · 11:30 · Monthly');
+    expect([frequencyFixed({ groups: [{ status: 'Forming' }] } as any), frequencyFixed({ groups: [{ status: 'CGT' }] } as any), frequencyFixed({ activeGroupCount: 1 } as any)]).toEqual([false, true, true]);
+  });
 });
 
 describe('income form <-> API 17 / 18', () => {
   test('the form sends lookup codes, periods and per-year working days; a saved assessment comes back', () => {
     const trading = SCENARIOS.incomeOverCap;
-    const body = toIncomeBody(trading.activities, trading.otherIncome, trading.household, '500');
+    const body = toIncomeBody(trading.activities, trading.otherIncome, trading.household, '500', fieldRules({}));
     expect(body.activities[0]).toEqual(expect.objectContaining({ category: 'Trading', activityType: 'KIRANA', placeOfBusiness: 'SHOP' }));
     expect(body.activities[0].lines[0]).toEqual({ item: 'SALES', amount: 6500, period: 'DAY', timesPerYear: 312, marginPct: 15 });
     // rent + electricity share SHOP_RENT and are added up
@@ -116,11 +133,88 @@ describe('income form <-> API 17 / 18', () => {
     expect(body.otherIncome).toEqual({ SPOUSE_EARNINGS: 8000, RENTAL_OTHER: 3000 });
     expect(body.declaredOtherEmi).toBe(500);
 
-    const back = fromIncomeAssessment({ version: 1, ...body, otherIncome: body.otherIncome!, declaredOtherEmi: 500, result: {} as any } as any);
+    const back = fromIncomeAssessment({ version: 1, ...body, otherIncome: body.otherIncome!, declaredOtherEmi: 500, result: {} as any } as any, INCOME_LOOKUPS);
     expect(back.activities[0].category).toBe('trading');
     expect(back.activities[0].values).toEqual(expect.objectContaining({ dailySales: '6500', workingDays: '26', margin: '15' }));
-    expect(back.otherIncome).toEqual(expect.objectContaining({ spouse: '8000', rental: '3000' }));
+    expect(back.otherIncome).toEqual({ SPOUSE_EARNINGS: '8000', RENTAL_OTHER: '3000' });
     expect(back.notInBureau).toBe('500');
+    expect(activityTotals(back.activities[0]).net).toBe(activityTotals(trading.activities[0]).net);
+  });
+
+  test('blank and hidden details are left out; a code with no line of its own is drawn, sent and comes back', () => {
+    const a = { id: 1, category: 'agriculture' as const, details: { type: 'BEES', seasonality: 'STEADY', place: 'FIELD', years: '', workers: '' }, values: { milk: '9000', 'in:HONEY': '1200' } };
+    const lookups = { ...INCOME_LOOKUPS, businessIncome: [{ code: 'HONEY', label: 'Honey sale', labelHi: null }] };
+    const body = toIncomeBody([a], {}, { FOOD: '5000', HEALTH: '' }, '', fieldRules({ seasonality: 'hidden', workers: 'optional' }));
+    expect(body).toEqual({
+      activities: [{
+        category: 'Agriculture', activityType: 'BEES', placeOfBusiness: 'FIELD',
+        lines: [{ item: 'MILK_LIVESTOCK', amount: 9000, period: 'MONTH' }, { item: 'HONEY', amount: 1200, period: 'MONTH' }],
+      }],
+      otherIncome: {}, householdExpenses: { FOOD: 5000 }, declaredOtherEmi: 0,
+    });
+    expect(linesOf(a, lookups).income.map(l => l.label)).toContain('Honey sale');
+    expect(activityTotals(a).gross).toBe(10200);
+    expect(fromIncomeAssessment({ ...body, version: 1, declaredOtherEmi: 0, result: {} } as any, lookups).activities[0].values).toEqual(a.values);
+  });
+
+  test('a seasonal line saved for 2 crops keeps its yearly amount; another period becomes a monthly line', () => {
+    const saved = { version: 1, activities: [{ category: 'Agriculture', activityType: 'CROP', lines: [
+      { item: 'KHARIF_SALE', amount: 12000, period: 'SEASON', timesPerYear: 2 }, { item: 'MILK_LIVESTOCK', amount: 100, period: 'DAY', timesPerYear: 360, monthly: 3000 },
+    ] }], otherIncome: {}, householdExpenses: { FOOD: 1 }, declaredOtherEmi: 0, result: {} } as any;
+    expect(fromIncomeAssessment(saved, INCOME_LOOKUPS).activities[0].values).toEqual({ kharif: '24000', 'in:MILK_LIVESTOCK': '3000' });
+  });
+
+  test('server field errors land on the line, detail or code they name', () => {
+    const t = SCENARIOS.incomeOverCap;
+    const body = toIncomeBody(t.activities, t.otherIncome, t.household, '', fieldRules({}));
+    const shopRent = body.activities[0].lines.findIndex(l => l.item === 'SHOP_RENT');
+    const errors = incomeFieldErrors(
+      { 'activities.0.lines.0.amount': 'a', [`activities.0.lines.${shopRent}.amount`]: 'b', 'activities.0.placeOfBusiness': 'c', 'householdExpenses.FOOD': 'd', 'activities.0.lines': 'e' },
+      body, t.activities,
+    );
+    expect(errors).toEqual({ activities: { 1: { dailySales: 'a', rent: 'b', place: 'c' } }, codes: { FOOD: 'd' } });
+  });
+});
+
+describe('fieldHelper · levels from the panel', () => {
+  const rules = fieldRules({ mother: 'optional', pan: 'hidden', 'utilisation.supplierName': 'optional' });
+  test('a key the server does not list is required; hidden is not drawn', () => {
+    expect([rules.needed('name'), rules.needed('mother'), rules.shown('mother'), rules.shown('pan'), rules.needed('pan')]).toEqual([true, false, true, false, false]);
+    expect(rules.label('mother')).toEqual({ required: false, optional: true });
+  });
+  test('blank and hidden values leave the body; 0 stays', () => {
+    expect(visibleBody({ mother: ' ', pan: 'ABCDE1234F', years: undefined, earning: 0 }, rules)).toEqual({ earning: 0 });
+    expect(visibleBody({ supplierName: 'Ram Dairy' }, rules, 'utilisation.')).toEqual({ supplierName: 'Ram Dairy' });
+  });
+});
+
+describe('documentHelper', () => {
+  const d = (over: object) => ({ type: 'PAN', name: 'PAN Card', required: true, status: 'missing', formats: ['JPEG', 'PNG'], maxSizeMb: 5, ...over } as any);
+  test('rejected and expired ones are still missing; each status has its line', () => {
+    expect(missingDocuments([d({}), d({ status: 'rejected' }), d({ status: 'expired' }), d({ status: 'uploaded' }), d({ status: 'accepted' }), d({ required: false })])).toHaveLength(3);
+    expect(documentLine(d({ status: 'rejected', reason: 'Blurred' }))).toBe('Blurred');
+    expect(formatsLine(d({}))).toBe('JPEG or PNG · up to 5 MB');
+  });
+  test('a wrong format or a big file is stopped before the upload', () => {
+    expect(fileProblem({ type: 'application/pdf' }, d({}))).toMatch(/must be JPEG or PNG/);
+    expect(fileProblem({ type: 'image/jpeg', fileSize: 6 * 1024 * 1024 }, d({}))).toMatch(/up to 5 MB/);
+    expect(fileProblem({ type: 'image/jpeg', fileSize: 1024 }, d({}))).toBeNull();
+  });
+});
+
+describe('where the file leads (nextTarget)', () => {
+  const file = (over: object) => ({ customer: { id: 7 }, nextAction: null, application: null, decision: null, group: null, center: null, ...over } as any);
+  const next = (screen: string) => ({ nextAction: { screen } });
+  test('center, group and confirmation carry their ids; sent back and decided open the status', () => {
+    expect(nextTarget(file(next('CENTER')))).toEqual({ route: R.CENTERS, params: { pick: true } });
+    expect(nextTarget(file({ ...next('GROUP'), center: { id: 3 } }))).toEqual({ route: R.CENTER_DETAIL, params: { centerId: 3 } });
+    expect(nextTarget(file({ ...next('GROUP'), center: { id: 3 }, group: { id: 9 } }))).toEqual({ route: R.GROUP, params: { groupId: 9 } });
+    expect(nextTarget(file(next('LOAN_CONFIRMATION'))).route).toBe(R.KFS);
+    expect(nextTarget(file({ ...next('LOAN_CONFIRMATION'), decision: { outcome: 'SENT_BACK' } })).route).toBe(R.APPLICATION_STATUS);
+    expect(nextTarget(file({ ...next('LOAN_CONFIRMATION'), decision: { outcome: 'SANCTIONED', revisedKfsRequired: true } })).route).toBe(R.KFS);
+    expect(nextTarget(file({ application: { status: 'Submitted' } })).route).toBe(R.APPLICATION_STATUS);
+    expect(nextTarget(file({}))).toEqual({ route: R.CUSTOMER_ONBOARDING, params: { customerId: 7 } });
+    expect(nextTarget(file(next('SOMETHING_NEW'))).route).toBe(R.CUSTOMER_ONBOARDING);
   });
 });
 
@@ -132,7 +226,7 @@ describe('loan slice · stale data', () => {
     expect(s.otpSha).toBe('a');
     expect(loan(s, loanActions.confirmationLoaded({ view: view('a'), language: 'en' })).confirmationOtp).not.toBeNull();
     expect(loan(s, loanActions.confirmationLoaded({ view: view('b'), language: 'en' })).confirmationOtp).toBeNull();
-    expect(loan(s, loanActions.applicationSaved({ customerId: 1, form: {} as any, quote: null, flags: [] })).confirmationOtp).toBeNull();
+    expect(loan(s, loanActions.applicationSaved({ customerId: 1, quote: null, flags: [] })).confirmationOtp).toBeNull();
     const other = loan(s, onboardingActions.fileLoaded({ customer: { id: 2 } } as any));
     expect(other.confirmation).toBeNull();
     expect(other.customerId).toBe(2);

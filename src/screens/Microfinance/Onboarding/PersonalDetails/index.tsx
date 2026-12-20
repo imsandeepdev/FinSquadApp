@@ -1,32 +1,37 @@
 import React, { useState } from 'react';
-import { useNavigation } from '@react-navigation/native';
 import {
   ActionBar, AppDropdown, AppText, AppTextInput, ChipGroup, ScreenLayout, SectionCard, StatusChip, Stepper,
 } from '../../../../components';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { maskMobile } from '../../../../utils/format';
 import { fieldError } from '../../../../reduxSaga/Helper/apiHelper';
+import { fieldRules, visibleBody } from '../../../../reduxSaga/Helper/fieldHelper';
 import { toDropdownOptions } from '../../../../reduxSaga/Helper/masterHelper';
-import { nextRoute } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
 import { PersonalBody } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
 import { GENDERS, MOBILE_RE, NAME_RE, stepSubtitle } from '../const';
 import FileGate from '../FileGate';
-import { useApiError, useOnboarding } from '../useOnboarding';
+import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
 import { EDUCATION, HOUSEHOLD_MAX, MARITAL, OCCUPATIONS, RELATIONS } from './const';
 import { styles } from './styles';
 
-/** PERSONAL_DETAILS (API 12). Pre-filled from the file when saved before; name and DOB are locked from Aadhaar. */
+/**
+ * PERSONAL_DETAILS (API 12). Pre-filled from the file when saved before; name and DOB are locked from Aadhaar.
+ * Which fields show, and which are required, comes from the file's `fields` (admin panel).
+ */
 const PersonalDetailsScreen = () => {
-  const navigation = useNavigation<any>();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const lookups = useAppSelector(s => s.master.lookups);
   const saved = file?.personal;
+  const rules = fieldRules(file?.fields);
+  // An optional count starts at 0 = not told, and is then left out.
+  const least = (key: 'household' | 'earning') => (rules.needed(key) ? 1 : 0);
 
   const [gender, setGender] = useState(saved?.gender ?? file?.customer.gender ?? '');
   const [marital, setMarital] = useState(saved?.marital ?? '');
@@ -36,8 +41,8 @@ const PersonalDetailsScreen = () => {
   const [education, setEducation] = useState(saved?.education ?? '');
   const [occupation, setOccupation] = useState(saved?.occupation ?? '');
   const [alternate, setAlternate] = useState(saved?.alternate ?? '');
-  const [household, setHousehold] = useState(saved?.household ?? 1);
-  const [earning, setEarning] = useState(saved?.earning ?? 1);
+  const [household, setHousehold] = useState(saved?.household ?? least('household'));
+  const [earning, setEarning] = useState(saved?.earning ?? least('earning'));
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState<ApiError | null>(null);
   const { allowLeave } = useDiscardGuard(
@@ -57,15 +62,16 @@ const PersonalDetailsScreen = () => {
   const serverField = (f: keyof PersonalBody) => fieldError(serverError, f) || '';
 
   const relativeOk = NAME_RE.test(relativeName.trim());
-  const motherOk = NAME_RE.test(mother.trim());
-  const alternateOk = !alternate || (MOBILE_RE.test(alternate) && alternate !== customer.mobile);
+  const motherOk = !rules.shown('mother') || (!mother.trim() && !rules.needed('mother')) || NAME_RE.test(mother.trim());
+  const alternateOk = !rules.shown('alternate') || !alternate || (MOBILE_RE.test(alternate) && alternate !== customer.mobile);
   const alternateError = serverField('alternate') || (alternate === customer.mobile
     ? 'The alternate number must be different from the OTP mobile'
     : 'Enter all 10 digits, starting with 6, 7, 8 or 9');
 
+  const need = (key: string, value: string) => (rules.needed(key) ? value : 'not needed');
   const blank = missingHint([
-    ['Gender', gender], ['Marital status', marital], [`${relation} name`, relativeName], ['Mother’s name', mother],
-    ['Education', education], ['Occupation', occupation],
+    ['Gender', gender], ['Marital status', need('marital', marital)], [`${relation} name`, relativeName], ['Mother’s name', need('mother', mother)],
+    ['Education', need('education', education)], ['Occupation', need('occupation', occupation)], ['Alternate mobile', need('alternate', alternate)],
   ]);
 
   const save = () => {
@@ -73,13 +79,19 @@ const PersonalDetailsScreen = () => {
     setServerError(null);
     if (!(relativeOk && motherOk && alternateOk)) return;
     dispatch(onboardingRequests.savePersonal(
-      { gender, marital, relation, relativeName: relativeName.trim(), mother: mother.trim(), education, occupation, alternate, household, earning },
+      {
+        gender, relation, relativeName: relativeName.trim(),
+        ...visibleBody({ marital, mother: mother.trim(), education, occupation, alternate, household: household || undefined, earning: earning || undefined }, rules),
+      },
       {
         onSuccess: next => {
           allowLeave();
-          navigation.replace(nextRoute(next));
+          openNext(next);
         },
-        onError: e => (e.code === 'VALIDATION' && e.fields ? setServerError(e) : onApiError(e)),
+        onError: e => {
+          setServerError(e);
+          onApiError(e);
+        },
       },
     ));
   };
@@ -105,14 +117,16 @@ const PersonalDetailsScreen = () => {
           <AppTextInput title={`DOB · age ${customer.age}`} locked value={customer.dobLabel} />
         </FormRow>
         <FormRow>
-          <FormField label="Gender" required pullUp>
+          <FormField label="Gender" required pullUp error={serverField('gender')}>
             <AppDropdown value={gender} options={genders} onSelect={setGender} sheetTitle="Gender" placeholder="Select" />
           </FormField>
-          <FormField label="Marital status" required pullUp>
-            <AppDropdown value={marital} options={maritals} onSelect={setMarital} sheetTitle="Marital status" placeholder="Select" />
-          </FormField>
+          {rules.shown('marital') ? (
+            <FormField label="Marital status" {...rules.label('marital')} pullUp error={serverField('marital')}>
+              <AppDropdown value={marital} options={maritals} onSelect={setMarital} sheetTitle="Marital status" placeholder="Select" />
+            </FormField>
+          ) : null}
         </FormRow>
-        <FormField label="Husband or father" required>
+        <FormField label="Husband or father" required error={serverField('relation')}>
           <ChipGroup compact options={relations} value={relation} onChange={setRelation} />
         </FormField>
         <FormRow>
@@ -125,59 +139,72 @@ const PersonalDetailsScreen = () => {
             isError={!!serverField('relativeName') || (tried && !relativeOk)}
             errorMessage={serverField('relativeName') || `Enter the ${relation.toLowerCase()}'s name`}
           />
-          <AppTextInput
-            title="Mother’s name"
-            required
-            value={mother}
-            onChangeText={setMother}
-            autoCapitalize="words"
-            isError={!!serverField('mother') || (tried && !motherOk)}
-            errorMessage={serverField('mother') || 'Enter the mother’s name'}
-          />
+          {rules.shown('mother') ? (
+            <AppTextInput
+              title="Mother’s name"
+              {...rules.label('mother')}
+              value={mother}
+              onChangeText={setMother}
+              autoCapitalize="words"
+              isError={!!serverField('mother') || (tried && !motherOk)}
+              errorMessage={serverField('mother') || 'Enter the mother’s name'}
+            />
+          ) : null}
         </FormRow>
         <FormRow>
-          <FormField label="Education" required pullUp>
-            <AppDropdown value={education} options={educations} onSelect={setEducation} sheetTitle="Education" placeholder="Select" />
-          </FormField>
-          <FormField label="Occupation" required pullUp>
-            <AppDropdown value={occupation} options={occupations} onSelect={setOccupation} sheetTitle="Occupation" placeholder="Select" />
-          </FormField>
+          {rules.shown('education') ? (
+            <FormField label="Education" {...rules.label('education')} pullUp error={serverField('education')}>
+              <AppDropdown value={education} options={educations} onSelect={setEducation} sheetTitle="Education" placeholder="Select" />
+            </FormField>
+          ) : null}
+          {rules.shown('occupation') ? (
+            <FormField label="Occupation" {...rules.label('occupation')} pullUp error={serverField('occupation')}>
+              <AppDropdown value={occupation} options={occupations} onSelect={setOccupation} sheetTitle="Occupation" placeholder="Select" />
+            </FormField>
+          ) : null}
         </FormRow>
       </SectionCard>
 
       <SectionCard title="Contact & household" icon="home2" bodyStyle={formBody}>
         <FormRow>
           <AppTextInput title="Mobile · OTP ✓" locked value={maskMobile(customer.mobile)} />
-          <AppTextInput
-            title="Alternate mobile"
-            optional
-            placeholder="10 digits"
-            keyboardType="number-pad"
-            maxLength={10}
-            value={alternate}
-            onChangeText={t => setAlternate(t.replace(/\D/g, ''))}
-            isError={!!serverField('alternate') || (!alternateOk && (tried || alternate.length === 10))}
-            errorMessage={alternateError}
-          />
+          {rules.shown('alternate') ? (
+            <AppTextInput
+              title="Alternate mobile"
+              {...rules.label('alternate')}
+              placeholder="10 digits"
+              keyboardType="number-pad"
+              maxLength={10}
+              value={alternate}
+              onChangeText={t => setAlternate(t.replace(/\D/g, ''))}
+              isError={!!serverField('alternate') || (!alternateOk && (tried || alternate.length === 10))}
+              errorMessage={alternateError}
+            />
+          ) : null}
         </FormRow>
         <FormRow>
-          <FormField label="Household members" required>
-            <Stepper
-              value={household}
-              min={1}
-              max={householdMax}
-              onChange={v => {
-                setHousehold(v);
-                setEarning(e => Math.min(e, v));
-              }}
-            />
-          </FormField>
-          <FormField label="Earning members" required>
-            <Stepper value={earning} min={1} max={household} onChange={setEarning} />
-            {serverField('earning') ? <AppText variant="xs" tone="danger">{serverField('earning')}</AppText> : null}
-          </FormField>
+          {rules.shown('household') ? (
+            <FormField label="Household members" {...rules.label('household')} error={serverField('household')}>
+              <Stepper
+                value={household}
+                min={least('household')}
+                max={householdMax}
+                onChange={v => {
+                  setHousehold(v);
+                  if (v) setEarning(e => Math.min(e, v));
+                }}
+              />
+            </FormField>
+          ) : null}
+          {rules.shown('earning') ? (
+            <FormField label="Earning members" {...rules.label('earning')} error={serverField('earning')}>
+              <Stepper value={earning} min={least('earning')} max={household || householdMax} onChange={setEarning} />
+            </FormField>
+          ) : null}
         </FormRow>
-        <AppText variant="xs" tone="muted" style={styles.hint}>Household = husband, wife and unmarried children</AppText>
+        {rules.shown('household') ? (
+          <AppText variant="xs" tone="muted" style={styles.hint}>Household = husband, wife and unmarried children</AppText>
+        ) : null}
       </SectionCard>
     </ScreenLayout>
   );

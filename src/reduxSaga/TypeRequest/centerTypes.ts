@@ -29,13 +29,13 @@ export interface Center {
   status: CenterStatus;
   village: { id: number; name: string; pin?: string; pincode?: string };
   meetingPlace: string;
-  landmark?: string;
+  landmark?: string | null;
   meetingFrequency: LoanFrequency;
   /** 1 = Monday ... 6 = Saturday. */
   meetingDay: number;
   meetingTime: string;
-  weekOfMonth?: number;
-  meetingAnchorDate?: string;
+  weekOfMonth?: number | null;
+  meetingAnchorDate?: string | null;
   /** "Wednesday · 10:00 · Weekly". */
   schedule: string;
   distanceFromBranchKm?: number;
@@ -43,7 +43,15 @@ export interface Center {
   farFromBranch?: boolean;
   officer: { id: number; name: string } | null;
   groupCount: number;
+  /** Groups that passed the GRT. */
+  activeGroupCount?: number;
+  targetGroups?: number;
+  /** Leader of the first group that passed its GRT. */
+  leader?: { customerId: number; name: string; mobile?: string } | null;
   memberCount: number;
+  latitude?: number;
+  longitude?: number;
+  gpsAccuracyM?: number;
   /** Moved off a holiday or Sunday, with a note. */
   nextMeeting: { date: string; time: string; movedFrom?: string; note?: string } | null;
   groups?: CenterGroupSummary[];

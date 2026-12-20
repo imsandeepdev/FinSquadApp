@@ -14,12 +14,14 @@ interface Props {
   /** Borrower's first name, for the title. */
   name: string;
   loading?: boolean;
+  /** false after the sanction: the terms are credit's, she can only accept or decline. */
+  canChangeTerms?: boolean;
   /** API 39: application cancelled, member leaves the group. note is required for OTHER (5-300 letters). */
   onDecline: (reason: DeclineReason, note?: string) => void;
 }
 
 /** Decline sheet: reason chips, "Change terms instead" (back to the loan form) and the danger action. */
-const DeclineSheet: React.FC<Props> = ({ visible, onClose, reasons, name, loading, onDecline }) => {
+const DeclineSheet: React.FC<Props> = ({ visible, onClose, reasons, name, loading, canChangeTerms = true, onDecline }) => {
   const navigation = useNavigation<any>();
   const [reason, setReason] = useState<DeclineReason | ''>('');
   const [note, setNote] = useState('');
@@ -59,9 +61,11 @@ const DeclineSheet: React.FC<Props> = ({ visible, onClose, reasons, name, loadin
       <AppText variant="body" tone="muted">The application is cancelled and she leaves her group.</AppText>
       <ChipGroup options={reasons.map(r => ({ label: r.label, value: r.code }))} value={reason} onChange={v => setReason(v as DeclineReason)} />
       {needsNote ? <AppTextInput title="Reason in words" required placeholder="5 to 300 letters" value={note} onChangeText={setNote} maxLength={300} /> : null}
-      <Pressable onPress={changeTerms} hitSlop={8} style={{ alignSelf: 'center' }}>
-        <AppText variant="body" bold style={{ textDecorationLine: 'underline' }}>Change terms instead</AppText>
-      </Pressable>
+      {canChangeTerms ? (
+        <Pressable onPress={changeTerms} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <AppText variant="body" bold style={{ textDecorationLine: 'underline' }}>Change terms instead</AppText>
+        </Pressable>
+      ) : null}
     </BottomSheet>
   );
 };

@@ -3,13 +3,16 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Column, DataTable, SectionCard, StatusChip } from '../../../../../components';
 import { formatNumber } from '../../../../../utils/format';
 import { responsiveSize as rs } from '../../../../../res';
-import { HOUSEHOLD_LINES, NOT_IN_BUREAU_LINE } from '../const';
+import { IncomeLookups } from '../../../../../reduxSaga/TypeRequest/masterTypes';
+import { codeLines } from '../api';
+import { NOT_IN_BUREAU_LINE } from '../const';
 import { BureauRow, Values } from '../types';
-import { sumLines } from '../utils';
+import { sumValues } from '../utils';
 import MoneyLines, { TotalStrip } from '../MoneyLines';
 
 interface Props {
   household: Values;
+  lookups: IncomeLookups;
   bureau: BureauRow[];
   score?: number;
   /** When the bureau report was pulled ("15 Dec"), from API 17. */
@@ -17,8 +20,9 @@ interface Props {
   /** The bureau's name (CRIF High Mark, ...). */
   bureauName?: string;
   notInBureau: string;
-  /** Inline message under the food line (required field). */
-  foodError?: string;
+  /** Inline message per lookup code (FOOD is required). */
+  errors: Record<string, string | undefined>;
+  notInBureauError?: string;
   onHousehold: (key: string, value: string) => void;
   onNotInBureau: (value: string) => void;
 }
@@ -42,13 +46,13 @@ const COLUMNS: Column<BureauRow>[] = [
 const styles = StyleSheet.create({ padded: { paddingHorizontal: rs(14), paddingVertical: rs(6) } });
 
 /** Page 3: household expenses, bureau loans per person (read-only) and loans not in the bureau (162). */
-const HouseholdSection: React.FC<Props> = ({ household, bureau, score, checkedOn, bureauName, notInBureau, foodError, onHousehold, onNotInBureau }) => (
+const HouseholdSection: React.FC<Props> = ({ household, lookups, bureau, score, checkedOn, bureauName, notInBureau, errors, notInBureauError, onHousehold, onNotInBureau }) => (
   <>
     <SectionCard title="Household expenses" icon="home2" meta="₹ / month" flush>
       <View style={styles.padded}>
-        <MoneyLines lines={HOUSEHOLD_LINES} values={household} onChange={onHousehold} errors={{ food: foodError }} />
+        <MoneyLines lines={codeLines(lookups.householdExpenses, household)} values={household} onChange={onHousehold} errors={errors} />
       </View>
-      <TotalStrip tone="danger" label="Household expenses / month" amount={sumLines(HOUSEHOLD_LINES, household)} />
+      <TotalStrip tone="danger" label="Household expenses / month" amount={sumValues(household)} />
     </SectionCard>
     <SectionCard
       title={`Existing loans · ${bureauName ?? 'bureau'}`}
@@ -58,7 +62,7 @@ const HouseholdSection: React.FC<Props> = ({ household, bureau, score, checkedOn
       meta={<StatusChip label={`${score ? `Score ${score}` : 'No score'}${checkedOn ? ` · ${checkedOn}` : ''}`} keepCase size="sm" />}>
       <View style={styles.padded}>
         <DataTable columns={COLUMNS} rows={bureau} />
-        <MoneyLines lines={[NOT_IN_BUREAU_LINE]} values={{ notInBureau }} onChange={(_, v) => onNotInBureau(v)} />
+        <MoneyLines lines={[NOT_IN_BUREAU_LINE]} values={{ notInBureau }} errors={{ notInBureau: notInBureauError }} onChange={(_, v) => onNotInBureau(v)} />
       </View>
     </SectionCard>
   </>

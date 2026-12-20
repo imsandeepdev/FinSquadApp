@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, Pressable, Modal, FlatList, TextInput } from "react-native";
+import { View, Text, Pressable, Modal, FlatList, Keyboard, TextInput } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../../utils/provider/themeProvider";
+import { useFormField } from "../../utils/provider/formFocusProvider";
 import { getStyles, OPTION_ROW_HEIGHT } from "./styles";
 import { AppDropdownOption, AppDropdownProps } from "./types";
 
@@ -38,6 +39,13 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
 
   const selected = normalized.find(o => o.value === value);
 
+  const open = () => {
+    if (disabled) return;
+    Keyboard.dismiss(); // else iOS brings the keyboard back on the old input when the sheet closes
+    setVisible(true);
+  };
+  const field = useFormField({ picker: true, enabled: !disabled, filled: !!selected, focus: open });
+
   const close = () => {
     setVisible(false);
     setSearch("");
@@ -46,13 +54,14 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
   const handleSelect = (optValue: string) => {
     onSelect(optValue);
     close();
+    field.onPicked();
   };
 
   // Fixed-height rows let the list open already scrolled (two rows of context above the selection).
   const selectedIndex = filtered.findIndex(o => o.value === value);
 
   return (
-    <View style={[styles.topView, disabled && { opacity: 0.5 }]}>
+    <View ref={field.node} style={[styles.topView, disabled && { opacity: 0.5 }]}>
       {title ? (
         <Text style={styles.headerTitle}>
           {title}
@@ -61,7 +70,7 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
       ) : null}
 
       <Pressable
-        onPress={() => !disabled && setVisible(true)}
+        onPress={open}
         style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.borderInput }]}
       >
         {leftIcon ? (
@@ -86,6 +95,7 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
         transparent
         animationType="slide"
         onRequestClose={close}
+        onDismiss={field.onDismiss}
       >
         <Pressable style={styles.backdrop} onPress={close} />
 

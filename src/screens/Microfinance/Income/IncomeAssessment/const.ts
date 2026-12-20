@@ -1,15 +1,14 @@
 import { formatINR } from '../../../../utils/format';
+import { IncomeLookups } from '../../../../reduxSaga/TypeRequest/masterTypes';
 import { PEOPLE } from '../../mock';
-import { Activity, BureauRow, Category, CategoryConfig, DetailKey, LineDef, Scenario, ScenarioSeed, Section } from './types';
+import { Activity, BureauRow, Category, CategoryConfig, DetailKey, Details, Draft, LineDef, Scenario, ScenarioSeed, Section } from './types';
 
-/** RBI microfinance rules (2022) and the product guardrails shown on the result. */
+/** RBI microfinance rules (2022) for the running figures; the server's result and limits replace them once saved. */
 export const INCOME_CAP = 300000; // household income per year
 export const OBLIGATION_CAP = 50; // all EMIs as % of household income
 export const MAX_LENDERS = 3;
 export const MFI_DEBT_CAP = 200000;
 export const MAX_DPD = 30;
-/** The annual-income meter is drawn on ₹4,00,000 so the ₹3,00,000 cap marker sits at 75 %. */
-export const METER_SCALE = 400000;
 export const MAX_ACTIVITIES = 3;
 /** Pricing of the demo loan (reducing balance), used for the EMI of any amount. */
 export const LOAN_TENURE_MONTHS = 24;
@@ -24,20 +23,42 @@ export const NEXT_LABEL: Record<Exclude<Section, 'result'>, string> = {
 };
 /** What the officer does on each part, in plain words (NextStepCard). */
 export const STEP_CARD: Record<Exclude<Section, 'result'>, { title: string; description: string; leadsTo: string }> = {
-  activity: { title: 'Tell us how she earns', description: 'Add every activity, with its income and a business photo.', leadsTo: 'Expenses · business costs, other income' },
+  activity: { title: 'Tell us how she earns', description: 'Add every activity with its income, up to three.', leadsTo: 'Expenses · business costs, other income' },
   expenses: { title: 'What does the business spend?', description: 'Costs of each activity, and any other income at home.', leadsTo: 'Household · home costs and loans' },
   household: { title: 'What does the household spend and owe?', description: 'Monthly home costs, and loans from other lenders.', leadsTo: 'Result · is she eligible?' },
 };
 
 export const CATEGORY_ORDER: Category[] = ['agriculture', 'manufacturing', 'trading', 'service'];
 
-export const DETAIL_FIELDS: Record<DetailKey, { label: string; kind: 'select' | 'text' | 'number'; flex?: number }> = {
+/** Business details; `level` is the key in the `fields` of API 17 (type is always required). */
+export const DETAIL_FIELDS: Record<DetailKey, { label: string; kind: 'select' | 'number'; level?: string; flex?: number }> = {
   type: { label: 'Activity type', kind: 'select' },
-  seasonality: { label: 'Seasonality', kind: 'select' },
-  product: { label: 'Product made', kind: 'text' },
-  years: { label: 'Years', kind: 'number' },
-  workers: { label: 'Workers', kind: 'number' },
-  place: { label: 'Place', kind: 'select', flex: 1.3 },
+  seasonality: { label: 'Seasonality', kind: 'select', level: 'seasonality' },
+  place: { label: 'Place', kind: 'select', level: 'placeOfBusiness', flex: 1.3 },
+  years: { label: 'Years', kind: 'number', level: 'yearsInActivity' },
+  workers: { label: 'Workers', kind: 'number', level: 'workers' },
+};
+export const DETAIL_ROWS: DetailKey[][] = [['type', 'seasonality'], ['place', 'years', 'workers']];
+export const BLANK_DETAILS: Details = { type: '', seasonality: '', place: '', years: '', workers: '' };
+
+const option = (code: string, label: string) => ({ code, label, labelHi: null });
+/** Used until the lookups (API 3) bring the server's lists. */
+export const INCOME_LOOKUPS: IncomeLookups = {
+  categories: ['Agriculture', 'Manufacturing', 'Trading', 'Service'],
+  activityTypes: [
+    option('CROP_DAIRY', 'Crop farming + dairy'), option('CROP', 'Crop farming'), option('DAIRY', 'Dairy'), option('GOATERY', 'Goatery'),
+    option('HANDICRAFT', 'Handicraft / manufacturing'), option('KIRANA', 'Kirana / trading'), option('TAILORING', 'Tailoring / service'),
+  ],
+  placesOfBusiness: [option('HOME', 'At home'), option('SHOP', 'Own shop'), option('RENTED', 'Rented shop'), option('FIELD', 'Farm / field'), option('MOBILE', 'Mobile / hawker')],
+  seasonality: [option('STEADY', 'Steady through the year'), option('SEASONAL_2', 'Seasonal (2 crops / yr)'), option('SEASONAL_1', 'Seasonal (1 crop / yr)'), option('FESTIVAL', 'Festival peaks')],
+  businessIncome: [],
+  businessExpenses: [],
+  otherIncome: [option('SPOUSE_EARNINGS', 'Spouse earnings'), option('REMITTANCE', 'Remittance from family'), option('PENSION_SCHEMES', 'Pension / govt. schemes'), option('RENTAL_OTHER', 'Rental / other income')],
+  householdExpenses: [
+    option('FOOD', 'Food & groceries'), option('EDUCATION', 'Education'), option('HEALTH', 'Health'), option('RENT_UTILITIES', 'Rent & utilities'),
+    option('TRANSPORT', 'Transport'), option('FESTIVALS', 'Festivals & social'), option('OTHER_EXP', 'Other'), option('INSURANCE_SAVINGS', 'Insurance / savings'),
+  ],
+  periods: ['DAY', 'WEEK', 'MONTH', 'SEASON', 'YEAR'],
 };
 
 const line = (key: string, label: string, unit: LineDef['unit'], extra: Partial<LineDef> = {}): LineDef => ({ key, label, unit, ...extra });
@@ -47,12 +68,6 @@ export const CATEGORIES: Record<Category, CategoryConfig> = {
     label: 'Agriculture',
     icon: 'sprout',
     card: { title: 'Farm income', icon: 'sprout', meta: 'Monthly average' },
-    rows: [['type', 'seasonality'], ['years', 'workers', 'place']],
-    options: {
-      type: ['Crop + dairy', 'Crops only', 'Dairy / livestock', 'Other'],
-      seasonality: ['1 crop / yr', '2 crops / yr', '3 crops / yr'],
-      place: ['Farm', 'At home'],
-    },
     incomeLines: [
       line('land', 'Land cultivated', 'acres · own', { plain: true }),
       line('kharif', 'Kharif crop sale', '/ season', { per: 'season' }),
@@ -69,21 +84,11 @@ export const CATEGORIES: Record<Category, CategoryConfig> = {
       line('transport', 'Transport to mandi', '/ year', { per: 'year' }),
     ],
     expensesOnActivity: false,
-    defaults: {
-      details: { type: 'Crop + dairy', seasonality: '2 crops / yr', product: '', years: '3', workers: '2', place: 'Farm' },
-      values: { land: '0.5', kharif: '18000', rabi: '15000', milk: '6000', veg: '6000', seeds: '12000', irrigation: '6000', labour: '6000', cattle: '2500', lease: '0', transport: '1200' },
-    },
   },
   manufacturing: {
     label: 'Manufacturing',
     icon: 'briefcase',
     card: { title: 'Sales & expenses', icon: 'store', meta: '₹ / month' },
-    rows: [['type', 'product'], ['seasonality'], ['place', 'years', 'workers']],
-    options: {
-      type: ['Tailoring', 'Handicrafts', 'Food processing', 'Other'],
-      seasonality: ['Regular (all year)', 'Seasonal'],
-      place: ['At home', 'Workshop', 'Shop'],
-    },
     incomeLines: [line('sales', 'Sales', '/ month', { sub: 'income' })],
     expenseLines: [
       line('raw', 'Raw material', '/ month'),
@@ -93,21 +98,11 @@ export const CATEGORIES: Record<Category, CategoryConfig> = {
       line('other', 'Other', '/ month'),
     ],
     expensesOnActivity: true,
-    defaults: {
-      details: { type: 'Tailoring', seasonality: 'Regular (all year)', product: 'Suits & blouses', years: '6', workers: '2', place: 'At home' },
-      values: { sales: '14000', raw: '5200', wages: '0', rentPower: '600', transport: '400', other: '300' },
-    },
   },
   trading: {
     label: 'Trading',
     icon: 'store',
     card: { title: 'Sales & expenses', icon: 'store', meta: 'daily × days × margin' },
-    rows: [['type', 'seasonality'], ['place', 'years', 'workers']],
-    options: {
-      type: ['Kirana shop', 'Vegetable vendor', 'Cloth shop', 'Other'],
-      seasonality: ['Regular', 'Seasonal'],
-      place: ['Shop', 'At home', 'Market stall'],
-    },
     incomeLines: [
       line('dailySales', 'Average daily sales', '/ day'),
       line('workingDays', 'Working days', 'days', { plain: true }),
@@ -121,21 +116,11 @@ export const CATEGORIES: Record<Category, CategoryConfig> = {
       line('other', 'Other', '/ month'),
     ],
     expensesOnActivity: true,
-    defaults: {
-      details: { type: 'Kirana shop', seasonality: 'Regular', product: '', years: '4', workers: '1', place: 'Shop' },
-      values: { dailySales: '2400', workingDays: '26', margin: '12', rent: '0', electricity: '300', transport: '600', helperWages: '0', other: '200' },
-    },
   },
   service: {
     label: 'Service',
     icon: 'user',
     card: { title: 'Earnings & expenses', icon: 'store', meta: 'daily × days' },
-    rows: [['type', 'seasonality'], ['place', 'years', 'workers']],
-    options: {
-      type: ['Beauty parlour', 'Repair shop', 'Tea stall', 'Other'],
-      seasonality: ['Regular', 'Seasonal'],
-      place: ['Shop', 'At home', 'Mobile'],
-    },
     incomeLines: [
       line('dailyEarnings', 'Average daily earnings', '/ day'),
       line('workingDays', 'Working days', 'days', { plain: true }),
@@ -148,72 +133,55 @@ export const CATEGORIES: Record<Category, CategoryConfig> = {
       line('other', 'Other', '/ month'),
     ],
     expensesOnActivity: true,
-    defaults: {
-      details: { type: 'Beauty parlour', seasonality: 'Regular', product: '', years: '5', workers: '1', place: 'Shop' },
-      values: { dailyEarnings: '420', workingDays: '24', consumables: '1800', rent: '800', maintenance: '2400', other: '150' },
-    },
   },
 };
-
-export const OTHER_INCOME_LINES: LineDef[] = [
-  line('spouse', 'Spouse earnings', '/ month'),
-  line('remittance', 'Remittance', '/ month'),
-  line('pension', 'Pension / schemes', '/ month'),
-  line('rental', 'Rental / other', '/ month'),
-];
-
-export const HOUSEHOLD_LINES: LineDef[] = [
-  line('food', 'Food & groceries', '/ month'),
-  line('education', 'Education', '/ month'),
-  line('health', 'Health', '/ month'),
-  line('rentUtilities', 'Rent & utilities', '/ month'),
-  line('transport', 'Transport', '/ month'),
-  line('festivals', 'Festivals & social', '/ month'),
-  line('other', 'Other', '/ month'),
-  line('insurance', 'Insurance / savings', '/ month'),
-];
 
 export const NOT_IN_BUREAU_LINE: LineDef = line('notInBureau', 'Loans not in bureau', '/ month', { sub: 'SHG, informal' });
 
 const NO_LOANS: BureauRow = { person: 'Co-applicant', lenders: 0, outstanding: 0, emi: 0, dpd: 0 };
 
-const activity = (category: Category, patch: { details?: Partial<Activity['details']>; values?: Activity['values'] } = {}): Activity => {
-  const d = CATEGORIES[category].defaults;
-  return { id: 1, category, photo: true, details: { ...d.details, ...patch.details }, values: { ...d.values, ...patch.values } };
+const DEMO: Record<'agriculture' | 'manufacturing' | 'trading', Draft> = {
+  agriculture: {
+    details: { type: 'CROP_DAIRY', seasonality: 'SEASONAL_2', years: '3', workers: '2', place: 'FIELD' },
+    values: { land: '0.5', kharif: '18000', rabi: '15000', milk: '6000', veg: '6000', seeds: '12000', irrigation: '6000', labour: '6000', cattle: '2500', lease: '0', transport: '1200' },
+  },
+  manufacturing: {
+    details: { type: 'TAILORING', seasonality: 'STEADY', years: '6', workers: '2', place: 'HOME' },
+    values: { sales: '11000', raw: '3000', wages: '0', rentPower: '600', transport: '300', other: '300' },
+  },
+  trading: {
+    details: { type: 'KIRANA', seasonality: 'STEADY', years: '6', workers: '2', place: 'SHOP' },
+    values: { dailySales: '6500', workingDays: '26', margin: '15', rent: '5000', electricity: '1200', transport: '1500', helperWages: '1500', other: '150' },
+  },
 };
+const demoActivity = (category: keyof typeof DEMO): Activity => ({ id: 1, category, ...DEMO[category] });
 
 /**
- * Demo households behind the three result mockups (163 / 164 / 165). Every number on the
- * result is computed from these inputs: Sunita = eligible, Savitri = income above the cap,
- * Anita = obligation above 50 %.
+ * Demo households behind the three result mockups (163 / 164 / 165), opened only with a `scenario` param. Every number on the
+ * result is computed from these inputs: Sunita = eligible, Savitri = income above the cap, Anita = obligation above 50 %.
  */
 export const SCENARIOS: Record<Scenario, ScenarioSeed> = {
   eligible: {
     person: PEOPLE.sunita,
-    activities: [activity('agriculture')],
-    otherIncome: { spouse: '9000', remittance: '0', pension: '1000', rental: '0' },
-    household: { food: '5000', education: '1500', health: '800', rentUtilities: '700', transport: '500', festivals: '500', other: '200', insurance: '0' },
+    activities: [demoActivity('agriculture')],
+    otherIncome: { SPOUSE_EARNINGS: '9000', PENSION_SCHEMES: '1000' },
+    household: { FOOD: '5000', EDUCATION: '1500', HEALTH: '800', RENT_UTILITIES: '700', TRANSPORT: '500', FESTIVALS: '500', OTHER_EXP: '200' },
     bureau: [{ person: 'Borrower', lenders: 1, outstanding: 14000, emi: 1200, dpd: 0 }, NO_LOANS],
     notInBureau: '0',
   },
   incomeOverCap: {
     person: PEOPLE.savitri,
-    activities: [
-      activity('trading', {
-        details: { years: '6', workers: '2' },
-        values: { dailySales: '6500', workingDays: '26', margin: '15', rent: '5000', electricity: '1200', transport: '1500', helperWages: '1500', other: '150' },
-      }),
-    ],
-    otherIncome: { spouse: '8000', remittance: '0', pension: '0', rental: '3000' },
-    household: { food: '7000', education: '2500', health: '1200', rentUtilities: '1500', transport: '1000', festivals: '800', other: '300', insurance: '0' },
+    activities: [demoActivity('trading')],
+    otherIncome: { SPOUSE_EARNINGS: '8000', RENTAL_OTHER: '3000' },
+    household: { FOOD: '7000', EDUCATION: '2500', HEALTH: '1200', RENT_UTILITIES: '1500', TRANSPORT: '1000', FESTIVALS: '800', OTHER_EXP: '300' },
     bureau: [{ ...NO_LOANS, person: 'Borrower' }, NO_LOANS],
     notInBureau: '0',
   },
   obligationOverCap: {
     person: PEOPLE.anita,
-    activities: [activity('manufacturing', { values: { sales: '11000', raw: '3000', wages: '0', rentPower: '600', transport: '300', other: '300' } })],
-    otherIncome: { spouse: '3000', remittance: '0', pension: '0', rental: '0' },
-    household: { food: '2000', education: '500', health: '300', rentUtilities: '300', transport: '200', festivals: '100', other: '100', insurance: '0' },
+    activities: [demoActivity('manufacturing')],
+    otherIncome: { SPOUSE_EARNINGS: '3000' },
+    household: { FOOD: '2000', EDUCATION: '500', HEALTH: '300', RENT_UTILITIES: '300', TRANSPORT: '200', FESTIVALS: '100', OTHER_EXP: '100' },
     bureau: [
       { person: 'Borrower', lenders: 1, outstanding: 40000, emi: 2400, dpd: 0 },
       { person: 'Co-applicant', lenders: 1, outstanding: 22000, emi: 1500, dpd: 0 },

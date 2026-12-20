@@ -32,8 +32,19 @@ export const toApiError = (e: unknown): ApiError => {
 /** True for these server codes. */
 export const hasCode = (error: ApiError | null | undefined, ...codes: KnownErrorCode[]) => !!error && (codes as string[]).includes(error.code);
 
-/** 401 on a logged-in call (TOKEN_INVALID, SESSION_REVOKED, expired token): send the agent to Login. */
-export const isSessionError = (error: ApiError) => error.status === 401 && error.code !== 'INVALID_CREDENTIALS';
+/**
+ * The session cannot be used any more, send the agent to Login: 401 on a logged-in call (TOKEN_INVALID, SESSION_REVOKED,
+ * ACCOUNT_INACTIVE), or 403 DEVICE_SESSION_REQUIRED (a token without a phone cannot save).
+ */
+export const isSessionError = (error: ApiError) =>
+  (error.status === 401 && error.code !== 'INVALID_CREDENTIALS') || error.code === 'DEVICE_SESSION_REQUIRED';
+
+/** A list the server sends next to the error: 31 `members`, 34 / 35 `checks`, 37 / 38 `errors`. Top level, or nested in `details`. */
+export const errorList = <T>(error: ApiError | null | undefined, key: 'members' | 'checks' | 'errors'): T[] => {
+  const top = (error?.data as Record<string, unknown> | undefined)?.[key];
+  const list = Array.isArray(top) ? top : error?.details?.[key];
+  return Array.isArray(list) ? (list as T[]) : [];
+};
 
 /** Message to show under one form field after a VALIDATION error. */
 export const fieldError = (error: ApiError | null | undefined, field: string) => error?.fields?.[field];
@@ -44,8 +55,9 @@ export const toApiDate = (ddmmyyyy: string) => {
   return yyyy && mm && dd ? `${yyyy}-${mm}-${dd}` : '';
 };
 
-/** YYYY-MM-DD -> DD/MM/YYYY for a date picker; '' when missing. */
+/** Any server date (YYYY-MM-DD, a timestamp, or already DD/MM/YYYY) -> DD/MM/YYYY, the one format the app's forms use; '' when missing. */
 export const fromApiDate = (iso: string | null | undefined) => {
+  if (iso && /^\d{2}\/\d{2}\/\d{4}$/.test(iso)) return iso;
   const [yyyy, mm, dd] = (iso ?? '').slice(0, 10).split('-');
   return yyyy && mm && dd ? `${dd}/${mm}/${yyyy}` : '';
 };

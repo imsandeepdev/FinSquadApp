@@ -7,6 +7,7 @@ import StageStrip, { StageStripProps } from '../StageStrip';
 import Reveal from '../Reveal';
 import { useTheme } from '../../utils/provider/themeProvider';
 import { useKeyboard } from '../../utils/provider/keyboardProvider';
+import { FormFocusProvider } from '../../utils/provider/formFocusProvider';
 import { isTablet, responsiveSize as rs } from '../../res';
 
 /**
@@ -32,6 +33,8 @@ export interface ScreenLayoutProps {
   headerRight?: HeaderAction[];
   /** Replace the default header (Home uses its own graphite hero). */
   header?: React.ReactNode;
+  /** Graphite block right under a graphite `header`: it scrolls away with the body while the header stays. */
+  hero?: React.ReactNode;
   /** Stage progress strip under the header ("Step 4 of 10"). */
   stage?: StageStripProps;
   /** Strip between header and body (offline / sandbox banner). */
@@ -62,6 +65,7 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
   closeIcon,
   headerRight,
   header,
+  hero,
   stage,
   banner,
   footer,
@@ -118,6 +122,8 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
       statusBarIosStyle={{ backgroundColor: statusBg }}>
       <View style={{ flex: 1, backgroundColor: c.background }}>
         <View style={[{ flex: 1 }, column]}>
+          {/* Behind the scroll body: pulling down to refresh shows graphite above the hero, not a light gap. */}
+          {hero ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '50%', backgroundColor: c.ink }} /> : null}
           {header ?? (
             <View style={scrolled ? { borderBottomWidth: 1, borderBottomColor: c.borderColor } : { borderBottomWidth: 1, borderBottomColor: 'transparent' }}>
               <ScreenHeader
@@ -136,7 +142,7 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
             <ScrollView
               ref={scrollRef}
               style={{ flex: 1 }}
-              contentContainerStyle={[{ padding: rs(16), gap: rs(12), paddingBottom: rs(24) }, contentStyle]}
+              contentContainerStyle={[{ padding: rs(16), gap: rs(12), paddingBottom: rs(24) }, !!hero && { flexGrow: 1, backgroundColor: c.background }, contentStyle]}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               scrollEventThrottle={32}
@@ -146,14 +152,18 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
               }}
               showsVerticalScrollIndicator={false}
               refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.appColor} colors={[c.appColor]} /> : undefined}>
+              {hero ? <View style={{ marginTop: -rs(16), marginHorizontal: -rs(16), marginBottom: rs(4) }}>{hero}</View> : null}
+              <FormFocusProvider>
               {flatten(children).map(({ key, node }, i) => (
-                <Reveal key={key} index={i}>
+                // gap: a child that draws several cards keeps the same 12px between them.
+                <Reveal key={key} index={i} style={{ gap: rs(12) }}>
                   {node}
                 </Reveal>
               ))}
+              </FormFocusProvider>
             </ScrollView>
           ) : (
-            <View style={[{ flex: 1 }, contentStyle]}>{children}</View>
+            <View style={[{ flex: 1 }, contentStyle]}><FormFocusProvider>{children}</FormFocusProvider></View>
           )}
           {footer}
         </View>

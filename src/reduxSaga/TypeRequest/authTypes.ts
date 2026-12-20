@@ -72,6 +72,11 @@ export interface ChangePasswordBody {
   newPassword: string;
 }
 
+/** PUT /mobile/auth/push-token: the phone got a new notification token. */
+export interface PushTokenBody {
+  pushToken: string;
+}
+
 export interface MeResponse {
   user: AgentUser;
 }

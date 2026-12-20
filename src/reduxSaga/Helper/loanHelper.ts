@@ -1,9 +1,7 @@
 /** Loan helpers: income result, scheme amounts, confirmation consents and blockers. */
-import { ApiError } from '../TypeRequest';
-import { hasCode } from './apiHelper';
+import { fromApiDate } from './apiHelper';
 import {
   ApplicationFlag,
-  ConfirmationBlocker,
   IncomeAssessment,
   LoanConsentText,
   PadSignature,
@@ -21,9 +19,21 @@ export const failedIncomeRules = (income: Pick<IncomeAssessment, 'result'> | nul
 
 // ---------- Loan application (19, 20) ----------
 
-/** Schemes the income allows (eligibleAmount above 0 and at least the minimum). */
-export const eligibleSchemes = (schemes: Scheme[] | null | undefined) =>
-  (schemes ?? []).filter(s => s.eligibleAmount >= s.minAmount && s.eligibleAmount > 0);
+/** Why a scheme cannot be chosen (shown on its closed tile), or null: it starts later, or the income does not reach its minimum. */
+export const schemeClosed = (s: Scheme): string | null =>
+  s.startsOn ? `Starts ${fromApiDate(s.startsOn)}` : s.eligibleAmount > 0 && s.eligibleAmount >= s.minAmount ? null : 'Not eligible';
+
+export const eligibleSchemes = (schemes: Scheme[] | null | undefined) => (schemes ?? []).filter(s => !schemeClosed(s));
+
+/** Credit-life premium for an amount: a share of the loan or a fixed ₹ amount; null when the scheme has no insurance. */
+export const insurancePremium = (s: Scheme | null | undefined, amount: number): number | null =>
+  s?.insuranceAmount != null ? s.insuranceAmount : s?.insurancePercent != null ? Math.round((amount * s.insurancePercent) / 100) : null;
+
+/** "FATHER_IN_LAW" -> "Father in law": 19 sends relation codes without a label. */
+export const relationLabel = (code: string | null | undefined) => {
+  const t = (code ?? '').toLowerCase().replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 /**
  * Why an amount is not allowed for a scheme, or null when it is: from the minimum, in its steps, up to eligibleAmount.
@@ -65,10 +75,3 @@ export const missingLoanConsents = (given: { type: string; version: string }[], 
 
 /** All consents of 36, ticked, in the shape 38 takes. */
 export const allLoanConsents = (required: LoanConsentText[]) => required.map(({ type, version }) => ({ type, version }));
-
-/** What still blocks the confirmation: 36 `errors`, or 37 / 38 SUBMIT_BLOCKED `details.errors`. */
-export const confirmationBlockers = (error: ApiError | null | undefined): ConfirmationBlocker[] => {
-  if (!hasCode(error, 'SUBMIT_BLOCKED')) return [];
-  const list = error?.details?.errors;
-  return Array.isArray(list) ? (list as ConfirmationBlocker[]) : [];
-};

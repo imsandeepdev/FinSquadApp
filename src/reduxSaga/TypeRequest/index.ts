@@ -32,7 +32,7 @@ export type KnownErrorCode =
   // Also in the server's OpenAPI (/mobile-docs), not in the PDF's table
   | 'NO_PRODUCT' | 'ACCOUNT_INACTIVE' | 'FORBIDDEN' | 'INVALID_FILTER' | 'NOT_YOUR_LEAD' | 'LEAD_EXPIRED' | 'LEAD_NOT_FOUND'
   | 'CUSTOMER_NOT_FOUND' | 'ALREADY_VERIFIED' | 'VERIFICATION_NOT_FOUND' | 'VERIFICATION_NOT_PENDING' | 'IDENTITY_MISMATCH'
-  | 'FIELD_NOT_EDITABLE' | 'DOCUMENT_TYPE_UNKNOWN' | 'DOCUMENT_NOT_FOUND' | 'CONSENT_EXPIRED' | 'REJECT_COOLOFF'
+  | 'FIELD_NOT_EDITABLE' | 'DOCUMENT_TYPE_UNKNOWN' | 'DOCUMENT_NOT_FOUND' | 'DOCUMENT_REVIEWED' | 'VENDOR_TIMEOUT' | 'CONSENT_EXPIRED' | 'REJECT_COOLOFF'
   // Income, application, center, group, confirmation (17 to 39)
   | 'NOT_LEAD_OWNER' | 'DEVICE_SESSION_REQUIRED' | 'BUREAU_STALE' | 'APPLICATION_SUBMITTED' | 'STATE_CHANGED'
   | 'MOCK_LOCATION' | 'NO_BRANCH' | 'NOT_MICROFINANCE_AGENT' | 'CENTER_NAME_TAKEN' | 'CENTER_NOT_FOUND'
@@ -63,7 +63,7 @@ export interface ApiError {
   retryAfterSec?: number;
   /** STEP_OUT_OF_ORDER / AADHAAR_MISMATCH: the screen to send the agent back to. */
   screen?: string;
-  /** Extra detail: 31 `details.members` (per-customer codes), 38 SUBMIT_BLOCKED `details.errors`. */
+  /** Extra detail, when the server nests it. 31 `members`, 34 `checks` and 37 / 38 `errors` come at the top level: read them with errorList(). */
   details?: Record<string, unknown>;
   /** The raw error body. */
   data?: unknown;

@@ -10,8 +10,10 @@ import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { formatINR } from '../../../../utils/format';
 import { isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { memberProblems } from '../../../../reduxSaga/Helper/groupHelper';
+import { meetingLine, memberProblems } from '../../../../reduxSaga/Helper/groupHelper';
+import { applicationLocked } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
 import { CustomerListItem } from '../../../../reduxSaga/TypeRequest/customersTypes';
@@ -41,12 +43,14 @@ const ApiCreateGroup = () => {
   const onApiError = useApiError();
   const { dispatch, file, group, call } = useGroupApi();
   const center = useAppSelector(s => (s.center.center?.id === centerId ? s.center.center : s.center.centers.find(c => c.id === centerId)));
+  // The open customer, when her loan is in this center and she has no group yet.
+  const joining = file?.center?.id === centerId && !file.group && !applicationLocked(file) ? file : null;
   const candidatesCall = call('fetchCandidates');
   const creating = call('createGroup').loading || call('addMembers').loading;
 
   const [part, setPart] = useState(0);
   const [name, setName] = useState('');
-  const [picked, setPicked] = useState<number[]>(file ? [file.customer.id] : []);
+  const [picked, setPicked] = useState<number[]>(joining ? [joining.customer.id] : []);
   const [problems, setProblems] = useState<Record<number, string>>({});
   const [created, setCreated] = useState<Group | null>(null);
   const { allowLeave } = useDiscardGuard(useDirty({ name, picked }) && !created);
@@ -60,8 +64,9 @@ const ApiCreateGroup = () => {
 
   // The open customer may not be in the list yet (it is paged); keep her first.
   const candidates: Candidate[] = [...group.candidates];
-  if (file && !candidates.some(c => c.id === file.customer.id)) {
-    candidates.unshift({ id: file.customer.id, name: file.customer.name, customerNo: file.customer.customerNo, amount: file.loanApplication?.amount ?? null });
+  if (joining && !candidates.some(c => c.id === joining.customer.id)) {
+    const { id, name: fullName, customerNo } = joining.customer;
+    candidates.unshift({ id, name: fullName, customerNo, amount: joining.loanApplication?.amount ?? null });
   }
 
   const toggle = (id: number) => {
@@ -82,6 +87,8 @@ const ApiCreateGroup = () => {
       groupRequests.addMembers(picked, {
         onSuccess: res => {
           toast.show(`Group created · ${res.name}`);
+          // Joining puts the open customer's loan in this group: read her file again.
+          if (file && picked.includes(file.customer.id)) dispatch(onboardingRequests.getCustomer(file.customer.id));
           open(res);
         },
         onError: (e: ApiError) => {
@@ -147,7 +154,7 @@ const ApiCreateGroup = () => {
       </Card>
       {part === 0 ? (
         <>
-          <NextStepCard title="Give the group a name" description={`It meets at ${center?.name ?? 'this center'}${center?.schedule ? ` · ${center.schedule}` : ''}.`} />
+          <NextStepCard title="Give the group a name" description={`It meets at ${center?.name ?? 'this center'}${center ? ` · ${meetingLine(center)}` : ''}.`} />
           <AppTextInput
             title="Group name"
             required

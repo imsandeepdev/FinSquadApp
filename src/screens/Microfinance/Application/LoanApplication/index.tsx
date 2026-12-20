@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, AppDropdown, AppIcon, AppText, AppTextInput, Callout, Card, ChipGroup, Field, NextStepCard, PartStepper, ScreenLayout,
+  ActionBar, AppDropdown, AppIcon, AppText, AppTextInput, Callout, Card, ChipGroup, InfoNote, NextStepCard, PartStepper, ScreenLayout,
   SegmentedControl, Toggle,
 } from '../../../../components';
-import { IconName } from '../../../../components/AppIcon';
 import { KeyValueItem } from '../../../../components/KeyValueList';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useStepBack } from '../../../../utils/hooks/useStepBack';
@@ -13,58 +12,51 @@ import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR } from '../../../../utils/format';
-import { isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { amountProblem, eligibleSchemes, utilisationGap } from '../../../../reduxSaga/Helper/loanHelper';
+import { fieldError, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
+import { missingDocuments } from '../../../../reduxSaga/Helper/documentHelper';
+import { amountProblem, eligibleSchemes, relationLabel } from '../../../../reduxSaga/Helper/loanHelper';
+import { applicationLocked } from '../../../../reduxSaga/Helper/onboardingHelper';
 import { loanRequests } from '../../../../reduxSaga/Slice/loanSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest';
-import { ApplicationBody, ApplicationView, LoanFrequency, Scheme as ApiScheme } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { ApplicationSaveResponse, ApplicationView } from '../../../../reduxSaga/TypeRequest/loanTypes';
 import { CustomerFile } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
 import { stageProps, STEP, TOTAL_STAGES } from '../../const';
+import DocumentList from '../../DocumentList';
 import FileGate from '../../Onboarding/FileGate';
-import { inStack, missingHint, useDirty } from '../../Onboarding/hooks';
-import { useApiError } from '../../Onboarding/useOnboarding';
+import FormField from '../../Onboarding/FormField';
+import { useDirty } from '../../Onboarding/hooks';
+import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useLoan } from '../../useStageApi';
 import ScheduleSheet from '../ScheduleSheet';
-import { DEMO_TODAY } from '../const';
-import CoApplicantCard, { CO_APPLICANT_MAX_AGE, CO_APPLICANT_MIN_AGE, CoApplicantValues, relationLabel } from './CoApplicantCard';
+import CoApplicantCard from './CoApplicantCard';
 import NomineeSection from './NomineeSection';
 import QuoteBar from './QuoteBar';
+import QuoteResult from './QuoteResult';
 import Review from './Review';
 import SchemeCard from './SchemeCard';
 import UtilisationSection from './UtilisationSection';
-import { FREQUENCIES, FREQUENCY_HINT, LEADS_TO, PART_CARD, PART_LABELS, QUOTE_LABEL } from './const';
-import { Nominee, Scheme, Utilisation } from './types';
-import { Frequency, ageOn, amountOptions, buildQuote, insurancePremium, processingFee } from './utils';
+import { DOCUMENTS_PART, FREQUENCIES, FREQUENCY_HINT, LEADS_TO, OTHER, PART_CARD, PART_LABELS, QUOTE_LABEL } from './const';
+import { allowedFrequencies, applicationBody, initialForm, loanAsks, ownMobile, partBlockers, partOfField, peopleProblems } from './form';
+import { LoanForm } from './types';
+import { Frequency, amountOptions, buildQuote, monthlyOf } from './utils';
 import { getStyles } from './styles';
 
-const OTHER = 'Other';
-const ICON: Record<string, IconName> = { MF_INCOME_GEN: 'store', MF_AGRI_KISAN: 'sprout', MF_EMERGENCY: 'alert' };
-
-/** API 19 scheme -> the scheme tile; the top of its range is what the income allows. */
-const toTile = (x: ApiScheme): Scheme => ({
-  value: String(x.id),
-  name: x.name,
-  icon: ICON[x.code] ?? 'file',
-  min: x.minAmount,
-  max: Math.max(x.minAmount, x.eligibleAmount),
-  tenures: x.tenures,
-});
-
-/** Which part a server field error belongs to (VALIDATION `fields`). */
-const partOfField = (field: string) => (field.startsWith('coApplicant') || field.startsWith('nominee') ? 1 : field.startsWith('utilisation') ? 2 : 0);
-
 /**
- * Stage 3 · loan application, four guided parts: 1 Scheme · 2 People · 3 Loan use · 4 Review.
- * Opens with GET /application (19): schemes with the amount the income allows, the saved form.
- * "Save & continue" sends PUT /application (20); the server prices the quote and the next step is the center.
+ * Stage 3 · loan application. Opens with a fresh GET /application (19), because the schemes' fields and documents are panel
+ * settings that can change any time. With the credit team it is read only.
  */
 const LoanApplicationScreen = () => {
   const { dispatch, file, loan, call } = useLoan();
   const read = call('fetchApplication');
-  const view = loan.application && loan.application.customerId === file?.customer.id ? loan.application : null;
+  const [fresh, setFresh] = useState(false);
+  const view = fresh && loan.application?.customerId === file?.customer.id ? loan.application : null;
 
+  const load = useCallback(() => {
+    dispatch(loanRequests.fetchApplication(undefined, { onSuccess: () => setFresh(true) }));
+  }, [dispatch]);
   useEffect(() => {
-    if (file) dispatch(loanRequests.fetchApplication());
+    if (file) load();
     // Once per open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -77,171 +69,198 @@ const LoanApplicationScreen = () => {
         loading={read.loading || !read.error}
         error={read.error}
         errorTitle="Could not load the loan application"
-        onRetry={() => dispatch(loanRequests.fetchApplication())}
+        onRetry={load}
       />
     );
   }
-  return <ApplicationForm file={file} view={view} />;
+  return applicationLocked(file) ? <SentApplication file={file} view={view} /> : <ApplicationForm file={file} view={view} />;
 };
 
+const subtitleOf = (file: CustomerFile, view: ApplicationView) =>
+  `Step ${STEP.apply} of ${TOTAL_STAGES} · ${file.customer.name} · ${view.loanCycle > 1 ? `Cycle ${view.loanCycle}` : '1st cycle'}`;
+
+/** What the review card and the sent application show about the people and the use of the loan. */
+const summaryOf = (form: LoanForm, view: ApplicationView) => {
+  const scheme = view.schemes.find(x => x.id === form.productId);
+  const asks = loanAsks(form, scheme);
+  const use = form.utilisation;
+  const money = (v: string) => formatINR(Number(v));
+  const person = (name: string, relation: string) => `${name} (${relationLabel(relation).toLowerCase()})`;
+  return {
+    people: [
+      { label: 'Co-applicant', value: asks.coGiven ? person(form.coApplicant.name, form.coApplicant.relation) : 'None' },
+      { label: 'Nominee', value: !asks.nomineeGiven ? 'None' : asks.same ? `${form.coApplicant.name} (co-applicant)` : person(form.nominee.name, form.nominee.relation) },
+    ] as KeyValueItem[],
+    use: [
+      { label: 'Purpose', value: form.purpose === OTHER ? `${OTHER} · ${form.purposeNote}` : form.purpose },
+      ...(asks.rules.shown('utilisation.assetOrActivity') && use.assetOrActivity ? [{ label: 'Asset / activity', value: use.assetOrActivity }] : []),
+      ...(asks.rules.shown('utilisation.quotationAmount') && use.quotationAmount ? [{ label: 'Quotation', value: money(use.quotationAmount) }] : []),
+      ...(asks.rules.shown('utilisation.ownContribution') && use.ownContribution ? [{ label: 'Own contribution', value: money(use.ownContribution) }] : []),
+      ...(asks.rules.shown('utilisation.supplierName') && use.supplierName ? [{ label: 'Supplier', value: use.supplierName }] : []),
+      ...(asks.premium !== null ? [{ label: 'Insurance', value: asks.insured ? formatINR(asks.premium) : 'Not taken' }] : []),
+    ] as KeyValueItem[],
+  };
+};
+
+/** Submitted or decided: the saved form, its price and documents, nothing to change. */
+const SentApplication: React.FC<{ file: CustomerFile; view: ApplicationView }> = ({ file, view }) => {
+  const openNext = useOpenNext();
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const form = useMemo(() => initialForm(view), [view]);
+  const scheme = view.schemes.find(x => x.id === form.productId);
+  const documents = file.loanDocuments ?? scheme?.documents ?? [];
+  const q = view.quote;
+  return (
+    <>
+      <ScreenLayout
+        title="Loan application"
+        subtitle={subtitleOf(file, view)}
+        stage={stageProps(STEP.apply)}
+        footer={<ActionBar actions={[{ label: 'See the status', icon: 'arrowRight', onPress: () => openNext(file) }]} />}>
+        <InfoNote icon="lock">{`${view.application?.applicationNo ?? 'The application'} is ${file.application?.status}: it can no longer be changed.`}</InfoNote>
+        {q ? <QuoteResult quote={q} flags={[]} onSchedule={() => setScheduleOpen(true)} /> : null}
+        {view.form ? <Review {...summaryOf(form, view)} /> : null}
+        {documents.length ? <DocumentList customerId={file.customer.id} documents={documents} readOnly /> : null}
+      </ScreenLayout>
+      {q ? <ScheduleSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} amount={q.amount} tenureMonths={q.tenureMonths} schedule={q.schedule} /> : null}
+    </>
+  );
+};
+
+/**
+ * Four guided parts: 1 Scheme · 2 People · 3 Loan use and documents · 4 Review. The chosen scheme's `fields` decide what is drawn,
+ * starred and sent. "Save & see the instalment" (20) shows the server's quote; Continue opens the screen it names.
+ */
 const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> = ({ file, view }) => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const toast = useToast();
   const { dispatch, call } = useLoan();
   const onApiError = useApiError();
+  const openNext = useOpenNext();
+  const occupations = useAppSelector(st => st.master.lookups?.occupation) ?? [];
   const saving = call('saveApplication');
 
-  const allowed = eligibleSchemes(view.schemes);
-  const saved = view.form;
-  const first = allowed.find(x => x.id === saved?.productId) ?? allowed[0] ?? view.schemes[0];
-
-  const [schemeId, setSchemeId] = useState(first?.id ?? 0);
-  const [amount, setAmount] = useState(saved?.amount ?? Math.min(first?.eligibleAmount ?? 0, 30000) ?? 0);
-  const [tenure, setTenure] = useState(saved?.tenureMonths ?? first?.tenures[first.tenures.length - 1] ?? 12);
-  const [frequency, setFrequency] = useState<Frequency>((saved?.frequency?.toLowerCase() as Frequency) ?? 'monthly');
-  const [purpose, setPurpose] = useState(saved?.purpose ?? first?.purposes[0] ?? OTHER);
-  const [purposeNote, setPurposeNote] = useState(saved?.purposeNote ?? '');
-  const [coApplicant, setCoApplicant] = useState<CoApplicantValues>({
-    name: saved?.coApplicant.name ?? '',
-    relation: saved?.coApplicant.relation ?? view.relations[0] ?? 'HUSBAND',
-    dob: saved?.coApplicant.dob ?? '',
-    // The saved mobile comes back masked: keep it blank (= unchanged / borrower's) unless re-typed.
-    mobile: '',
-  });
-  const [sameNominee, setSameNominee] = useState(saved?.nominee?.sameAsCoApplicant ?? true);
-  const [nominee, setNominee] = useState<Nominee>({
-    name: saved?.nominee?.name ?? '',
-    dob: saved?.nominee?.dob ?? '',
-    relation: saved?.nominee?.relation ? relationLabel(saved.nominee.relation) : 'Spouse',
-    mobile: saved?.nominee?.mobile ?? '',
-    guardianName: '',
-    guardianRelation: '',
-  });
-  const [utilisation, setUtilisation] = useState<Utilisation>({
-    asset: saved?.utilisation?.assetOrActivity ?? '',
-    quotation: saved?.utilisation?.quotationAmount ? String(saved.utilisation.quotationAmount) : '',
-    own: saved?.utilisation?.ownContribution != null ? String(saved.utilisation.ownContribution) : '',
-    supplier: saved?.utilisation?.supplierName ?? '',
-    extraIncome: saved?.utilisation?.expectedExtraIncome != null ? String(saved.utilisation.expectedExtraIncome) : '',
-  });
-  const [insured, setInsured] = useState(saved?.insurance ?? true);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [part, setPart] = useState(0);
+  const centerFrequency = file.center?.meetingFrequency;
+  const [form, setForm] = useState(() => initialForm(view, centerFrequency));
+  const [part, setPart] = useState(route.params?.part === 'documents' ? DOCUMENTS_PART : 0);
   const [serverError, setServerError] = useState<ApiError | null>(null);
-  const { allowLeave } = useDiscardGuard(
-    useDirty({ schemeId, amount, tenure, frequency, purpose, purposeNote, coApplicant, sameNominee, nominee, utilisation, insured }),
-  );
+  const [result, setResult] = useState<ApplicationSaveResponse | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [today] = useState(() => new Date());
+  const { allowLeave } = useDiscardGuard(useDirty(form) && !result);
 
-  const scheme = view.schemes.find(x => x.id === schemeId) ?? first;
-  const tile = scheme ? toTile(scheme) : null;
-  const eligibleLimit = scheme?.eligibleAmount ?? 0;
+  const set = (patch: Partial<LoanForm>) => setForm(f => ({ ...f, ...patch }));
+  const { amount, tenureMonths: tenure, frequency } = form;
+  const saved = view.form;
+  const scheme = view.schemes.find(x => x.id === form.productId);
+  const asks = loanAsks(form, scheme);
+  const frequencies = allowedFrequencies(scheme, centerFrequency);
   const options = useMemo(
-    () => (tile ? amountOptions(tile.min, Math.max(tile.max, amount), scheme!.amountStep, eligibleLimit) : []),
-    [tile, scheme, amount, eligibleLimit],
+    () => (scheme ? amountOptions(scheme.minAmount, Math.max(scheme.minAmount, scheme.eligibleAmount, amount), scheme.amountStep, scheme.eligibleAmount) : []),
+    [scheme, amount],
   );
-  // Live preview only; the saved quote comes from the server (20).
-  const quote = useMemo(() => buildQuote(amount || 1, tenure, frequency), [amount, tenure, frequency]);
-  const premium = scheme?.insurancePercent ? Math.round((amount * scheme.insurancePercent) / 100) : insurancePremium(amount);
-  const net = amount - processingFee(amount) - (insured ? premium : 0);
-  const monthly = frequency === 'monthly';
-  const needsUse = scheme?.utilisationRequired ?? true;
-  const fieldMsg = (f: string) => serverError?.fields?.[f];
+  // Live preview only; the final instalment and fees come from the server (20).
+  const quote = useMemo(
+    () => buildQuote(amount || 1, tenure || 1, frequency, scheme?.interestRate),
+    [amount, tenure, frequency, scheme?.interestRate],
+  );
+  const canPay = view.maxAffordableInstalment;
+  const monthly = monthlyOf(quote.emi, frequency);
+  const tooHigh = canPay !== null && monthly > canPay;
 
-  const pickScheme = (value: string) => {
-    const next = view.schemes.find(x => String(x.id) === value);
-    if (!next) return;
-    const snapped = Math.min(Math.max(next.minAmount, next.eligibleAmount), Math.max(next.minAmount, amount));
-    setSchemeId(next.id);
-    setAmount(snapped);
-    if (snapped !== amount) toast.show(`Amount set to ${formatINR(snapped)} for ${next.name}`);
-    setTenure(t => (next.tenures.includes(t) ? t : next.tenures[next.tenures.length - 1]));
-    if (!next.purposes.includes(purpose)) setPurpose(next.purposes[0] ?? OTHER);
+  const problems = peopleProblems(form, asks, today);
+  const local: Record<string, string | undefined> = {
+    'coApplicant.dob': problems.coDob,
+    'coApplicant.mobile': form.coApplicant.mobile.length === 10 ? problems.coMobile : undefined,
+    'nominee.dob': problems.nomineeDob,
+    'nominee.mobile': form.nominee.mobile.length === 10 ? problems.nomineeMobile : undefined,
   };
-
-  const coAge = ageOn(coApplicant.dob, DEMO_TODAY);
-  const nomineeAge = ageOn(nominee.dob, DEMO_TODAY);
-  const nomineeFirstName = (sameNominee ? coApplicant.name : nominee.name).split(' ')[0];
-  const blockers = [
-    amountProblem(scheme, amount) ??
-      (purpose === OTHER && purposeNote.trim().length < 5 ? 'Write the purpose (at least 5 letters)' : undefined) ??
-      fieldMsg('amount') ?? fieldMsg('tenureMonths') ?? fieldMsg('frequency') ?? fieldMsg('purpose') ?? undefined,
-    missingHint([['Co-applicant name', coApplicant.name], ['Co-applicant date of birth', coApplicant.dob]]) ??
-      (coAge !== null && (coAge < CO_APPLICANT_MIN_AGE || coAge > CO_APPLICANT_MAX_AGE)
-        ? `The co-applicant must be ${CO_APPLICANT_MIN_AGE} to ${CO_APPLICANT_MAX_AGE}`
-        : undefined) ??
-      (sameNominee ? undefined : missingHint([['Nominee name', nominee.name], ['Nominee date of birth', nominee.dob]])) ??
-      (!sameNominee && nomineeAge !== null && nomineeAge < 18 ? 'The nominee must be 18 or older' : undefined),
-    needsUse
-      ? missingHint([['Asset / activity', utilisation.asset], ['Quotation', utilisation.quotation], ['Own contribution', utilisation.own]])
-      : undefined,
-  ];
-  const lastPart = PART_LABELS.length - 1;
-  const stepBack = part > 0 ? () => setPart(p => p - 1) : undefined;
-  useStepBack(stepBack);
-
-  const body = (): ApplicationBody => ({
-    productId: schemeId,
-    amount,
-    tenureMonths: tenure,
-    frequency: frequency.toUpperCase() as LoanFrequency,
-    purpose,
-    ...(purpose === OTHER ? { purposeNote: purposeNote.trim() } : {}),
-    insurance: insured,
-    coApplicant: { name: coApplicant.name.trim(), relation: coApplicant.relation, dob: coApplicant.dob, mobile: coApplicant.mobile },
-    nominee: sameNominee
-      ? { sameAsCoApplicant: true }
-      : { sameAsCoApplicant: false, name: nominee.name.trim(), relation: nominee.relation.toUpperCase(), dob: nominee.dob, mobile: nominee.mobile },
-    ...(needsUse
-      ? {
-          utilisation: {
-            assetOrActivity: utilisation.asset.trim(),
-            quotationAmount: Number(utilisation.quotation) || 0,
-            ownContribution: Number(utilisation.own) || 0,
-            ...(utilisation.supplier.trim() ? { supplierName: utilisation.supplier.trim() } : {}),
-            ...(utilisation.extraIncome ? { expectedExtraIncome: Number(utilisation.extraIncome) } : {}),
-          },
-        }
-      : {}),
+  const errorOf = (field: string) => fieldError(serverError, field) ?? local[field];
+  const blockers = partBlockers(form, scheme, today, {
+    coMobile: form.coApplicant.sharesBorrowerMobile ? undefined : ownMobile(saved?.coApplicant),
+    nomineeMobile: saved?.nominee?.sameAsCoApplicant ? undefined : saved?.nominee?.mobile,
   });
+  const blocker = blockers.find(Boolean);
 
-  // Back to whoever opened this screen: the sent-back "Fix" loop returns to Application status, otherwise the hub.
-  const leave = () => {
-    allowLeave();
-    if (inStack(navigation, MFI_ROUTES.APPLICATION_STATUS)) navigation.popTo(MFI_ROUTES.APPLICATION_STATUS, undefined, { merge: true });
-    else navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true });
+  const pickScheme = (id: number) => {
+    const next = view.schemes.find(x => x.id === id);
+    if (!next) return;
+    const snapped = amountProblem(next, amount) ? next.minAmount : amount;
+    const allowed = allowedFrequencies(next, centerFrequency);
+    if (snapped !== amount) toast.show(`Amount set to ${formatINR(snapped)} for ${next.name}`);
+    set({
+      productId: id,
+      amount: snapped,
+      tenureMonths: next.tenures.includes(tenure) ? tenure : next.tenures[next.tenures.length - 1],
+      frequency: allowed.includes(frequency) ? frequency : allowed[allowed.length - 1] ?? frequency,
+      purpose: form.purpose === OTHER || next.purposes.includes(form.purpose) ? form.purpose : next.purposes[0] ?? OTHER,
+    });
   };
+
+  const lastPart = PART_LABELS.length - 1;
+  const stepBack = result ? () => setResult(null) : part > 0 ? () => setPart(p => p - 1) : undefined;
+  useStepBack(stepBack);
 
   const save = () => {
     setServerError(null);
     dispatch(
-      loanRequests.saveApplication(body(), {
+      loanRequests.saveApplication(applicationBody(form, scheme), {
         onSuccess: res => {
-          const q = res.quote;
-          toast.show(q ? `Saved · ${q.instalmentLabel} ${formatINR(q.instalment)} × ${q.instalments}` : 'Loan application saved');
-          const gap = utilisationGap(res.flags);
-          if (gap) toast.show(gap.message, { tone: 'warning' });
-          leave();
+          toast.show('Loan application saved');
+          setResult(res);
         },
         onError: (e: ApiError) => {
           if (isSessionError(e)) return;
           setServerError(e);
+          onApiError(e);
           // A form error: open the part with the first wrong field.
           const field = Object.keys(e.fields ?? {})[0];
-          if (field) {
-            setPart(partOfField(field));
-            toast.show(e.fields![field], { tone: 'danger' });
-          } else {
-            onApiError(e);
-          }
+          if (field) setPart(partOfField(field));
         },
       }),
     );
   };
 
-  const fromStatus = inStack(navigation, MFI_ROUTES.APPLICATION_STATUS);
-  const purposeLine = purpose === OTHER ? `${OTHER} · ${purposeNote}` : purpose;
+  if (result) {
+    const q = result.quote;
+    const missing = missingDocuments(result.loanDocuments ?? scheme?.documents);
+    return (
+      <>
+        <ScreenLayout
+          title="Loan application"
+          subtitle={subtitleOf(file, view)}
+          stage={stageProps(STEP.apply)}
+          onBack={stepBack}
+          footer={
+            <ActionBar
+              hint={result.nextAction?.text}
+              actions={[
+                { label: 'Change', onPress: () => setResult(null) },
+                { label: 'Continue', icon: 'arrowRight', onPress: () => { allowLeave(); openNext(result); } },
+              ]}
+            />
+          }>
+          <NextStepCard state="done" title="Saved" description="Tell the customer the instalment, the full cost and what she gets in hand." />
+          {q ? <QuoteResult quote={q} flags={result.flags ?? []} onSchedule={() => setScheduleOpen(true)} /> : null}
+          {missing.length ? (
+            <Callout
+              tone="warning"
+              icon="folder"
+              title="Documents still needed"
+              description={`${missing.map(d => d.name).join(', ')}. Needed before the customer confirms the loan.`}
+              action={{ label: 'Add documents', onPress: () => { setResult(null); setPart(DOCUMENTS_PART); } }}
+            />
+          ) : null}
+        </ScreenLayout>
+        {q ? <ScheduleSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} amount={q.amount} tenureMonths={q.tenureMonths} schedule={q.schedule} /> : null}
+      </>
+    );
+  }
+
+  const amountError = fieldError(serverError, 'amount') ?? amountProblem(scheme, amount);
   const review = {
     loan: [
       { label: 'Scheme', value: scheme?.name ?? '–' },
@@ -249,32 +268,18 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
       { label: 'Tenure', value: `${tenure} months` },
       { label: 'Repayment', value: FREQUENCIES.find(f => f.value === frequency)!.label },
       { label: QUOTE_LABEL[frequency], value: `${formatINR(quote.emi)} × ${quote.count - 1} + ${formatINR(quote.last)} last` },
-      { label: 'Interest', value: `${formatINR(quote.interest)} · ${scheme?.interestRate ?? 24}%` },
-      { label: 'You receive (about)', value: formatINR(net), bold: true, tone: 'success' },
+      { label: 'Interest', value: `${formatINR(quote.interest)} · ${scheme?.interestRate ?? 0}%` },
+      { label: 'Fees and cash in hand', value: 'Shown after saving' },
     ] as KeyValueItem[],
-    people: [
-      { label: 'Co-applicant', value: `${coApplicant.name} (${relationLabel(coApplicant.relation).toLowerCase()})` },
-      { label: 'Nominee', value: sameNominee ? `${coApplicant.name} (co-applicant)` : `${nominee.name} (${nominee.relation.toLowerCase()})` },
-    ] as KeyValueItem[],
-    use: [
-      { label: 'Purpose', value: purposeLine },
-      ...(needsUse
-        ? [
-            { label: 'Asset / activity', value: utilisation.asset },
-            { label: 'Quotation', value: formatINR(Number(utilisation.quotation)) },
-            { label: 'Own contribution', value: formatINR(Number(utilisation.own)) },
-          ]
-        : []),
-      { label: 'Insurance', value: insured ? `${formatINR(premium)} · nominee ${nomineeFirstName}` : 'Not taken' },
-    ] as KeyValueItem[],
+    ...summaryOf(form, view),
   };
+  const documents = scheme?.documents ?? [];
 
-  const cycle = view.loanCycle > 1 ? `Cycle ${view.loanCycle}` : '1st cycle';
   return (
     <>
       <ScreenLayout
         title="Loan application"
-        subtitle={`Step ${STEP.apply} of ${TOTAL_STAGES} · ${file.customer.name} · ${cycle}`}
+        subtitle={subtitleOf(file, view)}
         stage={stageProps(STEP.apply)}
         onBack={stepBack}
         footer={
@@ -282,25 +287,20 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
             <QuoteBar
               label={QUOTE_LABEL[frequency]}
               amount={formatINR(quote.emi)}
-              lines={[
-                `× ${quote.count - 1} + ${formatINR(quote.last)} last${monthly ? '' : ` · ${quote.count} in all`}`,
-                `Interest ${formatINR(quote.interest)} · ${scheme?.interestRate ?? 24}%`,
-                `You receive about ${formatINR(net)}`,
-              ]}
+              lines={[`× ${quote.count - 1} + ${formatINR(quote.last)} last`, `Interest ${formatINR(quote.interest)} · ${scheme?.interestRate ?? 0}%`]}
               onSchedule={() => setScheduleOpen(true)}
               primaryLabel={`Next: ${PART_LABELS[part + 1]}`}
               onContinue={() => setPart(part + 1)}
               onBack={stepBack}
-              blocker={blockers[part] ?? undefined}
+              blocker={blockers[part]}
               next={LEADS_TO[part]}
             />
           ) : (
             <ActionBar
-              next={fromStatus ? 'Back to Application status' : `Step ${STEP.center} of ${TOTAL_STAGES} · Center`}
-              hint={blockers.find(Boolean) ?? 'The server prices the final instalment'}
+              hint={blocker ?? 'The server prices the final instalment'}
               actions={[
                 { label: 'Back', onPress: stepBack },
-                { label: 'Save & continue', onPress: save, loading: saving.loading, disabled: !!blockers.find(Boolean) },
+                { label: 'Save & see the instalment', onPress: save, loading: saving.loading, disabled: !!blocker },
               ]}
             />
           )
@@ -309,26 +309,36 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
         <Card>
           <PartStepper parts={PART_LABELS} current={part} onPress={setPart} />
         </Card>
+        {view.problems?.length ? (
+          <Callout tone="warning" icon="alert" title="This scheme’s settings changed · check and save again" description={view.problems.join('\n')} />
+        ) : null}
         {serverError && !serverError.fields && !saving.loading ? (
           <Callout tone={serverError.status === 0 ? 'warning' : 'danger'} icon="alert" title="Not saved" description={serverError.message} />
         ) : null}
 
         {part === 0 ? (
           <>
-            {allowed.length ? null : (
-              <Callout tone="danger" icon="xOct" title="No scheme fits this household" description="The income allows no scheme's minimum amount. Re-check the income assessment." />
+            {eligibleSchemes(view.schemes).length ? null : (
+              <Callout
+                tone="danger"
+                icon="xOct"
+                title="No scheme fits this household"
+                description="The income allows no scheme's minimum amount. Re-check the income assessment."
+                action={{ label: 'Open income assessment', onPress: () => navigation.navigate(MFI_ROUTES.INCOME_ASSESSMENT) }}
+              />
             )}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.rail} contentContainerStyle={s.railContent}>
-              {allowed.map(x => (
-                <SchemeCard key={x.id} scheme={toTile(x)} selected={x.id === schemeId} onPress={() => pickScheme(String(x.id))} />
+              {view.schemes.map(x => (
+                <SchemeCard key={x.id} scheme={x} selected={x.id === form.productId} onPress={() => pickScheme(x.id)} />
               ))}
             </ScrollView>
+            {errorOf('productId') ? <AppText variant="xs" tone="danger">{errorOf('productId')}</AppText> : null}
 
-            {tile ? (
+            {scheme ? (
               <Card>
                 <AppText variant="display" num style={s.bigMoney}>{formatINR(amount)}</AppText>
                 <AppText variant="xs" tone="muted">
-                  {`${formatINR(tile.min)} – ${formatINR(tile.max)} · eligible ${formatINR(eligibleLimit)} · steps of ${formatINR(scheme!.amountStep)}`}
+                  {`${formatINR(scheme.minAmount)} to ${formatINR(scheme.eligibleAmount)} for this household · steps of ${formatINR(scheme.amountStep)}`}
                 </AppText>
                 <AppDropdown
                   title="Loan amount"
@@ -336,43 +346,63 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
                   sheetTitle="Choose loan amount"
                   value={String(amount)}
                   options={options}
-                  onSelect={v => setAmount(Number(v))}
-                  isError={!!amountProblem(scheme, amount)}
+                  onSelect={v => set({ amount: Number(v) })}
+                  isError={!!amountError}
                   searchable
                   initialScrollToSelected
                 />
-                {amountProblem(scheme, amount) ? (
+                {amountError ? (
                   <View style={s.limitRow}>
                     <AppIcon name="alert" size={14} color={themeColor.tone.danger.fg} />
-                    <AppText variant="xs" tone="danger" style={{ flex: 1 }}>{amountProblem(scheme, amount)}</AppText>
+                    <AppText variant="xs" tone="danger" style={{ flex: 1 }}>{amountError}</AppText>
                   </View>
                 ) : null}
-                <Field label="Tenure" hint={fieldMsg('tenureMonths')}>
-                  <ChipGroup
-                    options={tile.tenures.map(m => ({ label: `${m} mo`, value: String(m) }))}
-                    value={String(tenure)}
-                    onChange={v => setTenure(Number(v))}
+                <FormField
+                  label="Tenure"
+                  required
+                  error={
+                    errorOf('tenureMonths') ??
+                    (tooHigh ? `About ${formatINR(monthly)} a month, but she can pay ${formatINR(canPay!)}. Choose a longer tenure or a lower amount.` : undefined)
+                  }>
+                  <ChipGroup options={scheme.tenures.map(m => ({ label: `${m} mo`, value: String(m) }))} value={String(tenure)} onChange={v => set({ tenureMonths: Number(v) })} />
+                </FormField>
+                <FormField label="Repayment frequency" required error={errorOf('frequency')}>
+                  <SegmentedControl
+                    options={FREQUENCIES.filter(f => frequencies.includes(f.value))}
+                    value={frequency}
+                    onChange={v => set({ frequency: v as Frequency })}
                   />
-                </Field>
+                </FormField>
+                <AppText variant="xs" tone="muted">
+                  {centerFrequency
+                    ? `${file.center?.name ?? 'Her center'} meets at this frequency, so the loan must too.`
+                    : `${FREQUENCY_HINT[frequency]} · ${quote.count} instalments. Her center must meet at this frequency.`}
+                </AppText>
               </Card>
             ) : null}
 
-            <Field
-              label="Repayment frequency"
-              style={{ marginTop: 0 }}
-              hint={fieldMsg('frequency') ?? `${FREQUENCY_HINT[frequency]}${monthly ? '' : ` · ${quote.count} instalments`}`}>
-              <SegmentedControl
-                options={FREQUENCIES.filter(f => !scheme || scheme.frequencies.includes(f.value.toUpperCase() as LoanFrequency))}
-                value={frequency}
-                onChange={v => setFrequency(v as Frequency)}
-              />
-            </Field>
-            <Callout tone="neutral" icon="calendar" description="Instalments fall on the center's meeting days: the center she joins must meet at this frequency." />
-
             <View style={s.purpose}>
-              <AppDropdown title="Purpose *" sheetTitle="Purpose" value={purpose} options={[...(scheme?.purposes ?? []), OTHER]} onSelect={setPurpose} />
-              {purpose === OTHER ? (
-                <AppTextInput title="Purpose in words" required placeholder="5 to 300 letters" value={purposeNote} onChangeText={setPurposeNote} maxLength={300} />
+              <AppDropdown
+                title="Purpose"
+                required
+                sheetTitle="Purpose"
+                value={form.purpose}
+                options={[...(scheme?.purposes ?? []).filter(p => p !== OTHER), OTHER]}
+                onSelect={purpose => set({ purpose })}
+                isError={!!errorOf('purpose')}
+                errorMessage={errorOf('purpose')}
+              />
+              {form.purpose === OTHER ? (
+                <AppTextInput
+                  title="Purpose in words"
+                  required
+                  placeholder="5 to 300 letters"
+                  value={form.purposeNote}
+                  onChangeText={purposeNote => set({ purposeNote })}
+                  maxLength={300}
+                  isError={!!errorOf('purposeNote')}
+                  errorMessage={errorOf('purposeNote')}
+                />
               ) : null}
             </View>
           </>
@@ -380,59 +410,87 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
 
         {part === 1 ? (
           <>
-            <CoApplicantCard
-              values={coApplicant}
-              onChange={patch => setCoApplicant(c => ({ ...c, ...patch }))}
-              relations={view.relations}
-              errors={{ name: fieldMsg('coApplicant.name'), dob: fieldMsg('coApplicant.dob'), mobile: fieldMsg('coApplicant.mobile') }}
-            />
-            <NomineeSection
-              sameAsCoApplicant={sameNominee}
-              onSameChange={setSameNominee}
-              nominee={nominee}
-              onChange={patch => setNominee(n => ({ ...n, ...patch }))}
-              coApplicant={{ ...coApplicant, relation: relationLabel(coApplicant.relation) }}
-            />
+            {asks.coShown ? (
+              <CoApplicantCard
+                values={form.coApplicant}
+                onChange={patch => setForm(f => ({ ...f, coApplicant: { ...f.coApplicant, ...patch } }))}
+                asks={asks}
+                relations={view.relations}
+                occupations={occupations}
+                savedMobile={ownMobile(saved?.coApplicant)}
+                today={today}
+                errorOf={errorOf}
+              />
+            ) : null}
+            {asks.nomineeShown ? (
+              <NomineeSection
+                asks={asks}
+                onSameChange={sameNominee => set({ sameNominee })}
+                values={form.nominee}
+                onChange={patch => setForm(f => ({ ...f, nominee: { ...f.nominee, ...patch } }))}
+                coApplicant={form.coApplicant}
+                relations={view.relations}
+                savedMobile={saved?.nominee?.sameAsCoApplicant ? undefined : saved?.nominee?.mobile}
+                today={today}
+                errorOf={errorOf}
+              />
+            ) : null}
+            {!asks.coShown && !asks.nomineeShown ? (
+              <Callout tone="info" icon="info" description={`${scheme?.name ?? 'This scheme'} needs no co-applicant or nominee.`} />
+            ) : null}
           </>
         ) : null}
 
-        {part === 2 ? (
+        {part === DOCUMENTS_PART ? (
           <>
-            {needsUse ? (
+            {asks.useShown ? (
               <UtilisationSection
-                values={utilisation}
-                onChange={patch => setUtilisation(u => ({ ...u, ...patch }))}
+                values={form.utilisation}
+                onChange={patch => setForm(f => ({ ...f, utilisation: { ...f.utilisation, ...patch } }))}
+                rules={asks.rules}
                 loanAmount={amount}
-                emi={quote.emi}
-                cycle={cycle}
+                errorOf={errorOf}
               />
             ) : (
               <Callout tone="info" icon="info" description={`${scheme?.name ?? 'This scheme'} needs no loan-use details.`} />
             )}
 
-            <Card>
-              <View style={s.insurance}>
-                <View style={s.insuranceTile}>
-                  <AppIcon name="shield" size={20} color={themeColor.primaryLightText} />
+            {asks.premium !== null ? (
+              <Card>
+                <View style={s.insurance}>
+                  <View style={s.insuranceTile}>
+                    <AppIcon name="shield" size={20} color={themeColor.primaryLightText} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Toggle
+                      variant="switch"
+                      label="Credit-life insurance"
+                      description={`${formatINR(asks.premium)} · optional · needs a nominee`}
+                      value={form.insurance}
+                      onValueChange={insurance => set({ insurance })}
+                    />
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Toggle
-                    variant="switch"
-                    label="Credit-life insurance"
-                    description={`${formatINR(premium)} · optional · nominee ${nomineeFirstName || 'to be added'}`}
-                    value={insured}
-                    onValueChange={setInsured}
-                  />
-                </View>
-              </View>
-            </Card>
+              </Card>
+            ) : null}
+
+            {documents.length ? (
+              // 19 again after every change: the scheme's list there carries the new status.
+              <DocumentList customerId={file.customer.id} documents={documents} onChanged={() => dispatch(loanRequests.fetchApplication())} />
+            ) : null}
           </>
         ) : null}
 
         {part === lastPart ? <Review {...review} onSchedule={() => setScheduleOpen(true)} /> : null}
       </ScreenLayout>
 
-      <ScheduleSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} amount={amount} tenureMonths={tenure} frequency={frequency} />
+      <ScheduleSheet
+        visible={scheduleOpen}
+        onClose={() => setScheduleOpen(false)}
+        amount={amount}
+        tenureMonths={tenure}
+        schedule={quote.rows.map(r => ({ no: r.n, instalment: r.amount, principal: r.principal, interest: r.interest, balance: r.balance }))}
+      />
     </>
   );
 };

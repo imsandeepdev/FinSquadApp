@@ -6,6 +6,9 @@ import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { AppDatePicker, AppDropdown } from '../src/components';
+import { loanRequests } from '../src/reduxSaga/Slice/loanSlice';
+import { onboardingRequests } from '../src/reduxSaga/Slice/onboardingSlice';
+import { store } from '../src/reduxSaga/Store';
 
 jest.useFakeTimers();
 
@@ -13,7 +16,9 @@ const act = (fn: () => void) => ReactTestRenderer.act(async () => { fn(); await 
 const hosts = (app: App, pred: (props: any) => boolean) => app.tree.root.findAll(n => typeof n.type === 'string' && pred(n.props));
 const stuck = (app: App, label: string) => expect(app.press(label)).rejects.toThrow(/disabled/);
 const choose = (app: App, title: string, value: string) =>
-  act(() => app.tree.root.findAll(n => n.type === AppDropdown && n.props.sheetTitle === title).pop()!.props.onSelect(value));
+  act(() => app.tree.root.findAll(n => n.type === AppDropdown && (n.props.sheetTitle === title || n.props.title === title)).pop()!.props.onSelect(value));
+const money = (app: App, key: string, value: string) =>
+  act(() => app.tree.root.findAll(n => n.props.line?.key === key && typeof n.props.onChange === 'function').pop()!.props.onChange(key, value));
 const pickDate = (app: App, value: string) => act(() => app.tree.root.findAllByType(AppDatePicker).pop()!.props.onChange(value));
 const typeOtp = (app: App, value: string) => act(() => hosts(app, p => p.textContentType === 'oneTimeCode').pop()!.props.onChangeText(value));
 const lastCall = (method: string, path: RegExp) => [...fake.calls].reverse().find(c => c.method === method && path.test(c.path));
@@ -30,16 +35,44 @@ const sign = async (app: App) => {
 };
 
 describe('stage 2 · income assessment (17, 18)', () => {
-  test('credit check -> hub -> income: the form saves lookup codes, the server result decides, the hub moves on', async () => {
+  test('credit check -> income: a new customer starts blank, and Next names what is missing', async () => {
+    const hub = await launch(R.APPLICATION_HUB);
+    await hub.press('Fill the loan application'); // the row is locked until income is saved
+    expect(hub.see('Locked · finish stage 2 (Income assessment) first')).toBe(true);
+    await hub.unmount();
+
     const app = await launch(R.CREDIT_CHECK);
     await app.press('Continue to application');
-    app.expectRoute(R.APPLICATION_HUB);
-    await app.press('Fill the loan application'); // the row is locked until income is saved
-    expect(app.see('Locked · finish stage 2 (Income assessment) first')).toBe(true);
-
-    await app.press('Assess household income');
     app.expectRoute(R.INCOME_ASSESSMENT);
-    expect(lastCall('GET', /\/income$/)).toBeTruthy();
+    await app.press('Next: Expenses');
+    expect(app.see('Choose the activity type for Agriculture.')).toBe(true);
+    await choose(app, 'Activity type', 'DAIRY');
+    await app.press('Next: Expenses');
+    expect(app.see('Enter the income for Dairy.')).toBe(true);
+    await money(app, 'milk', '20000');
+    await app.press('Next: Expenses');
+    await app.press('Next: Household');
+    await money(app, 'FOOD', '5000');
+    await app.press('Check eligibility');
+    expect(lastCall('PUT', /\/income$/)!.body).toEqual({
+      activities: [{ category: 'Agriculture', activityType: 'DAIRY', lines: [{ item: 'MILK_LIVESTOCK', amount: 20000, period: 'MONTH' }] }],
+      otherIncome: {}, householdExpenses: { FOOD: 5000 }, declaredOtherEmi: 0,
+    });
+    await app.unmount();
+  });
+
+  test('the panel decides the business details: required ones are asked, hidden ones are gone', async () => {
+    const app = await launch(R.INCOME_ASSESSMENT, undefined, { setup: () => Object.assign(fake.api().fields, { workers: 'required', seasonality: 'hidden' }) });
+    expect(app.see('Seasonality')).toBe(false);
+    await choose(app, 'Activity type', 'DAIRY');
+    await money(app, 'milk', '20000');
+    await app.press('Next: Expenses');
+    expect(app.see('Fill workers for Dairy.')).toBe(true);
+    await app.unmount();
+  });
+
+  test('the form saves lookup codes, the server result decides, and Continue opens the loan application', async () => {
+    const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'eligible' });
     await app.press('Next: Expenses');
     await app.press('Next: Household');
     await app.press('Check eligibility');
@@ -55,9 +88,7 @@ describe('stage 2 · income assessment (17, 18)', () => {
     expect(app.see('Eligible · assessment saved')).toBe(true);
     expect(app.see('₹37,000')).toBe(true); // the server's eligible amount
     await app.press('Continue to loan application');
-    app.expectRoute(R.APPLICATION_HUB);
-    expect(app.see('Eligible up to ₹37,000 · saved')).toBe(true);
-    expect(app.see('Fill the loan application')).toBe(true);
+    app.expectRoute(R.LOAN_APPLICATION);
     await app.unmount();
   });
 
@@ -89,7 +120,7 @@ describe('stage 2 · income assessment (17, 18)', () => {
 });
 
 describe('stage 3 · loan application (19, 20)', () => {
-  test('schemes and limits come from 19; blockers are named; Save sends 20 and the hub opens the center step', async () => {
+  test('schemes and limits come from 19; blockers are named; Save sends 20, shows the server’s quote and opens the center step', async () => {
     const app = await launch(R.LOAN_APPLICATION);
     expect(lastCall('GET', /\/application$/)).toBeTruthy();
     expect(app.see('Income Generation')).toBe(true);
@@ -102,14 +133,16 @@ describe('stage 3 · loan application (19, 20)', () => {
     await app.press('Next: Loan use');
     expect(app.see('Emergency needs no loan-use details.')).toBe(true);
     await app.press('Next: Review');
-    await app.press('Save & continue');
+    await app.press('Save & see the instalment');
 
     const body = lastCall('PUT', /\/application$/)!.body;
-    expect(body).toEqual(expect.objectContaining({ productId: 3, amount: 30000, frequency: 'MONTHLY', coApplicant: expect.objectContaining({ name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985' }) }));
+    expect(body).toEqual(expect.objectContaining({ productId: 3, amount: 10000, frequency: 'MONTHLY', coApplicant: expect.objectContaining({ name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985' }) }));
     expect(body.utilisation).toBeUndefined();
-    app.expectRoute(R.APPLICATION_HUB);
-    expect(app.see('Saved · Monthly instalment')).toBe(true);
-    expect(app.see('Choose the village center')).toBe(true);
+    expect(app.see('She gets in hand')).toBe(true);
+    expect(app.see('APR')).toBe(true);
+    expect(app.see('Bank Passbook. Needed before the customer confirms the loan.')).toBe(true);
+    await app.press('Continue', { exact: true });
+    app.expectRoute(R.CENTERS);
     await app.unmount();
   });
 
@@ -119,10 +152,41 @@ describe('stage 3 · loan application (19, 20)', () => {
       setup: () => fake.api().failNext.set('PUT /mobile/customers/1649/application', [400, { error: 'Choose a longer tenure', code: 'VALIDATION', fields: { tenureMonths: 'Choose a longer tenure' } }]),
     });
     for (const part of ['People', 'Loan use', 'Review']) await app.press(`Next: ${part}`);
-    await app.press('Save & continue');
+    await app.press('Save & see the instalment');
     app.expectRoute(R.LOAN_APPLICATION);
     expect(app.see('Choose the scheme and amount')).toBe(true); // back on part 1
     expect(app.see('Choose a longer tenure')).toBe(true);
+    await app.unmount();
+  });
+
+  test('a closed scheme cannot be chosen; a panel change after saving is told; the documents of the scheme upload here', async () => {
+    const app = await launch(R.LOAN_APPLICATION, undefined, {
+      stage: 'applied',
+      setup: () => {
+        fake.api().schemes[1].startsOn = '2027-01-05';
+      },
+    });
+    expect(app.see('Starts 05/01/2027')).toBe(true);
+    [...fake.api().customers.values()][0].problems = ['Supplier name is now required'];
+    await act(() => store.dispatch(loanRequests.fetchApplication()));
+    expect(app.see('Supplier name is now required')).toBe(true);
+    await app.press('Next: People');
+    await app.press('Next: Loan use');
+    expect(app.see('1 of 2 uploaded')).toBe(true);
+    await app.press('Upload');
+    await app.press('Take a photo');
+    expect(lastCall('POST', /\/documents\/HOUSE_PHOTO$/)).toBeTruthy();
+    expect(app.see('2 of 2 uploaded')).toBe(true);
+    await app.unmount();
+  });
+
+  test('submitted: the form is read only', async () => {
+    const app = await launch(R.LOAN_APPLICATION, undefined, { stage: 'applied' });
+    [...fake.api().customers.values()][0].application!.status = 'Submitted';
+    await act(() => store.dispatch(onboardingRequests.getCustomer([...fake.api().customers.keys()][0])));
+    expect(app.see('it can no longer be changed')).toBe(true);
+    expect(app.see('Next: People')).toBe(false);
+    expect(app.see('Replace')).toBe(false);
     await app.unmount();
   });
 });
@@ -153,11 +217,10 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(app.see('Choose this center for Sunita Devi')).toBe(true);
     await app.press('Choose for Sunita');
     expect(lastCall('PUT', /\/center$/)!.body).toEqual({ centerId: 1 });
-    app.expectRoute(R.APPLICATION_HUB);
 
-    // 5 · group: create (28) with members (31)
-    await app.press('Join a group in the center');
+    // 5 · group: the same center now offers the group; create it (28) with members (31)
     app.expectRoute(R.CENTER_DETAIL);
+    expect(app.see('Next: her group')).toBe(true);
     await app.press('Create a group');
     await app.type('e.g. Durga Mahila', 'Durga Mahila');
     await app.press('Next: Members');
@@ -180,6 +243,7 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
       await sign(app);
     }
     expect(lastCall('POST', /\/pledge$/)!.body.image).toMatch(/^data:image\/png;base64,/);
+    expect(lastCall('POST', /\/pledge$/)!.body).toEqual(expect.objectContaining({ latitude: 26.8512, longitude: 80.9496 }));
     expect(app.see('Every member signed')).toBe(true);
     await app.press('Back to the group');
 
@@ -202,12 +266,13 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(app.see('Branch Manager')).toBe(true);
     fake.passGrt(1);
     await app.press('Refresh');
-    await app.press('Back to application');
-    app.expectRoute(R.APPLICATION_HUB);
 
     // 6 · confirmation: KFS (36) -> consents -> OTP (37) -> both signatures -> confirm (38)
-    await app.press('Confirm the loan');
+    await app.press('Continue to confirmation');
     app.expectRoute(R.KFS);
+    expect(app.see('Grievance Redressal Officer · 18001234567')).toBe(true);
+    expect(app.see('24% p.a.')).toBe(true);
+    expect(app.see('First instalment30/12/2026')).toBe(true);
     await app.press('Next: Consents');
     await stuck(app, 'Send OTP');
     for (const c of fake.LOAN_CONSENTS) await app.press(c.title);
@@ -223,14 +288,31 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(confirm.consents).toHaveLength(fake.LOAN_CONSENTS.length);
     expect(confirm.signatures.borrower.image).toMatch(/^data:image\/png;base64,/);
     expect(confirm.signatures.coApplicant.mode).toBe('SIGN');
+    expect(confirm).toEqual(expect.objectContaining({ latitude: 26.8512, longitude: 80.9496 }));
     await app.wait(0);
     app.expectRoute(R.APPLICATION_STATUS);
     expect(fake.api().customers.get(sunita)!.application!.status).toBe('Submitted');
     await app.unmount();
   }, 30000); // the whole of stages 4-6 in one walk
 
+  test('pull to refresh on the group shows what the Branch Manager did meanwhile', async () => {
+    const app = await launch(R.GROUP, { groupId: 1 }, { stage: 'grouped', setup: () => undefined });
+    fake.api().groups.get(1)!.status = 'GRT failed';
+    await act(() => app.tree.root.findAll(n => typeof n.props.onRefresh === 'function').pop()!.props.onRefresh());
+    expect(app.see('GRT failed')).toBe(true);
+    await app.unmount();
+  });
+
+  test('a passed group opened with no customer open: a member’s row leads to her confirmation', async () => {
+    const app = await launch(R.GROUP, { groupId: 1 }, { stage: null, setup: () => fake.seedCustomer('grouped') });
+    await app.press('Sunita Devi');
+    app.expectRoute(R.KFS);
+    expect(app.see('Read these terms to Sunita')).toBe(true);
+    await app.unmount();
+  });
+
   test('a center that meets at another frequency is refused with the way out (26 FREQUENCY_MISMATCH)', async () => {
-    const app = await launch(R.CENTER_DETAIL, { centerId: 1 }, { stage: 'applied', setup: () => fake.seedCenter({ meetingFrequency: 'MONTHLY' }) });
+    const app = await launch(R.CENTER_DETAIL, { centerId: 1, pick: true }, { stage: 'applied', setup: () => fake.seedCenter({ meetingFrequency: 'MONTHLY' }) });
     await app.press('Choose for Sunita');
     expect(app.see('Meeting frequency does not match')).toBe(true);
     await app.press('Change the loan frequency');
@@ -264,7 +346,88 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     await app.type('5 to 300 letters', 'Moving to another village');
     await app.press('Decline loan');
     expect(lastCall('POST', /\/decline$/)!.body).toEqual({ reason: 'OTHER', note: 'Moving to another village' });
-    expect(app.route()).toBe('Customers');
+    app.expectRoute(R.CUSTOMER_ONBOARDING); // a new loan starts only when the agent taps it there
     await app.unmount();
+  });
+
+  /** Reads, ticks, OTP and both signatures, up to the Confirm button. */
+  const readyToConfirm = async (app: App) => {
+    await app.press('Next: Consents');
+    for (const c of fake.LOAN_CONSENTS) await app.press(c.title);
+    await app.press('Send OTP');
+    await typeOtp(app, fake.OTP);
+    await app.press('1 · Borrower');
+    await sign(app);
+    await app.press('2 · Co-applicant');
+    await sign(app);
+  };
+
+  test('another language is another KFS: ticks, OTP and signatures start over, and 37 / 38 carry that language', async () => {
+    const app = await launch(R.KFS);
+    await app.press('Next: Consents');
+    await app.press(fake.LOAN_CONSENTS[0].title);
+    expect(app.see('1 of 3 agreed')).toBe(true);
+    await app.press('Read terms');
+    await act(() => app.tree.root.findAll(n => n.type === AppDropdown && n.props.title === 'KFS language').pop()!.props.onSelect('hi'));
+    await readyToConfirm(app);
+    expect(lastCall('POST', /\/confirmation\/otp$/)!.body).toEqual({ language: 'hi' });
+    await app.press('Confirm & send');
+    expect(lastCall('POST', /\/confirmation$/)!.body).toEqual(expect.objectContaining({ language: 'hi', readAloud: false }));
+    await app.unmount();
+  });
+
+  test('credit sends it back: the reason first, then a fix and a new confirmation', async () => {
+    const app = await launch(R.APPLICATION_STATUS, undefined, { stage: 'grouped' });
+    const r = [...fake.api().customers.values()][0];
+    fake.sendBack(r, 'Quotation is not readable');
+    await act(() => store.dispatch(onboardingRequests.getCustomer(r.id)));
+    expect(app.see('Quotation is not readable')).toBe(true);
+    await app.press('Confirm the loan');
+    app.expectRoute(R.KFS);
+    await readyToConfirm(app);
+    await app.press('Confirm & send');
+    await app.wait(0);
+    app.expectRoute(R.APPLICATION_STATUS);
+    expect(app.see('Credit is reviewing')).toBe(true);
+    await app.unmount();
+  });
+
+  test('credit sanctions less: both amounts show, the customer accepts the revised KFS, the loan stays Sanctioned', async () => {
+    const app = await launch(R.APPLICATION_STATUS, undefined, { stage: 'grouped' });
+    const r = [...fake.api().customers.values()][0];
+    r.confirmedAt = '2026-12-20T06:38:16.537Z';
+    fake.sanction(r, 15000);
+    await act(() => store.dispatch(onboardingRequests.getCustomer(r.id)));
+    expect(app.see('₹15,000₹30,000')).toBe(true); // the old amount is struck through
+    expect(app.see('Show the animal after purchase')).toBe(true);
+    await app.press('Customer accepts the revised KFS');
+    app.expectRoute(R.KFS);
+    expect(app.see('Credit approved other terms')).toBe(true);
+    await readyToConfirm(app);
+    await app.press('Confirm & send');
+    await app.wait(0);
+    expect(r.application!.status).toBe('Sanctioned');
+    expect(r.decision.revisedKfsRequired).toBe(false);
+    app.expectRoute(R.APPLICATION_STATUS);
+    expect(app.see('Approved by the credit team')).toBe(true);
+    await app.unmount();
+  });
+
+  test('rejected: the reason and the day she may apply again; a missing document blocks the confirmation', async () => {
+    const app = await launch(R.APPLICATION_STATUS, undefined, { stage: 'grouped' });
+    const r = [...fake.api().customers.values()][0];
+    fake.reject(r, 'The income does not support the amount');
+    await act(() => store.dispatch(onboardingRequests.getCustomer(r.id)));
+    expect(app.see('The income does not support the amount')).toBe(true);
+    expect(app.see('New application from 19/01/2027')).toBe(true);
+    await app.unmount();
+
+    const kfs = await launch(R.KFS, undefined, { stage: 'grouped' });
+    [...fake.api().customers.values()][0].docs.BANK_PASSBOOK!.status = 'rejected';
+    await act(() => store.dispatch(loanRequests.fetchConfirmation()));
+    expect(kfs.see('Bank Passbook is rejected')).toBe(true);
+    await kfs.press('Bank Passbook is rejected');
+    kfs.expectRoute(R.LOAN_APPLICATION);
+    await kfs.unmount();
   });
 });

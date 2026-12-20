@@ -102,13 +102,14 @@ const loanSlice = createSlice({
       state.application = payload;
       state.quote = payload.quote;
     },
-    applicationSaved(state, { payload }: PayloadAction<{ customerId: number; form: ApplicationBody; quote: LoanQuote | null; flags: ApplicationFlag[] }>) {
+    applicationSaved(state, { payload }: PayloadAction<{ customerId: number; quote: LoanQuote | null; flags: ApplicationFlag[] }>) {
       forCustomer(state, payload.customerId);
       state.quote = payload.quote;
       state.flags = payload.flags;
+      // The saved form itself is read with 19 when the screen opens again.
       if (state.application) {
-        state.application.form = payload.form;
         state.application.quote = payload.quote;
+        state.application.problems = [];
       }
       // New terms, new KFS: the confirmation and its OTP are stale.
       state.confirmation = null;

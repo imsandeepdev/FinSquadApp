@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ActionBar, AppDatePicker, AppDropdown, AppTextInput, Callout, NextStepCard, ScreenLayout, SectionCard } from '../../../../components';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { apiDateToDate, toApiDate } from '../../../../reduxSaga/Helper/apiHelper';
+import { apiDateToDate, fromApiDate, toApiDate } from '../../../../reduxSaga/Helper/apiHelper';
 import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
@@ -65,7 +65,7 @@ const ApiGrtRequest = () => {
           actions={[{ label: 'Send to Branch Manager', icon: 'send', disabled: !!notReady || !date, loading: call('requestGrt').loading, onPress: send }]}
         />
       }>
-      <NextStepCard title="Propose the GRT date" description={`The Branch Manager tests the group${g.cgt.grtDueBy ? ` by ${g.cgt.grtDueBy}` : ''}. After a failed GRT, ask again 7 days later (2 tries).`} />
+      <NextStepCard title="Propose the GRT date" description={`The Branch Manager tests the group${g.cgt.grtDueBy ? ` by ${fromApiDate(g.cgt.grtDueBy)}` : ''}. After a failed GRT, ask again 7 days later (2 tries).`} />
       {notReady ? <Callout tone="warning" icon="alert" description={notReady} /> : null}
       <SectionCard title="Proposed slot" icon="calendar">
         <AppDatePicker title="Date *" value={date} minDate={new Date()} maxDate={apiDateToDate(g.cgt.grtDueBy)} onChange={setDate} />

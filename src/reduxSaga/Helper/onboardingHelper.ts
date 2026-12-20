@@ -4,7 +4,7 @@ import { ENDPOINTS, getAuthToken } from '../Config';
 import { buildUrl } from '../Request';
 import { ApiError, UploadFile } from '../TypeRequest';
 import { hasCode } from './apiHelper';
-import { CustomerFile, ViewableDocumentType } from '../TypeRequest/onboardingTypes';
+import { CustomerFile, DocumentType } from '../TypeRequest/onboardingTypes';
 
 type RouteKey = keyof typeof MFI_ROUTES;
 
@@ -14,6 +14,9 @@ const SCREEN_ALIASES: Record<string, RouteKey> = {
   LOAN_CONFIRMATION: 'KFS',
   // The group screen needs the group's id, which the hub has from the customer file.
   GROUP: 'APPLICATION_HUB',
+  // After the sanction the app only shows the decision: payout and repayment have no API yet.
+  PRE_DISBURSEMENT: 'APPLICATION_STATUS',
+  LOAN_ACCOUNT: 'APPLICATION_STATUS',
 };
 
 /** Server screen name ("AADHAAR_KYC") to the app route; unknown names open the customer's file. */
@@ -22,8 +25,40 @@ export const routeForScreen = (screen: string | null | undefined): string => {
   return key && key in MFI_ROUTES ? MFI_ROUTES[key as RouteKey] : MFI_ROUTES.CUSTOMER_ONBOARDING;
 };
 
-/** Route to open after a save: the file's nextAction, or the customer's file when onboarding stopped. */
-export const nextRoute = (file: CustomerFile | null | undefined) => routeForScreen(file?.nextAction?.screen);
+export interface NavTarget {
+  route: string;
+  params?: object;
+}
+
+/** A server screen name to a route with the params that screen needs, taken from the open customer's file. */
+export const targetForScreen = (screen: string | null | undefined, file: CustomerFile | null | undefined): NavTarget => {
+  if (screen === 'CENTER') return { route: MFI_ROUTES.CENTERS, params: { pick: true } };
+  if (screen === 'GROUP') {
+    if (file?.group?.id) return { route: MFI_ROUTES.GROUP, params: { groupId: file.group.id } };
+    if (file?.center?.id) return { route: MFI_ROUTES.CENTER_DETAIL, params: { centerId: file.center.id } };
+  }
+  const route = routeForScreen(screen);
+  if (route === MFI_ROUTES.NEW_CUSTOMER) return { route, params: { edit: true } };
+  if (route === MFI_ROUTES.CUSTOMER_ONBOARDING && file) return { route, params: { customerId: file.customer.id } };
+  return { route };
+};
+
+/** The application went to credit (Submitted, Sanctioned, ...): income, form and documents can no longer change. A sent-back one is a Draft again. */
+export const applicationLocked = (file: CustomerFile | null | undefined) => !!file?.application && file.application.status !== 'Draft';
+
+/** The application left the agent: with the credit team, or decided. */
+export const withCreditTeam = (file: CustomerFile | null | undefined) => !!file?.decision || applicationLocked(file);
+
+/**
+ * Where to go after a save: the file's nextAction. A sent-back application opens its status first (credit's reason and what to
+ * fix), and with no next action the status or the customer's file says why.
+ */
+export const nextTarget = (file: CustomerFile | null | undefined): NavTarget => {
+  const screen = file?.nextAction?.screen;
+  const sentBack = file?.decision?.outcome === 'SENT_BACK' && screen === 'LOAN_CONFIRMATION';
+  if (sentBack || (!screen && withCreditTeam(file))) return { route: MFI_ROUTES.APPLICATION_STATUS };
+  return targetForScreen(screen, file);
+};
 
 /**
  * Where an error sends the agent back, or null to stay on the screen.
@@ -41,11 +76,18 @@ export const routeForError = (error: ApiError | null | undefined): string | null
   return null;
 };
 
+/** routeForError with the params the screen needs. */
+export const targetForError = (error: ApiError | null | undefined, file: CustomerFile | null | undefined): NavTarget | null => {
+  const route = routeForError(error);
+  if (!route) return null;
+  return error?.screen ? targetForScreen(error.screen, file) : route === MFI_ROUTES.NEW_CUSTOMER ? targetForScreen('NEW_CUSTOMER', file) : { route };
+};
+
 /** Wrong OTP: API 8 says OTP_INCORRECT, API 10 says OTP_INVALID. Show error.triesLeft or offer Resend. */
 export const isWrongOtp = (error: ApiError | null | undefined) => hasCode(error, 'OTP_INCORRECT', 'OTP_INVALID', 'OTP_EXPIRED');
 
 /** Image source for GET .../documents/:type/file (token required): <Image source={documentSource(id, 'voterFront')} />. */
-export const documentSource = (customerId: number, type: ViewableDocumentType) => ({
+export const documentSource = (customerId: number, type: DocumentType) => ({
   uri: buildUrl(ENDPOINTS.DOCUMENT_FILE(customerId, type)),
   headers: { Authorization: `Bearer ${getAuthToken() ?? ''}` },
 });

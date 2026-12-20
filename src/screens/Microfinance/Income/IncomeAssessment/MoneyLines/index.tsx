@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { AppText } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
+import { useKeyboard } from '../../../../../utils/provider/keyboardProvider';
+import { useFormField } from '../../../../../utils/provider/formFocusProvider';
 import { formatINR, formatNumber } from '../../../../../utils/format';
 import { LineDef, Values } from '../types';
 import { num } from '../utils';
@@ -21,6 +23,8 @@ const MoneyLine: React.FC<LineProps & { divider: boolean }> = ({ line, values, o
   const [focused, setFocused] = useState(false);
   const raw = values[line.key] ?? '';
   const editable = !line.readOnly && !!onChange;
+  const { notifyFocus } = useKeyboard();
+  const field = useFormField({ enabled: editable, filled: !!raw, focus: () => field.node.current?.focus() });
   // Group digits only when the field is at rest, so typing never moves the cursor.
   const shown = line.plain || focused || !raw ? raw : formatNumber(Number(raw));
   const unit = typeof line.unit === 'function' ? line.unit(values) : line.unit;
@@ -32,16 +36,23 @@ const MoneyLine: React.FC<LineProps & { divider: boolean }> = ({ line, values, o
         <View style={[s.box, focused && s.boxFocused, !!error && s.boxError, !editable && s.boxReadOnly]}>
           {line.plain ? null : <AppText style={s.prefix}>₹</AppText>}
           <TextInput
+            ref={field.node}
             value={shown}
             editable={editable}
             onChangeText={t => onChange?.(line.key, t.replace(line.plain ? /[^0-9.]/g : /\D/g, ''))}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true);
+              notifyFocus();
+            }}
             onBlur={() => setFocused(false)}
             keyboardType={line.plain ? 'decimal-pad' : 'number-pad'}
             placeholder="0"
             placeholderTextColor={themeColor.textSubtle}
             maxLength={9}
             selectTextOnFocus
+            onSubmitEditing={field.goNext}
+            returnKeyType={field.returnKeyType}
+            submitBehavior={field.returnKeyType === 'next' ? 'submit' : undefined}
             style={s.input}
           />
         </View>

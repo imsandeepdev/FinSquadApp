@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { AppIcon, AppText, Card } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { formatINR } from '../../../../../utils/format';
-import { schemeClosed } from '../../../../../reduxSaga/Helper/loanHelper';
-import { Scheme } from '../../../../../reduxSaga/TypeRequest/loanTypes';
+import { schemeClosed } from '../../../../../reduxSaga/Helper/loan/loanHelper';
+import { Scheme } from '../../../../../reduxSaga/TypeRequest/loan';
 import { SCHEME_ICON } from '../const';
 import { getStyles } from './styles';
 

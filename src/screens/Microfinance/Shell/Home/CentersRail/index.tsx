@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { AppIcon, AppText, PressableScale, StatusChip } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import SectionHead from '../SectionHead';
-import { Center } from '../../../../../reduxSaga/TypeRequest/centerTypes';
+import { Center } from '../../../../../reduxSaga/TypeRequest/center/centerTypes';
 import { meetingText } from '../view';
 import { getStyles } from './styles';
 

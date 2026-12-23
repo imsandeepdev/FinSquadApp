@@ -1,15 +1,15 @@
 /** Unit tests for the API layer's helpers, the income form mapper and the loan slice's stale-data rules. */
 import { MFI_ROUTES as R } from '../src/utils/const';
-import { apiDateToDate, errorFromResponse, errorList, fromApiDate, isSessionError, toApiDate } from '../src/reduxSaga/Helper/apiHelper';
-import { documentLine, fileProblem, formatsLine, missingDocuments } from '../src/reduxSaga/Helper/documentHelper';
-import { fieldRules, visibleBody } from '../src/reduxSaga/Helper/fieldHelper';
-import { frequencyFixed, meetingLine, memberProblems, openChecks, waitingOnBranchManager } from '../src/reduxSaga/Helper/groupHelper';
+import { apiDateToDate, errorFromResponse, errorList, fromApiDate, isSessionError, toApiDate } from '../src/reduxSaga/Helper/common/apiHelper';
+import { documentLine, fileProblem, formatsLine, missingDocuments } from '../src/reduxSaga/Helper/common/documentHelper';
+import { fieldRules, visibleBody } from '../src/reduxSaga/Helper/common/fieldHelper';
+import { frequencyFixed, meetingLine, memberProblems, openChecks, waitingOnBranchManager } from '../src/reduxSaga/Helper/group/groupHelper';
 import {
   allLoanConsents, amountProblem, eligibleSchemes, failedIncomeRules, incomeRefused, insurancePremium, missingLoanConsents, padSignature, relationLabel, schemeClosed,
-} from '../src/reduxSaga/Helper/loanHelper';
-import { creditCheckDone, creditCheckFailed, nextTarget, pinProblem, routeForError, routeForScreen } from '../src/reduxSaga/Helper/onboardingHelper';
-import loan, { loanActions } from '../src/reduxSaga/Slice/loanSlice';
-import { onboardingActions } from '../src/reduxSaga/Slice/onboardingSlice';
+} from '../src/reduxSaga/Helper/loan/loanHelper';
+import { creditCheckDone, creditCheckFailed, nextTarget, pinProblem, routeForError, routeForScreen } from '../src/reduxSaga/Helper/onboarding/onboardingHelper';
+import loan, { loanActions } from '../src/reduxSaga/Slice/loan/loanSlice';
+import { onboardingActions } from '../src/reduxSaga/Slice/onboarding/onboardingSlice';
 import { fromIncomeAssessment, incomeFieldErrors, linesOf, toIncomeBody } from '../src/screens/Microfinance/Income/IncomeAssessment/api';
 import { INCOME_LOOKUPS, SCENARIOS } from '../src/screens/Microfinance/Income/IncomeAssessment/const';
 import { activityTotals } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';

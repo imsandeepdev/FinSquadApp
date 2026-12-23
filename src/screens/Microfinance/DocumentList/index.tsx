@@ -4,11 +4,11 @@ import { AppButton, DocUploadSheet, SectionCard, StatusChip } from '../../../com
 import { StatusChipProps } from '../../../components/StatusChip';
 import { getLocation } from '../../../utils/location';
 import { useToast } from '../../../utils/provider/toastProvider';
-import { documentGiven, documentLine, fileProblem } from '../../../reduxSaga/Helper/documentHelper';
-import { documentSource, toUploadFile } from '../../../reduxSaga/Helper/onboardingHelper';
-import { onboardingRequests } from '../../../reduxSaga/Slice/onboardingSlice';
-import { ApiError } from '../../../reduxSaga/TypeRequest';
-import { CustomerDocument, CustomerFile, DocumentStatus, DocumentType } from '../../../reduxSaga/TypeRequest/onboardingTypes';
+import { documentGiven, documentLine, fileProblem } from '../../../reduxSaga/Helper/common/documentHelper';
+import { documentSource, toUploadFile } from '../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { onboardingRequests } from '../../../reduxSaga/Slice/onboarding/onboardingSlice';
+import { ApiError } from '../../../reduxSaga/TypeRequest/common/apiTypes';
+import { CustomerDocument, CustomerFile, DocumentStatus, DocumentType } from '../../../reduxSaga/TypeRequest/onboarding';
 import { useApiError, useOnboarding } from '../Onboarding/useOnboarding';
 import DocRow from './DocRow';
 import { CATEGORY_ICON } from './const';

@@ -6,9 +6,9 @@ import {
 } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { hasMoreCustomers } from '../../../../reduxSaga/Helper/customersHelper';
-import { callState } from '../../../../reduxSaga/Slice/apiStatus';
-import { customersRequests } from '../../../../reduxSaga/Slice/customersSlice';
+import { hasMoreCustomers } from '../../../../reduxSaga/Helper/customers/customersHelper';
+import { callState } from '../../../../reduxSaga/Slice/common/apiStatus';
+import { customersRequests } from '../../../../reduxSaga/Slice/customers/customersSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { toChip } from '../chip';
 import { useOpenCustomer } from '../useOpenCustomer';

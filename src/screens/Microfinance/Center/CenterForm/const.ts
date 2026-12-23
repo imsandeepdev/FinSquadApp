@@ -1,4 +1,4 @@
-import { LoanFrequency } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { LoanFrequency } from '../../../../reduxSaga/TypeRequest/loan';
 
 export interface CenterFormValues {
   name: string;

@@ -5,7 +5,7 @@ import { formatINR, formatMoney } from '../../../../../utils/format';
 import { DURATION, enterFrom, timing } from '../../../../../utils/motion';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import SectionHead from '../SectionHead';
-import { Collections } from '../../../../../reduxSaga/TypeRequest/collectTypes';
+import { Collections } from '../../../../../reduxSaga/TypeRequest/collect';
 import { weekAhead } from '../view';
 import { styles, TRACK } from './styles';
 

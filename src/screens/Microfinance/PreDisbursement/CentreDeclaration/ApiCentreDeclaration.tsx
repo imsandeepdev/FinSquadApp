@@ -6,11 +6,11 @@ import {
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { WITNESS_LABELS, padSignature } from '../../../../reduxSaga/Helper/loanHelper';
-import { payoutRequests } from '../../../../reduxSaga/Slice/payoutSlice';
-import { PadSignature } from '../../../../reduxSaga/TypeRequest/loanTypes';
-import { Language } from '../../../../reduxSaga/TypeRequest/payoutTypes';
+import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { WITNESS_LABELS, padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
+import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
+import { PadSignature } from '../../../../reduxSaga/TypeRequest/loan';
+import { Language } from '../../../../reduxSaga/TypeRequest/payout';
 import { STEP, TOTAL_STAGES, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { usePayoutApi } from '../../useStageApi';

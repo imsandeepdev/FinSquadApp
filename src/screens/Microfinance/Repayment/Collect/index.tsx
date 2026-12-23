@@ -5,9 +5,9 @@ import { AppIcon, AppText, Callout, Card, ChipGroup, EmptyState, Eyebrow, MeterB
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatMoney } from '../../../../utils/format';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { fromApiDate } from '../../../../reduxSaga/Helper/apiHelper';
-import { collectRequests } from '../../../../reduxSaga/Slice/collectSlice';
-import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collectTypes';
+import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
+import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collect';
 import CallButton from '../../CallButton';
 import { useCollectApi } from '../../useStageApi';
 import { EMPTY, VIEWS, byCenter } from './const';

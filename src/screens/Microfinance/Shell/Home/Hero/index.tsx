@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { AppIcon, AppText, Avatar, StatusChip } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../../utils/provider/toastProvider';
-import { AgentUser } from '../../../../../reduxSaga/TypeRequest/authTypes';
+import { AgentUser } from '../../../../../reduxSaga/TypeRequest/auth/authTypes';
 import { AttentionItem } from '../const';
 import { longDate } from '../view';
 import { getStyles } from './styles';

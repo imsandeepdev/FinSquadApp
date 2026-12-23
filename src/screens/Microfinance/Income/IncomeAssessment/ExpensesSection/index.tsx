@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Card, KeyValueList, SectionCard } from '../../../../../components';
 import { formatINR } from '../../../../../utils/format';
 import { responsiveSize as rs } from '../../../../../res';
-import { IncomeLookups } from '../../../../../reduxSaga/TypeRequest/masterTypes';
+import { IncomeLookups } from '../../../../../reduxSaga/TypeRequest/master/masterTypes';
 import { codeLines, linesOf } from '../api';
 import { CATEGORIES } from '../const';
 import { Activity, Values } from '../types';

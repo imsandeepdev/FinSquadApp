@@ -3,10 +3,10 @@
  * Business lines keep the form's own keys ("kharif", "dailySales"); the server takes lookup codes, a period and timesPerYear.
  * Other income, household expenses and the business details are lookup codes already.
  */
-import { FieldRules, visibleBody } from '../../../../reduxSaga/Helper/fieldHelper';
-import { relationLabel as codeLabel } from '../../../../reduxSaga/Helper/loanHelper';
-import { IncomeLookups, LookupOption } from '../../../../reduxSaga/TypeRequest/masterTypes';
-import { BureauSummary, IncomeActivity, IncomeAssessment, IncomeBody, IncomeCategory, IncomeLine, IncomePeriod, IncomeResult } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { FieldRules, visibleBody } from '../../../../reduxSaga/Helper/common/fieldHelper';
+import { relationLabel as codeLabel } from '../../../../reduxSaga/Helper/loan/loanHelper';
+import { IncomeLookups, LookupOption } from '../../../../reduxSaga/TypeRequest/master/masterTypes';
+import { BureauSummary, IncomeActivity, IncomeAssessment, IncomeBody, IncomeCategory, IncomeLine, IncomePeriod, IncomeResult } from '../../../../reduxSaga/TypeRequest/loan';
 import { BLANK_DETAILS, CATEGORIES } from './const';
 import { Activity, Assessment, BureauRow, Category, DetailKey, LineDef, Values } from './types';
 import { activeMonths, activityTotals, num } from './utils';

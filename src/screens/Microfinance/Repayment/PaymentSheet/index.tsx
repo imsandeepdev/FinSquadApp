@@ -3,10 +3,10 @@ import { View } from 'react-native';
 import { AppButton, AppIcon, AppText, AppTextInput, BottomSheet, ChipGroup, DenominationCounts, DenominationGrid, SegmentedControl, denominationTotal } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { cleanAmount, formatMoney, paise } from '../../../../utils/format';
-import { isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { NOTHING_SAVED, denominationsBody } from '../../../../reduxSaga/Helper/collectHelper';
-import { collectRequests } from '../../../../reduxSaga/Slice/collectSlice';
-import { LoanAccount, LoanReceipt, PayModeCode } from '../../../../reduxSaga/TypeRequest/collectTypes';
+import { isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { NOTHING_SAVED, denominationsBody } from '../../../../reduxSaga/Helper/collect/collectHelper';
+import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
+import { LoanAccount, LoanReceipt, PayModeCode } from '../../../../reduxSaga/TypeRequest/collect';
 import { useCollectApi } from '../../useStageApi';
 import { getStyles } from '../CollectPayment/styles';
 

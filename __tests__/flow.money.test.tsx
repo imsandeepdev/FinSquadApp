@@ -7,12 +7,12 @@ import { App, fake, launch, settle, sign } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { AppDropdown, DenominationGrid } from '../src/components';
-import { authRequests } from '../src/reduxSaga/Slice/authSlice';
-import { collectRequests } from '../src/reduxSaga/Slice/collectSlice';
-import { payoutRequests } from '../src/reduxSaga/Slice/payoutSlice';
+import { authRequests } from '../src/reduxSaga/Slice/auth/authSlice';
+import { collectRequests } from '../src/reduxSaga/Slice/collect/collectSlice';
+import { payoutRequests } from '../src/reduxSaga/Slice/payout/payoutSlice';
 import { store } from '../src/reduxSaga/Store';
 import { keepPending, loadPending } from '../src/reduxSaga/Config';
-import { pendingDepositKey, pendingPaymentKey } from '../src/reduxSaga/Helper/collectHelper';
+import { pendingDepositKey, pendingPaymentKey } from '../src/reduxSaga/Helper/collect/collectHelper';
 
 jest.useFakeTimers();
 

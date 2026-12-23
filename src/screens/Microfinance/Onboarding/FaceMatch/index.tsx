@@ -8,8 +8,8 @@ import { AnimatedNumber, AppButton, AppIcon, AppText, Reveal, ScreenLayout, Stat
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { responsiveSize as rs } from '../../../../res';
-import { livePhotoNeedsRetake, toUploadFile } from '../../../../reduxSaga/Helper/onboardingHelper';
-import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
+import { livePhotoNeedsRetake, toUploadFile } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import FacePhoto from '../FacePhoto';
 import FileGate from '../FileGate';
 import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';

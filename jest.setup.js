@@ -55,7 +55,10 @@ const mockSvgViewModule = () => ({
   default: { toDataURL: (_handle, _options, callback) => callback(`iVBORw0KGgo${'A'.repeat(400)}`) },
 });
 jest.mock('./node_modules/react-native-svg/src/fabric/NativeSvgViewModule', () => mockSvgViewModule());
-jest.mock('./node_modules/react-native-svg/lib/commonjs/fabric/NativeSvgViewModule', () => mockSvgViewModule());
+jest.mock('./node_modules/react-native-svg/lib/commonjs/fabric/NativeSvgViewModule.js', () => mockSvgViewModule());
+
+// The dialer, browser and SMS links: the real Linking answers a promise, the jest one does not.
+jest.spyOn(require('react-native').Linking, 'openURL').mockImplementation(async () => true);
 
 // Notifications: without a Firebase config the real package throws here too; the push tests give it one.
 jest.mock('@react-native-firebase/messaging', () => ({

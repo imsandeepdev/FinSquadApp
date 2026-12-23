@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { AppButton, BottomSheet, Card, ChipGroup, Field, InfoNote, ListRow, StatusChip } from '../../../../../components';
 import { formatINR } from '../../../../../utils/format';
-import { LookupOption } from '../../../../../reduxSaga/TypeRequest/masterTypes';
+import { LookupOption } from '../../../../../reduxSaga/TypeRequest/master/masterTypes';
 import { CATEGORIES, CATEGORY_ORDER, MAX_ACTIVITIES } from '../const';
 import { Activity, Category } from '../types';
 import { activityTotals } from '../utils';

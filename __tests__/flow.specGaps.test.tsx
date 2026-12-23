@@ -8,7 +8,7 @@ import { App, fake, launch, settle } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { AppTextInput } from '../src/components';
 import { isDrawn } from '../src/components/SignaturePad';
-import { passwordProblem } from '../src/reduxSaga/Helper/authHelper';
+import { passwordProblem } from '../src/reduxSaga/Helper/auth/authHelper';
 import { keepPending, loadPending } from '../src/reduxSaga/Config';
 import { spotIfKnown } from '../src/utils/location';
 import { activityTotals } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';

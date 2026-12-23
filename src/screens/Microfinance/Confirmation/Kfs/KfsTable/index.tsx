@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppDropdown, AppText, Callout, KeyValueList, SectionCard, StatusChip, Toggle } from '../../../../../components';
 import { responsiveSize as rs } from '../../../../../res';
-import { ConfirmationView } from '../../../../../reduxSaga/TypeRequest/loanTypes';
+import { ConfirmationView } from '../../../../../reduxSaga/TypeRequest/loan';
 import ScheduleSheet from '../../../Application/ScheduleSheet';
 
 interface Props {

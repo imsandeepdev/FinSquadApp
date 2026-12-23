@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AnimatedNumber, AppText, Card, RingProgress } from '../../../../../components';
 import { formatINR, formatMoney } from '../../../../../utils/format';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { Collections } from '../../../../../reduxSaga/TypeRequest/collectTypes';
+import { Collections } from '../../../../../reduxSaga/TypeRequest/collect';
 import { getStyles } from './styles';
 
 interface Props {

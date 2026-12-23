@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppButton, BottomSheet, Card, ListRow, StatusChip } from '../../../../../components';
-import { GroupMember, MemberCheck } from '../../../../../reduxSaga/TypeRequest/groupTypes';
+import { GroupMember, MemberCheck } from '../../../../../reduxSaga/TypeRequest/group/groupTypes';
 
 const STATUS: Record<MemberCheck['status'], { label: string; tone: 'success' | 'warning' | 'neutral'; icon: 'check' | 'alert' | 'clock' }> = {
   passed: { label: 'Done', tone: 'success', icon: 'check' },

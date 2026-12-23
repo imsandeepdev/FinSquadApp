@@ -1,6 +1,6 @@
 import { ICONS, IconName } from '../../../components/AppIcon/icons';
 import { StatusChipProps } from '../../../components/StatusChip';
-import { CustomerChip } from '../../../reduxSaga/TypeRequest/customersTypes';
+import { CustomerChip } from '../../../reduxSaga/TypeRequest/customers/customersTypes';
 
 const TONES = ['success', 'warning', 'danger', 'info', 'neutral', 'brand'];
 

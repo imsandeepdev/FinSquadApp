@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useToast } from '../../../utils/provider/toastProvider';
-import { targetForCustomer } from '../../../reduxSaga/Helper/customersHelper';
-import { onboardingRequests } from '../../../reduxSaga/Slice/onboardingSlice';
+import { targetForCustomer } from '../../../reduxSaga/Helper/customers/customersHelper';
+import { onboardingRequests } from '../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { useAppDispatch } from '../../../reduxSaga/Store';
-import { CustomerListItem } from '../../../reduxSaga/TypeRequest/customersTypes';
+import { CustomerListItem } from '../../../reduxSaga/TypeRequest/customers/customersTypes';
 
 /** Tapping a customer card: loads the customer's file, then opens the screen the server names for it. `opening` is the one being loaded. */
 export const useOpenCustomer = () => {

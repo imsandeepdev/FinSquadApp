@@ -1,10 +1,10 @@
 import React, { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppText, ListRow, SectionCard, StatusChip } from '../../../../components';
-import { fromApiDate } from '../../../../reduxSaga/Helper/apiHelper';
+import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { formatMoney } from '../../../../utils/format';
-import { payoutRequests } from '../../../../reduxSaga/Slice/payoutSlice';
-import { CustomerLoan, CustomerLoanStatus } from '../../../../reduxSaga/TypeRequest/payoutTypes';
+import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
+import { CustomerLoan, CustomerLoanStatus } from '../../../../reduxSaga/TypeRequest/payout';
 import { responsiveSize as rs } from '../../../../res';
 import { usePayoutApi } from '../../useStageApi';
 

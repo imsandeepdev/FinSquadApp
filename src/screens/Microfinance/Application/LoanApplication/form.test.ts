@@ -1,4 +1,4 @@
-import { ApplicationView, Scheme } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { ApplicationView, Scheme } from '../../../../reduxSaga/TypeRequest/loan';
 import { allowedFrequencies, applicationBody, initialForm, loanAsks, partBlockers, partOfField } from './form';
 import { LoanForm } from './types';
 

@@ -8,7 +8,7 @@ import { MFI_ROUTES, NAVIGATE_NAME } from '../../../../utils/const';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { useDialog } from '../../../../utils/provider/dialogProvider';
-import { authRequests } from '../../../../reduxSaga/Slice/authSlice';
+import { authRequests } from '../../../../reduxSaga/Slice/auth/authSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { styles } from './styles';
 

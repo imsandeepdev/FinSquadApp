@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppButton, AppText, AppTextInput, BottomSheet, Callout, SegmentedControl } from '../../../../../components';
 import { useToast } from '../../../../../utils/provider/toastProvider';
-import { isSessionError } from '../../../../../reduxSaga/Helper/apiHelper';
-import { bankErrors } from '../../../../../reduxSaga/Helper/payoutHelper';
-import { payoutRequests } from '../../../../../reduxSaga/Slice/payoutSlice';
-import { BankAccount, BankAccountBody } from '../../../../../reduxSaga/TypeRequest/payoutTypes';
+import { isSessionError } from '../../../../../reduxSaga/Helper/common/apiHelper';
+import { bankErrors } from '../../../../../reduxSaga/Helper/payout/payoutHelper';
+import { payoutRequests } from '../../../../../reduxSaga/Slice/payout/payoutSlice';
+import { BankAccount, BankAccountBody } from '../../../../../reduxSaga/TypeRequest/payout';
 import { usePayoutApi } from '../../../useStageApi';
 import { responsiveSize as rs } from '../../../../../res';
 

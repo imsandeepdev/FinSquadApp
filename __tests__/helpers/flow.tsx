@@ -29,9 +29,9 @@ import Splash from '../../src/screens/Splash';
 import Login from '../../src/screens/Login';
 import { MFI_ROUTES } from '../../src/utils/const';
 import { saveAuthToken } from '../../src/reduxSaga/Config';
-import { authActions, sessionCleared } from '../../src/reduxSaga/Slice/authSlice';
-import { masterActions } from '../../src/reduxSaga/Slice/masterSlice';
-import { onboardingActions } from '../../src/reduxSaga/Slice/onboardingSlice';
+import { authActions, sessionCleared } from '../../src/reduxSaga/Slice/auth/authSlice';
+import { masterActions } from '../../src/reduxSaga/Slice/master/masterSlice';
+import { onboardingActions } from '../../src/reduxSaga/Slice/onboarding/onboardingSlice';
 import { store } from '../../src/reduxSaga/Store';
 import * as fake from './fakeApi';
 

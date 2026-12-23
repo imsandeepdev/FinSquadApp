@@ -1,5 +1,5 @@
 import { formatINR } from '../../../../utils/format';
-import { IncomeLookups } from '../../../../reduxSaga/TypeRequest/masterTypes';
+import { IncomeLookups } from '../../../../reduxSaga/TypeRequest/master/masterTypes';
 import { PEOPLE } from '../../mock';
 import { Activity, BureauRow, Category, CategoryConfig, DetailKey, Details, Draft, LineDef, Scenario, ScenarioSeed, Section } from './types';
 

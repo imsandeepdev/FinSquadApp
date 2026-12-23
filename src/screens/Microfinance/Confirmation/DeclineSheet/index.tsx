@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { AppButton, AppText, AppTextInput, BottomSheet, ChipGroup } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { responsiveSize as rs } from '../../../../res';
-import { DeclineReason } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { DeclineReason } from '../../../../reduxSaga/TypeRequest/loan';
 
 interface Props {
   visible: boolean;

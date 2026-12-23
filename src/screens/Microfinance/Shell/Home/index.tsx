@@ -4,9 +4,9 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { Callout, ScreenLayout } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { isNetworkError } from '../../../../reduxSaga/Helper/apiHelper';
-import { callState } from '../../../../reduxSaga/Slice/apiStatus';
-import { homeRequests } from '../../../../reduxSaga/Slice/homeSlice';
+import { isNetworkError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { callState } from '../../../../reduxSaga/Slice/common/apiStatus';
+import { homeRequests } from '../../../../reduxSaga/Slice/home/homeSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { TABS, goToTab } from '../../const';
 import { useOpenCustomer } from '../useOpenCustomer';

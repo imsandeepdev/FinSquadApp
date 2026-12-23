@@ -8,9 +8,9 @@ import {
 import { formatDate, parseDate } from '../../../../components/AppDatePicker';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { getLocation } from '../../../../utils/location';
-import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
-import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
+import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { TIMES } from '../../Center/CenterForm/const';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';

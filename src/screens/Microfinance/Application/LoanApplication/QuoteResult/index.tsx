@@ -1,7 +1,7 @@
 import React from 'react';
 import { AppButton, AppText, Callout, KeyValueList, SectionCard } from '../../../../../components';
 import { formatINR } from '../../../../../utils/format';
-import { ApplicationFlag, LoanQuote } from '../../../../../reduxSaga/TypeRequest/loanTypes';
+import { ApplicationFlag, LoanQuote } from '../../../../../reduxSaga/TypeRequest/loan';
 
 interface Props {
   quote: LoanQuote;

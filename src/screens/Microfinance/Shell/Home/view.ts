@@ -2,10 +2,10 @@ import { IconName } from '../../../../components';
 import { ToneName } from '../../../../res/colors/theme.types';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR, formatMoney } from '../../../../utils/format';
-import { HomeParts } from '../../../../reduxSaga/Slice/homeSlice';
-import { Center } from '../../../../reduxSaga/TypeRequest/centerTypes';
-import { Collections } from '../../../../reduxSaga/TypeRequest/collectTypes';
-import { CustomerListItem } from '../../../../reduxSaga/TypeRequest/customersTypes';
+import { HomeParts } from '../../../../reduxSaga/Slice/home/homeSlice';
+import { Center } from '../../../../reduxSaga/TypeRequest/center/centerTypes';
+import { Collections } from '../../../../reduxSaga/TypeRequest/collect';
+import { CustomerListItem } from '../../../../reduxSaga/TypeRequest/customers/customersTypes';
 import { AttentionItem, Target } from './const';
 import { STEP, TABS } from '../../const';
 

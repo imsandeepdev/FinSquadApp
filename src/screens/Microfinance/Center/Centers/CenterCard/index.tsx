@@ -2,9 +2,9 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppIcon, AppText, Card, StatusChip } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { frequencyLabel, meetingLine } from '../../../../../reduxSaga/Helper/groupHelper';
-import { Center } from '../../../../../reduxSaga/TypeRequest/centerTypes';
-import { LoanFrequency } from '../../../../../reduxSaga/TypeRequest/loanTypes';
+import { frequencyLabel, meetingLine } from '../../../../../reduxSaga/Helper/group/groupHelper';
+import { Center } from '../../../../../reduxSaga/TypeRequest/center/centerTypes';
+import { LoanFrequency } from '../../../../../reduxSaga/TypeRequest/loan';
 import { getStyles } from './styles';
 
 const STATUS = {

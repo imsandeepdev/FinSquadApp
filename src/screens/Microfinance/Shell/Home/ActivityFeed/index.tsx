@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { AppText, ListCard } from '../../../../../components';
-import { CustomerListItem } from '../../../../../reduxSaga/TypeRequest/customersTypes';
+import { CustomerListItem } from '../../../../../reduxSaga/TypeRequest/customers/customersTypes';
 import { toChip } from '../../chip';
 import SectionHead from '../SectionHead';
 import { styles } from './styles';

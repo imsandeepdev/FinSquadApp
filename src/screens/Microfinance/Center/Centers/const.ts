@@ -1,4 +1,4 @@
-import { Center, CenterStatus } from '../../../../reduxSaga/TypeRequest/centerTypes';
+import { Center, CenterStatus } from '../../../../reduxSaga/TypeRequest/center/centerTypes';
 
 export type CenterFilter = 'all' | 'today' | CenterStatus;
 

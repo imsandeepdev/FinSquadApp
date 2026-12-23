@@ -5,9 +5,9 @@ import {
 } from '../../../../components';
 import { SignatureResult } from '../../../../components/SignatureSheet';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
-import { GroupMember } from '../../../../reduxSaga/TypeRequest/groupTypes';
-import { WITNESS_LABELS, padSignature } from '../../../../reduxSaga/Helper/loanHelper';
+import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
+import { GroupMember } from '../../../../reduxSaga/TypeRequest/group/groupTypes';
+import { WITNESS_LABELS, padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError } from '../../Onboarding/useOnboarding';

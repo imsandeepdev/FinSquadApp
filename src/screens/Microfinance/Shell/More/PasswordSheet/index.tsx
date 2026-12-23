@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { AppButton, AppTextInput, BottomSheet, Callout } from '../../../../../components';
 import { useToast } from '../../../../../utils/provider/toastProvider';
-import { isSessionError } from '../../../../../reduxSaga/Helper/apiHelper';
-import { MIN_PASSWORD, passwordProblem } from '../../../../../reduxSaga/Helper/authHelper';
-import { callState } from '../../../../../reduxSaga/Slice/apiStatus';
-import { authRequests } from '../../../../../reduxSaga/Slice/authSlice';
+import { isSessionError } from '../../../../../reduxSaga/Helper/common/apiHelper';
+import { MIN_PASSWORD, passwordProblem } from '../../../../../reduxSaga/Helper/auth/authHelper';
+import { callState } from '../../../../../reduxSaga/Slice/common/apiStatus';
+import { authRequests } from '../../../../../reduxSaga/Slice/auth/authSlice';
 import { useAppDispatch, useAppSelector } from '../../../../../reduxSaga/Store';
 
 /** Change password with the login token: this phone stays logged in, the agent's other phones are logged out. */

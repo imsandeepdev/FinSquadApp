@@ -4,9 +4,9 @@ import {
   ActionBar, ActionBarAction, AppButton, AppText, Avatar, Callout, Card, InfoNote, NextStepCard, ScreenLayout, StatusChip,
 } from '../../../../components';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { fromApiDate } from '../../../../reduxSaga/Helper/apiHelper';
-import { agreementPending } from '../../../../reduxSaga/Helper/payoutHelper';
-import { payoutRequests } from '../../../../reduxSaga/Slice/payoutSlice';
+import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { agreementPending } from '../../../../reduxSaga/Helper/payout/payoutHelper';
+import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
 import { responsiveSize as rs } from '../../../../res';
 import { STEP, TOTAL_STAGES, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';

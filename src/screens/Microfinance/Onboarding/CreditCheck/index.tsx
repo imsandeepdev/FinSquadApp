@@ -5,8 +5,8 @@ import {
   ActionBar, AppIcon, AppText, Callout, Card, Gauge, Reveal, ScreenLayout, SectionCard, SkeletonList, StatusChip,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { creditCheckDone, creditCheckFailed, routeForError } from '../../../../reduxSaga/Helper/onboardingHelper';
-import { onboardingRequests } from '../../../../reduxSaga/Slice/onboardingSlice';
+import { creditCheckDone, creditCheckFailed, routeForError } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { TABS, goToTab } from '../../const';
 import { stepSubtitle } from '../const';
 import FileGate from '../FileGate';

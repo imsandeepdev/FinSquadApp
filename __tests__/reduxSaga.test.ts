@@ -1,15 +1,15 @@
 import { BASE_URL, getAuthToken, loadAuthToken, saveAuthToken } from '../src/reduxSaga/Config';
-import { loginErrorText, roleFromUser } from '../src/reduxSaga/Helper/authHelper';
-import { consentsToSend, toDropdownOptions } from '../src/reduxSaga/Helper/masterHelper';
-import { isWrongOtp, routeForError, routeForScreen, toUploadFile } from '../src/reduxSaga/Helper/onboardingHelper';
-import { apiRequest } from '../src/reduxSaga/Request';
-import { authRequests, sessionCleared } from '../src/reduxSaga/Slice/authSlice';
-import { customersRequests } from '../src/reduxSaga/Slice/customersSlice';
-import { masterRequests } from '../src/reduxSaga/Slice/masterSlice';
-import { onboardingRequests } from '../src/reduxSaga/Slice/onboardingSlice';
+import { loginErrorText, roleFromUser } from '../src/reduxSaga/Helper/auth/authHelper';
+import { consentsToSend, toDropdownOptions } from '../src/reduxSaga/Helper/master/masterHelper';
+import { isWrongOtp, routeForError, routeForScreen, toUploadFile } from '../src/reduxSaga/Helper/onboarding/onboardingHelper';
+import { apiRequest } from '../src/reduxSaga/Request/common/apiRequest';
+import { authRequests, sessionCleared } from '../src/reduxSaga/Slice/auth/authSlice';
+import { customersRequests } from '../src/reduxSaga/Slice/customers/customersSlice';
+import { masterRequests } from '../src/reduxSaga/Slice/master/masterSlice';
+import { onboardingRequests } from '../src/reduxSaga/Slice/onboarding/onboardingSlice';
 import { store } from '../src/reduxSaga/Store';
-import { ApiError } from '../src/reduxSaga/TypeRequest';
-import { CustomerFile } from '../src/reduxSaga/TypeRequest/onboardingTypes';
+import { ApiError } from '../src/reduxSaga/TypeRequest/common/apiTypes';
+import { CustomerFile } from '../src/reduxSaga/TypeRequest/onboarding';
 
 // ---------- fake server ----------
 type Handler = (init: RequestInit) => [number, unknown];

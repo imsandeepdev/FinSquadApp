@@ -5,7 +5,7 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { Platform, PermissionsAndroid } from 'react-native';
 import { fake, launch, settle } from './helpers/flow';
-import { authRequests } from '../src/reduxSaga/Slice/authSlice';
+import { authRequests } from '../src/reduxSaga/Slice/auth/authSlice';
 import { store } from '../src/reduxSaga/Store';
 
 jest.useFakeTimers();
@@ -79,7 +79,7 @@ test('no token, no Firebase config or a refused call: the login works the same, 
 test('a new token from the phone is sent while logged in, and not after the logout', async () => {
   withConfig();
   let fresh!: typeof import('../src/reduxSaga/Store');
-  let slice!: typeof import('../src/reduxSaga/Slice/authSlice');
+  let slice!: typeof import('../src/reduxSaga/Slice/auth/authSlice');
   let changed!: (token: string) => void;
   jest.isolateModules(() => {
     const api = require('@react-native-firebase/messaging');
@@ -88,7 +88,7 @@ test('a new token from the phone is sent while logged in, and not after the logo
       changed = listener;
       return () => undefined;
     });
-    slice = require('../src/reduxSaga/Slice/authSlice');
+    slice = require('../src/reduxSaga/Slice/auth/authSlice');
     fresh = require('../src/reduxSaga/Store');
   });
   fake.reset();

@@ -4,11 +4,11 @@ import { AppButton, AppIcon, AppText, BottomSheet, Callout, ListRow, SearchBar, 
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../../utils/provider/toastProvider';
 import { formatINR } from '../../../../../utils/format';
-import { isSessionError } from '../../../../../reduxSaga/Helper/apiHelper';
-import { memberProblems } from '../../../../../reduxSaga/Helper/groupHelper';
-import { groupRequests } from '../../../../../reduxSaga/Slice/groupSlice';
-import { ApiError } from '../../../../../reduxSaga/TypeRequest';
-import { Candidate, Group } from '../../../../../reduxSaga/TypeRequest/groupTypes';
+import { isSessionError } from '../../../../../reduxSaga/Helper/common/apiHelper';
+import { memberProblems } from '../../../../../reduxSaga/Helper/group/groupHelper';
+import { groupRequests } from '../../../../../reduxSaga/Slice/group/groupSlice';
+import { ApiError } from '../../../../../reduxSaga/TypeRequest/common/apiTypes';
+import { Candidate, Group } from '../../../../../reduxSaga/TypeRequest/group/groupTypes';
 import { useGroupApi } from '../../../useStageApi';
 import { styles } from './styles';
 

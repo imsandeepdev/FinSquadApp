@@ -4,11 +4,11 @@ import { ActionBar, AppTextInput, NextStepCard, ScreenLayout } from '../../../..
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { isSessionError } from '../../../../reduxSaga/Helper/apiHelper';
-import { meetingLine } from '../../../../reduxSaga/Helper/groupHelper';
-import { groupRequests } from '../../../../reduxSaga/Slice/groupSlice';
+import { isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { meetingLine } from '../../../../reduxSaga/Helper/group/groupHelper';
+import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
-import { ApiError } from '../../../../reduxSaga/TypeRequest';
+import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { stageProps, STEP } from '../../const';
 import { useApiError } from '../../Onboarding/useOnboarding';
 import { useGroupApi } from '../../useStageApi';

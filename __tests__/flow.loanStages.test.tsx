@@ -6,8 +6,8 @@ import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle, sign } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { AppDatePicker, AppDropdown } from '../src/components';
-import { loanRequests } from '../src/reduxSaga/Slice/loanSlice';
-import { onboardingRequests } from '../src/reduxSaga/Slice/onboardingSlice';
+import { loanRequests } from '../src/reduxSaga/Slice/loan/loanSlice';
+import { onboardingRequests } from '../src/reduxSaga/Slice/onboarding/onboardingSlice';
 import { store } from '../src/reduxSaga/Store';
 
 jest.useFakeTimers();

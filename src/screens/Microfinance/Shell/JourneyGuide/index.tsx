@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { AnimatedNumber, AppText, Card, Eyebrow, ScreenLayout, StatusChip } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { STAGES, goToTab } from '../../const';
-import { homeRequests } from '../../../../reduxSaga/Slice/homeSlice';
+import { homeRequests } from '../../../../reduxSaga/Slice/home/homeSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { Target } from '../Home/const';
 import { STAGE_TARGETS, stageCounts } from '../Home/view';

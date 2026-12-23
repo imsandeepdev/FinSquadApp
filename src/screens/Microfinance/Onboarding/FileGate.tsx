@@ -2,8 +2,8 @@ import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { AppButton, Callout, EmptyState, ScreenLayout, SkeletonList } from '../../../components';
 import { TABS, goToTab } from '../const';
-import { isNetworkError } from '../../../reduxSaga/Helper/apiHelper';
-import { ApiError } from '../../../reduxSaga/TypeRequest';
+import { isNetworkError } from '../../../reduxSaga/Helper/common/apiHelper';
+import { ApiError } from '../../../reduxSaga/TypeRequest/common/apiTypes';
 
 interface Props {
   title: string;

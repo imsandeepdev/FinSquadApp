@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Column, DataTable, SectionCard, StatusChip } from '../../../../../components';
 import { formatNumber } from '../../../../../utils/format';
 import { responsiveSize as rs } from '../../../../../res';
-import { IncomeLookups } from '../../../../../reduxSaga/TypeRequest/masterTypes';
+import { IncomeLookups } from '../../../../../reduxSaga/TypeRequest/master/masterTypes';
 import { codeLines } from '../api';
 import { NOT_IN_BUREAU_LINE } from '../const';
 import { BureauRow, Values } from '../types';

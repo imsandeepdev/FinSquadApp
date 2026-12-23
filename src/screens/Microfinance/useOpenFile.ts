@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import { isSessionError, toApiError } from '../../reduxSaga/Helper/apiHelper';
-import { sessionExpired } from '../../reduxSaga/Slice/authSlice';
+import { isSessionError, toApiError } from '../../reduxSaga/Helper/common/apiHelper';
+import { sessionExpired } from '../../reduxSaga/Slice/auth/authSlice';
 import { useAppDispatch } from '../../reduxSaga/Store';
 import { canSaveToDownloads, openFile } from '../../utils/openFile';
 import { useToast } from '../../utils/provider/toastProvider';

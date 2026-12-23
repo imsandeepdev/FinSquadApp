@@ -2,7 +2,7 @@
  * Flow tests for stages 5-10 (income, KFS, credit, pre-disbursement, disbursement, repayment):
  * every chain is walked by pressing the PRIMARY button of each screen by its label.
  */
-import { Share } from 'react-native';
+import { Linking, Share } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { App, launch, settle } from './helpers/flow';
 import { PartStepper } from '../src/components';
@@ -494,6 +494,7 @@ describe.each(COVERED)('coverage · %s', (_name, route, params) => {
   test('renders without React warnings and every button does something visible', async () => {
     const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
     const shares = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const dialled = Linking.openURL as jest.Mock;
     const first = await launch(route, params);
     await first.wait(2000); // skeletons
     const keys = buttons(first);
@@ -516,12 +517,14 @@ describe.each(COVERED)('coverage · %s', (_name, route, params) => {
       if (node) {
         const before = [app.route(), snapshot(app)];
         shares.mockClear();
+        dialled.mockClear();
         await ReactTestRenderer.act(async () => {
           node.props.onPress({ nativeEvent: {} });
           await settle();
         });
         const changed = [app.route(), snapshot(app)].join() !== before.join();
-        const handedOver = OPENS_OS_SHEET.includes(key) && shares.mock.calls.length === 1;
+        // Share opens the OS sheet; Call opens the phone's dialer (9 AM to 6 PM, else a toast shows).
+        const handedOver = (OPENS_OS_SHEET.includes(key) && shares.mock.calls.length === 1) || dialled.mock.calls.length === 1;
         if (!changed && !handedOver && !isChosenOption(node, key)) silent.push(key);
       }
       await app.unmount();

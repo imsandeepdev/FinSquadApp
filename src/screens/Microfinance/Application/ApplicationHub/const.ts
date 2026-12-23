@@ -1,8 +1,8 @@
 import { IconName } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR } from '../../../../utils/format';
-import { nextTarget } from '../../../../reduxSaga/Helper/onboardingHelper';
-import { CustomerFile, OnboardingStep } from '../../../../reduxSaga/TypeRequest/onboardingTypes';
+import { nextTarget } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { CustomerFile, OnboardingStep } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { STAGES, STEP } from '../../const';
 
 export type StepState = 'done' | 'current' | 'todo' | 'locked';

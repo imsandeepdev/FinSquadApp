@@ -1,12 +1,12 @@
 /** Store access for the stages after onboarding (income to repayment), like useOnboarding for stage 1. */
 import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { callState } from '../../reduxSaga/Slice/apiStatus';
-import { CenterApiKey } from '../../reduxSaga/Slice/centerSlice';
-import { CollectApiKey } from '../../reduxSaga/Slice/collectSlice';
-import { GroupApiKey } from '../../reduxSaga/Slice/groupSlice';
-import { LoanApiKey } from '../../reduxSaga/Slice/loanSlice';
-import { PayoutApiKey, payoutRequests } from '../../reduxSaga/Slice/payoutSlice';
+import { callState } from '../../reduxSaga/Slice/common/apiStatus';
+import { CenterApiKey } from '../../reduxSaga/Slice/center/centerSlice';
+import { CollectApiKey } from '../../reduxSaga/Slice/collect/collectSlice';
+import { GroupApiKey } from '../../reduxSaga/Slice/group/groupSlice';
+import { LoanApiKey } from '../../reduxSaga/Slice/loan/loanSlice';
+import { PayoutApiKey, payoutRequests } from '../../reduxSaga/Slice/payout/payoutSlice';
 import { useAppDispatch, useAppSelector } from '../../reduxSaga/Store';
 
 /** Income, application and confirmation of the open customer (onboarding.file). */

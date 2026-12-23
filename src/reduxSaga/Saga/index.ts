@@ -1,14 +1,14 @@
 import { all, fork } from 'redux-saga/effects';
-import authSaga from './authSaga';
-import centerSaga from './centerSaga';
-import collectSaga from './collectSaga';
-import customersSaga from './customersSaga';
-import groupSaga from './groupSaga';
-import homeSaga from './homeSaga';
-import loanSaga from './loanSaga';
-import masterSaga from './masterSaga';
-import onboardingSaga from './onboardingSaga';
-import payoutSaga from './payoutSaga';
+import authSaga from './auth/authSaga';
+import centerSaga from './center/centerSaga';
+import collectSaga from './collect';
+import customersSaga from './customers/customersSaga';
+import groupSaga from './group/groupSaga';
+import homeSaga from './home/homeSaga';
+import loanSaga from './loan';
+import masterSaga from './master/masterSaga';
+import onboardingSaga from './onboarding';
+import payoutSaga from './payout';
 
 export default function* rootSaga() {
   yield all(

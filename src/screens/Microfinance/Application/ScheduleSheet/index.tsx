@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { AppButton, AppText, BottomSheet, Column, DataTable, InfoNote, StatusChip } from '../../../../components';
 import { formatINR, formatNumber } from '../../../../utils/format';
-import { ScheduleRow } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { ScheduleRow } from '../../../../reduxSaga/TypeRequest/loan';
 import { DEMO_LOAN } from '../../mock';
 import { Frequency, buildQuote, dueDates, formatDay } from '../LoanApplication/utils';
 import { BRANCH_HOLIDAYS, FIRST_DUE, SCHEDULE_LABEL } from './const';

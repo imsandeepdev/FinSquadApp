@@ -1,6 +1,6 @@
 /** The demo host answers plain-text 403 until its link is opened once (sets a cookie): open it, then repeat the call. */
 import { DEMO_GATE_URL } from '../src/reduxSaga/Config';
-import { apiRequest } from '../src/reduxSaga/Request';
+import { apiRequest } from '../src/reduxSaga/Request/common/apiRequest';
 
 const reply = (status: number, body: string) => ({ ok: status < 300, status, text: async () => body });
 

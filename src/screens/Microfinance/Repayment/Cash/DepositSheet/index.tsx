@@ -6,12 +6,12 @@ import {
 } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { formatMoney, paise } from '../../../../../utils/format';
-import { isSessionError } from '../../../../../reduxSaga/Helper/apiHelper';
-import { NOTHING_SAVED, denominationsBody } from '../../../../../reduxSaga/Helper/collectHelper';
-import { toUploadFile } from '../../../../../reduxSaga/Helper/onboardingHelper';
-import { collectRequests } from '../../../../../reduxSaga/Slice/collectSlice';
-import { UploadFile } from '../../../../../reduxSaga/TypeRequest';
-import { Cash, Deposit, DepositTo } from '../../../../../reduxSaga/TypeRequest/collectTypes';
+import { isSessionError } from '../../../../../reduxSaga/Helper/common/apiHelper';
+import { NOTHING_SAVED, denominationsBody } from '../../../../../reduxSaga/Helper/collect/collectHelper';
+import { toUploadFile } from '../../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { collectRequests } from '../../../../../reduxSaga/Slice/collect/collectSlice';
+import { UploadFile } from '../../../../../reduxSaga/TypeRequest/common/apiTypes';
+import { Cash, Deposit, DepositTo } from '../../../../../reduxSaga/TypeRequest/collect';
 import { useCollectApi } from '../../../useStageApi';
 import { getStyles } from '../../CollectPayment/styles';
 

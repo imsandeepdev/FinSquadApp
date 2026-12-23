@@ -6,10 +6,10 @@ import {
 } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { responsiveSize as rs } from '../../../../res';
-import { fromApiDate } from '../../../../reduxSaga/Helper/apiHelper';
+import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { formatMoney } from '../../../../utils/format';
-import { payoutRequests } from '../../../../reduxSaga/Slice/payoutSlice';
-import { PayoutItem, PayoutTab } from '../../../../reduxSaga/TypeRequest/payoutTypes';
+import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
+import { PayoutItem, PayoutTab } from '../../../../reduxSaga/TypeRequest/payout';
 import { STEP, TOTAL_STAGES } from '../../const';
 import { usePayoutApi } from '../../useStageApi';
 

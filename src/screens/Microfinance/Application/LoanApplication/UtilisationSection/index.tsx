@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppTextInput, InfoNote, SectionCard } from '../../../../../components';
 import { formatINR, formatNumber } from '../../../../../utils/format';
-import { FieldRules } from '../../../../../reduxSaga/Helper/fieldHelper';
+import { FieldRules } from '../../../../../reduxSaga/Helper/common/fieldHelper';
 import { UtilisationValues } from '../types';
 import { styles } from './styles';
 

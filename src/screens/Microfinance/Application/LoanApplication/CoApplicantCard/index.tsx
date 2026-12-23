@@ -1,7 +1,7 @@
 import React from 'react';
 import { AppDatePicker, AppDropdown, AppTextInput, FieldRow, SectionCard, Toggle } from '../../../../../components';
-import { relationLabel } from '../../../../../reduxSaga/Helper/loanHelper';
-import { LookupOption } from '../../../../../reduxSaga/TypeRequest/masterTypes';
+import { relationLabel } from '../../../../../reduxSaga/Helper/loan/loanHelper';
+import { LookupOption } from '../../../../../reduxSaga/TypeRequest/master/masterTypes';
 import { LoanAsks } from '../form';
 import { CoApplicantValues } from '../types';
 import { ageOn } from '../utils';

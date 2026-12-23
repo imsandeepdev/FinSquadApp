@@ -1,7 +1,7 @@
 /** Opens a receipt, statement, agreement or bank slip of the API. They need the login token, so a plain link would not work. */
 import { Platform } from 'react-native';
-import { apiRequest } from '../reduxSaga/Request';
-import { ApiError, DownloadedFile } from '../reduxSaga/TypeRequest';
+import { apiRequest } from '../reduxSaga/Request/common/apiRequest';
+import { ApiError, DownloadedFile } from '../reduxSaga/TypeRequest/common/apiTypes';
 
 type BlobUtil = typeof import('react-native-blob-util').default;
 

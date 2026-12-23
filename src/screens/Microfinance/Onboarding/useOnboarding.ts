@@ -2,13 +2,13 @@ import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useStore } from 'react-redux';
 import { useToast } from '../../../utils/provider/toastProvider';
-import { hasCode, isSessionError } from '../../../reduxSaga/Helper/apiHelper';
-import { nextTarget, targetForError } from '../../../reduxSaga/Helper/onboardingHelper';
-import { callState } from '../../../reduxSaga/Slice/apiStatus';
-import { OnboardingApiKey, onboardingRequests } from '../../../reduxSaga/Slice/onboardingSlice';
+import { hasCode, isSessionError } from '../../../reduxSaga/Helper/common/apiHelper';
+import { nextTarget, targetForError } from '../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { callState } from '../../../reduxSaga/Slice/common/apiStatus';
+import { OnboardingApiKey, onboardingRequests } from '../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { RootState, useAppDispatch, useAppSelector } from '../../../reduxSaga/Store';
-import { ApiError } from '../../../reduxSaga/TypeRequest';
-import { CustomerFile } from '../../../reduxSaga/TypeRequest/onboardingTypes';
+import { ApiError } from '../../../reduxSaga/TypeRequest/common/apiTypes';
+import { CustomerFile } from '../../../reduxSaga/TypeRequest/onboarding';
 import { leaveForm } from './hooks';
 
 /** The open customer's file (API 5 / GET customer) and the state of each onboarding call. */

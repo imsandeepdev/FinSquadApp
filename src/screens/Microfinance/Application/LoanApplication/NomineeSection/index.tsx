@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppDatePicker, AppDropdown, AppText, AppTextInput, FieldRow, SectionCard, StatusChip, Toggle } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { relationLabel } from '../../../../../reduxSaga/Helper/loanHelper';
+import { relationLabel } from '../../../../../reduxSaga/Helper/loan/loanHelper';
 import { LoanAsks } from '../form';
 import { CoApplicantValues, NomineeValues } from '../types';
 import { ageOn, longDate } from '../utils';

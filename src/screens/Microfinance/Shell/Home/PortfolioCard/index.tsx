@@ -5,8 +5,8 @@ import { TextTone } from '../../../../../components/AppText';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import SectionHead from '../SectionHead';
 import { formatMoney } from '../../../../../utils/format';
-import { Collections } from '../../../../../reduxSaga/TypeRequest/collectTypes';
-import { PayoutList } from '../../../../../reduxSaga/TypeRequest/payoutTypes';
+import { Collections } from '../../../../../reduxSaga/TypeRequest/collect';
+import { PayoutList } from '../../../../../reduxSaga/TypeRequest/payout';
 import { shortMoney } from '../view';
 import { styles } from './styles';
 

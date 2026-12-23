@@ -1,4 +1,4 @@
-import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collectTypes';
+import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collect';
 
 export const VIEWS: { label: string; value: CollectView }[] = [
   { label: 'Today', value: 'today' },

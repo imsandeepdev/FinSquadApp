@@ -2,8 +2,8 @@ import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { store } from '../src/reduxSaga/Store';
-import { sessionCleared } from '../src/reduxSaga/Slice/authSlice';
-import { homeRequests } from '../src/reduxSaga/Slice/homeSlice';
+import { sessionCleared } from '../src/reduxSaga/Slice/auth/authSlice';
+import { homeRequests } from '../src/reduxSaga/Slice/home/homeSlice';
 import { clock, heroStats, nextMeeting, shortMoney, stageCounts, weekAhead } from '../src/screens/Microfinance/Shell/Home/view';
 
 jest.useFakeTimers();

@@ -8,10 +8,10 @@ import { NAVIGATE_NAME } from '../../utils/const';
 import { enterFrom, motionEnabled, timing } from '../../utils/motion';
 import { useTheme } from '../../utils/provider/themeProvider';
 import { useRole } from '../../utils/provider/roleProvider';
-import { roleFromUser } from '../../reduxSaga/Helper/authHelper';
-import { authRequests } from '../../reduxSaga/Slice/authSlice';
+import { roleFromUser } from '../../reduxSaga/Helper/auth/authHelper';
+import { authRequests } from '../../reduxSaga/Slice/auth/authSlice';
 import { useAppDispatch } from '../../reduxSaga/Store';
-import { AgentUser } from '../../reduxSaga/TypeRequest/authTypes';
+import { AgentUser } from '../../reduxSaga/TypeRequest/auth/authTypes';
 import { useDevice } from '../../utils/device';
 import { FILL_WIDTH, TRACK_WIDTH, getStyles } from './styles';
 

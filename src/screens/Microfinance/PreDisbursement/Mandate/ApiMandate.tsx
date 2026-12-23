@@ -5,12 +5,12 @@ import {
 } from '../../../../components';
 import { useDialog } from '../../../../utils/provider/dialogProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { fromApiDate, hasCode } from '../../../../reduxSaga/Helper/apiHelper';
+import { fromApiDate, hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { formatMoney } from '../../../../utils/format';
-import { VPA_RE, mandatePending } from '../../../../reduxSaga/Helper/payoutHelper';
-import { payoutRequests } from '../../../../reduxSaga/Slice/payoutSlice';
-import { ApiError } from '../../../../reduxSaga/TypeRequest';
-import { MandateTypeCode } from '../../../../reduxSaga/TypeRequest/payoutTypes';
+import { VPA_RE, mandatePending } from '../../../../reduxSaga/Helper/payout/payoutHelper';
+import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
+import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
+import { MandateTypeCode } from '../../../../reduxSaga/TypeRequest/payout';
 import { STEP, TOTAL_STAGES, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError } from '../../Onboarding/useOnboarding';

@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Card, StatusChip } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { Center } from '../../../../../reduxSaga/TypeRequest/centerTypes';
+import { Center } from '../../../../../reduxSaga/TypeRequest/center/centerTypes';
 import SectionHead from '../SectionHead';
 import { groupsAndMembers } from '../view';
 import { getStyles } from './styles';

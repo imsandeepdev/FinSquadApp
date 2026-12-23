@@ -4,7 +4,7 @@ import { AnimatedNumber, AppIcon, AppText, Callout, Card, InfoNote } from '../..
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { formatINR } from '../../../../../utils/format';
 import { MAX_LENDERS, MFI_DEBT_CAP } from '../const';
-import { IncomeProductLimit } from '../../../../../reduxSaga/TypeRequest/loanTypes';
+import { IncomeProductLimit } from '../../../../../reduxSaga/TypeRequest/loan';
 import { Assessment, BureauRow } from '../types';
 import CapMeter from '../CapMeter';
 import { getStyles } from './styles';

@@ -1,0 +1,180 @@
+/** Loan · loan application (19, 20). */
+import type { ApplicationRef, CustomerDocument, CustomerFile } from '../onboarding';
+import type { FieldLevels } from '../master/masterTypes';
+
+export type LoanFrequency = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY';
+
+export interface Scheme {
+  id: number;
+  code: string;
+  name: string;
+  minAmount: number;
+  amountStep: number;
+  /** 0 = the income does not allow this scheme. */
+  eligibleAmount: number;
+  tenures: number[];
+  frequencies: LoanFrequency[];
+  purposes: string[];
+  interestRate: number;
+  /** Insurance as a share of the loan or a fixed ₹ amount; both null: no insurance on this scheme. */
+  insurancePercent: number | null;
+  insuranceAmount: number | null;
+  /** YYYY-MM-DD: not offered before this day. */
+  startsOn: string | null;
+  /** Levels of coApplicant, nominee, utilisation.*, coApplicant.mobile / .occupation, nominee.mobile. */
+  fields: FieldLevels;
+  /** The scheme's documents, uploaded with 15; needed to confirm the loan, not to save it. */
+  documents: CustomerDocument[];
+}
+
+export interface CoApplicantBody {
+  name: string;
+  /** One of `relations` (HUSBAND, ...). */
+  relation: string;
+  /** DD/MM/YYYY; 18-70 years. */
+  dob: string;
+  /** Blank = the saved own number, else the borrower's. */
+  mobile?: string;
+  /** Drops a saved own number: the borrower's is used again. */
+  sharesBorrowerMobile?: boolean;
+  /** A code of lookups.occupation. */
+  occupation?: string;
+}
+
+export interface NomineeBody {
+  /** Default true; false when there is no co-applicant. When false, name / relation / dob (18+) are required. */
+  sameAsCoApplicant: boolean;
+  name?: string;
+  relation?: string;
+  dob?: string;
+  mobile?: string;
+}
+
+/** Only the fields the scheme shows (`utilisation.*` levels). */
+export interface UtilisationBody {
+  assetOrActivity?: string;
+  quotationAmount?: number;
+  ownContribution?: number;
+  supplierName?: string;
+  expectedExtraIncome?: number;
+}
+
+/** 20. Amount from the scheme minimum, in its steps, up to eligibleAmount. Once a center is chosen, frequency must be the center's. */
+export interface ApplicationBody {
+  productId: number;
+  amount: number;
+  tenureMonths: number;
+  frequency: LoanFrequency;
+  /** One of the scheme's purposes, or "Other" with purposeNote (5-300 letters). */
+  purpose: string;
+  purposeNote?: string;
+  insurance?: boolean;
+  /** Left out when the scheme hides it, or leaves it optional and it is blank. */
+  coApplicant?: CoApplicantBody;
+  /** Needed with insurance whatever the scheme says. */
+  nominee?: NomineeBody;
+  utilisation?: UtilisationBody;
+}
+
+/** The co-applicant as 19 and the file give it back: mobile masked (null = the borrower's), dob YYYY-MM-DD. */
+export interface SavedCoApplicant {
+  name: string;
+  relation: string;
+  relationLabel?: string;
+  dob: string;
+  mobile: string | null;
+  sharesBorrowerMobile?: boolean;
+  occupation?: string | null;
+}
+
+export interface SavedNominee {
+  sameAsCoApplicant: boolean;
+  name?: string | null;
+  relation?: string | null;
+  relationLabel?: string;
+  dob?: string | null;
+  mobile?: string | null;
+}
+
+/** 19 `form`: what was saved with 20, as the server keeps it. coApplicant is null when the loan has none. */
+export interface SavedApplication {
+  productId: number;
+  productName?: string;
+  amount: number;
+  tenureMonths: number;
+  frequency: LoanFrequency;
+  purpose: string;
+  purposeNote?: string | null;
+  insurance?: boolean;
+  coApplicant: SavedCoApplicant | null;
+  nominee: SavedNominee | null;
+  utilisation: { [K in keyof UtilisationBody]: UtilisationBody[K] | null } | null;
+  /** Masked. */
+  borrowerMobile?: string;
+}
+
+export interface FeeLine {
+  name: string;
+  base: number;
+  gst: number;
+  total: number;
+  optional: boolean;
+}
+
+export interface ScheduleRow {
+  no: number;
+  instalment: number;
+  principal: number;
+  interest: number;
+  balance: number;
+}
+
+export interface LoanQuote {
+  amount: number;
+  tenureMonths: number;
+  frequency: LoanFrequency;
+  instalmentLabel: string;
+  instalment: number;
+  instalments: number;
+  lastInstalment?: number;
+  monthlyEquivalent: number;
+  roi: number;
+  totalInterest: number;
+  totalRepayable: number;
+  feeLines: FeeLine[];
+  totalFees: number;
+  netDisbursal: number;
+  apr: number;
+  schedule: ScheduleRow[];
+}
+
+/** 20: UTILISATION_GAP is a warning, not an error. */
+export interface ApplicationFlag {
+  code: string;
+  message: string;
+}
+
+/** 19. form and quote are null until the first save. */
+export interface ApplicationView {
+  customerId: number;
+  application: ApplicationRef;
+  incomeEligible: boolean;
+  eligibleLoanAmount: number | null;
+  /** Per month. */
+  maxAffordableInstalment: number | null;
+  loanCycle: number;
+  schemes: Scheme[];
+  relations: string[];
+  form: SavedApplication | null;
+  /** Why the saved form must be saved again: the scheme's settings changed after it. */
+  problems?: string[];
+  quote: LoanQuote | null;
+}
+
+/** 20: the customer file with the priced quote and flags. */
+export interface ApplicationSaveResponse extends CustomerFile {
+  quote: LoanQuote | null;
+  flags: ApplicationFlag[];
+}
+
+// ---------- Loan confirmation (36 to 39) ----------

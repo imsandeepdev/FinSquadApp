@@ -1,7 +1,7 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { AppButton } from '../../../components';
-import { canCallNow } from '../../../reduxSaga/Helper/collectHelper';
+import { canCallNow } from '../../../reduxSaga/Helper/collect/collectHelper';
 import { useToast } from '../../../utils/provider/toastProvider';
 
 /** Opens the phone's dialer; customers may be called from 9 AM to 6 PM only. */

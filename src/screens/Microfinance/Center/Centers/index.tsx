@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { AppButton, AppText, Callout, ChipGroup, EmptyState, Reveal, ScreenLayout, SearchBar, SkeletonList, TabHeader } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { centerRequests } from '../../../../reduxSaga/Slice/centerSlice';
+import { centerRequests } from '../../../../reduxSaga/Slice/center/centerSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { useCenterApi } from '../../useStageApi';
 import CenterCard from './CenterCard';

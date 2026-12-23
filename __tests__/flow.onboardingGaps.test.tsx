@@ -7,7 +7,7 @@ import { App, fake, launch, settle } from './helpers/flow';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { AppTextInput } from '../src/components';
 import { store } from '../src/reduxSaga/Store';
-import { onboardingRequests } from '../src/reduxSaga/Slice/onboardingSlice';
+import { onboardingRequests } from '../src/reduxSaga/Slice/onboarding/onboardingSlice';
 
 jest.useFakeTimers();
 

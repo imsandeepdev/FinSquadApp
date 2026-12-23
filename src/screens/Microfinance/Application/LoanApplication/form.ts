@@ -1,8 +1,8 @@
 /** LOAN_APPLICATION form: first values from API 19, what stops each part, and the body of API 20. */
-import { fromApiDate } from '../../../../reduxSaga/Helper/apiHelper';
-import { FieldRules, fieldRules, visibleBody } from '../../../../reduxSaga/Helper/fieldHelper';
-import { amountProblem, eligibleSchemes, insurancePremium, schemeClosed } from '../../../../reduxSaga/Helper/loanHelper';
-import { ApplicationBody, ApplicationView, LoanFrequency, SavedCoApplicant, Scheme, UtilisationBody } from '../../../../reduxSaga/TypeRequest/loanTypes';
+import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { FieldRules, fieldRules, visibleBody } from '../../../../reduxSaga/Helper/common/fieldHelper';
+import { amountProblem, eligibleSchemes, insurancePremium, schemeClosed } from '../../../../reduxSaga/Helper/loan/loanHelper';
+import { ApplicationBody, ApplicationView, LoanFrequency, SavedCoApplicant, Scheme, UtilisationBody } from '../../../../reduxSaga/TypeRequest/loan';
 import { MOBILE_RE } from '../../Onboarding/const';
 import { missingHint } from '../../Onboarding/hooks';
 import { CO_APPLICANT_MAX_AGE, CO_APPLICANT_MIN_AGE, NOMINEE_MIN_AGE, OTHER, PURPOSE_NOTE_MIN } from './const';

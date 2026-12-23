@@ -33,7 +33,7 @@ const ApiCgtSession = () => {
   const groupId: number = useRoute<any>().params?.groupId;
   const toast = useToast();
   const onApiError = useApiError();
-  const { dispatch, group: state, call } = useGroupApi();
+  const { dispatch, file, group: state, call } = useGroupApi();
   const g = state.group?.id === groupId ? state.group : null;
   const startedAt = useRef(new Date()).current;
   const [seconds, setSeconds] = useState(0);
@@ -120,11 +120,13 @@ const ApiCgtSession = () => {
     );
   }
 
+  // Opened from the center with no customer of this group: no onboarding step strip.
+  const isMember = !!file && g.members.some(m => m.customerId === file.customer.id);
   return (
     <ScreenLayout
       title={`CGT ${sessionNo} of 3`}
-      subtitle={`Step ${STEP.group} of 10 · ${g.name}`}
-      stage={stageProps(STEP.group)}
+      subtitle={`${isMember ? `Step ${STEP.group} of 10 · ` : ''}${g.name}`}
+      stage={isMember ? stageProps(STEP.group) : undefined}
       footer={
         <ActionBar
           hint={held ? heldProblem ?? `${minutes} minutes on ${date}` : short ? `At least ${g.cgt.minMinutes} minutes · ${clock(seconds)} so far` : `Session ${clock(seconds)}`}

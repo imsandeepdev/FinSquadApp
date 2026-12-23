@@ -1,4 +1,4 @@
-/** Collection · loans to collect from, loan account, payment (59 to 61). */
+/** Collection · loans to collect from, loan account, payment (59 to 61); a kept pay-off goes to 68. */
 import { call, put, select } from 'redux-saga/effects';
 import { newClientRef, pendingPaymentKey } from '../../Helper/collect/collectHelper';
 import { collectApi } from '../../Request/collect';
@@ -8,6 +8,7 @@ import { ApiRequestAction } from '../../TypeRequest/common/apiTypes';
 import { Collections, CollectionsQuery, LoanAccount, PaymentBody, PaymentForm, PaymentResponse } from '../../TypeRequest/collect';
 import { clientError, runApi } from '../common/apiSaga';
 import { forget, readPending, saveOnce, userId } from './common';
+import { readFollowup } from './followupSaga';
 
 export function* fetchCollections(action: ApiRequestAction<CollectionsQuery, Collections>) {
   yield* runApi(collectActions, 'fetchCollections', action.meta, function* () {
@@ -23,6 +24,7 @@ export function* readLoan(loanId: number) {
   const key: string = pendingPaymentKey(yield* userId(), loanId);
   const pending: PaymentBody | null = yield* readPending<PaymentBody>(key);
   yield put(collectActions.paymentPending({ loanId, body: pending }));
+  yield* readFollowup(loanId);
   const before: LoanAccount | null = yield select(currentLoan);
   const res: LoanAccount = yield call(collectApi.getLoan, loanId);
   // A payment saved while this was loading brought newer figures.
@@ -39,10 +41,14 @@ export function* fetchLoan(action: ApiRequestAction<number, LoanAccount>) {
   });
 }
 
+/** 61, or 68 when the kept body is a pay-off (`payoff: true` stays on the phone, it is not sent). */
 export function* sendPayment(loanId: number, body: PaymentBody) {
   const key: string = pendingPaymentKey(yield* userId(), loanId);
-  const res: PaymentResponse = yield* saveOnce(key, body, kept => collectActions.paymentPending({ loanId, body: kept }), () => collectApi.pay(loanId, body));
+  const { payoff, ...sent } = body;
+  const send = () => (payoff ? collectApi.payoff(loanId, sent) : collectApi.pay(loanId, sent));
+  const res: PaymentResponse = yield* saveOnce(key, body, kept => collectActions.paymentPending({ loanId, body: kept }), send);
   yield put(collectActions.loanLoaded(res.loan));
+  if (payoff) yield put(collectActions.payoffLoaded(null));
   return res;
 }
 

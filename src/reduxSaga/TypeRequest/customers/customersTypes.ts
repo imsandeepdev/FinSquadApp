@@ -15,6 +15,10 @@ export interface CustomerListQuery {
   limit?: number;
   /** Next page: the previous response's nextCursor. */
   before?: number;
+  /** 1 to 10: the customers waiting in one loan stage (a Home tile); segment and status are not read then. */
+  stage?: number;
+  /** With stage only. */
+  centerId?: number;
 }
 
 export interface CustomerChip {
@@ -41,6 +45,7 @@ export interface CustomerListItem {
   date: string;
   lastActivityAt: string;
   group: unknown;
+  center?: { id: number; name: string } | null;
   application: ApplicationRef | null;
   loanAccountId: number | null;
 }
@@ -54,4 +59,7 @@ export interface CustomerListResponse {
   nextCursor: number | null;
   /** Applications tab only. */
   counts?: ApplicationCounts;
+  /** With `stage`: the stage over all centers, and the center chips. */
+  stage?: { step: number; label: string; count: number };
+  centers?: { id: number; name: string; count: number }[];
 }

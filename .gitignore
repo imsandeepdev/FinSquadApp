@@ -79,3 +79,6 @@ android/keystore.properties
 
 # Built APKs copied out for sharing
 /*.apk
+
+# Test login for the dev-only "Fill test login" button (never commit a password)
+src/screens/Login/devLogin.local.ts

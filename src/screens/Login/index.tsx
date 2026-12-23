@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
-  ActionBar, AppIcon, AppText, AppTextInput, Callout, Card, Reveal, ScreenLayout,
+  ActionBar, AppButton, AppIcon, AppText, AppTextInput, Callout, Card, Reveal, ScreenLayout,
 } from '../../components';
 import { BrandTile, Wordmark } from '../../components/BrandMark';
 import { useRole } from '../../utils/provider/roleProvider';
@@ -19,6 +19,9 @@ import { ApiError } from '../../reduxSaga/TypeRequest/common/apiTypes';
 import { LoginResponse } from '../../reduxSaga/TypeRequest/auth/authTypes';
 import { MOBILE_RE, TRUST_CHIPS, formatClock } from './const';
 import { getStyles } from './styles';
+
+// shortcut: dev-only test login from a git-ignored file (Metro gives an empty module without it); remove before release.
+const DEV_LOGIN: { mobile: string; password: string } | null | undefined = __DEV__ ? require('./devLogin.local').DEV_LOGIN : null;
 
 /**
  * Login (API 1): agent mobile + password. The role comes from the server's user.
@@ -241,6 +244,19 @@ const Login = () => {
           icon={error!.status === 0 ? 'wifiOff' : 'xCircle'}
           title={error!.status === 0 ? 'Could not reach LoanSetu' : 'Could not log in'}
           description={loginErrorText(error!)}
+        />
+      ) : null}
+
+      {DEV_LOGIN?.mobile && DEV_LOGIN.password && !mustChange ? (
+        <AppButton
+          variant="ghost"
+          size="sm"
+          icon="key"
+          title="Fill test login (dev only)"
+          onPress={() => {
+            onMobile(DEV_LOGIN.mobile);
+            onPassword(DEV_LOGIN.password);
+          }}
         />
       ) : null}
 

@@ -128,7 +128,7 @@ const AddressScreen = () => {
         <ActionBar
           next="Other KYC & documents"
           hint={blank}
-          actions={[{ label: 'Save & continue', disabled: !!blank, loading: call('saveAddress').loading, onPress: save }]}
+          actions={[{ label: 'Save & continue', disabled: !!blank || !pinServed, loading: call('saveAddress').loading, onPress: save }]}
         />
       }>
       <SectionCard

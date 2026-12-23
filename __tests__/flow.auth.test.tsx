@@ -196,38 +196,32 @@ describe('flow: Loan journey guide', () => {
     await app.unmount();
   });
 
-  test('shows the hero numbers, legend and all 10 stages', async () => {
+  test('shows the hero numbers (Home, 74), legend and all 10 stages', async () => {
     const app = await launch(R.JOURNEY_GUIDE);
     expect(app.see('From first visit to last instalment')).toBe(true);
-    expect(app.see('open items in 4 stages')).toBe(true); // one in onboarding, one payout with the officer, one with Operations, one loan to collect
+    expect(app.see('open items in 6 stages')).toBe(true); // the backend's sample: stages 1, 5, 6, 7, 8 and 10
     ['Field officer', 'Customer', 'Group', 'Credit team', 'Operations', 'Finance'].forEach(a => expect(app.see(a)).toBe(true));
-    expect(app.see('Busiest: Customer onboarding · 1')).toBe(true);
+    expect(app.see('Busiest: Customer onboarding · 13')).toBe(true);
     expect(app.see('Capture the customer, verify Aadhaar and photo, run the credit check.')).toBe(true);
     await app.unmount();
   });
 
   test.each([
-    [1, 'Customer onboarding', R.NEW_CUSTOMER],
-    [2, 'Loan application', 'Customers'],
-    [3, 'Center formation', 'Centers'],
-    [4, 'Group formation', 'Centers'],
-    [5, 'Income assessment', 'Customers'],
-    [6, 'Loan confirmation', 'Customers'],
-    [7, 'Credit approval', 'Customers'],
-    [8, 'Pre-disbursement', R.PAYOUTS],
-    [9, 'Disbursement', R.PAYOUTS],
-    [10, 'Repayment', 'Collect'],
-  ])('stage %i card "%s" opens %s', async (_n, title, route) => {
+    [1, 'Customer onboarding'],
+    [2, 'Income assessment'],
+    [3, 'Loan application'],
+    [4, 'Center formation'],
+    [5, 'Group formation'],
+    [6, 'Loan confirmation'],
+    [7, 'Credit approval'],
+    [8, 'Pre-disbursement'],
+    [9, 'Disbursement'],
+    [10, 'Repayment'],
+  ])('stage %i card "%s" opens the customers waiting in it', async (n, title) => {
     const app = await launch(R.JOURNEY_GUIDE);
     await app.press(title);
-    app.expectRoute(route);
-    await app.unmount();
-  });
-
-  test('stage 7 opens the applications that are with the credit team', async () => {
-    const app = await launch(R.JOURNEY_GUIDE);
-    await app.press('Credit approval');
-    expect(fake.calls[fake.calls.length - 1].query).toContain('status=submitted');
+    app.expectRoute('Customers');
+    expect([...fake.calls].reverse().find(c => c.path === '/mobile/customers')!.query).toContain(`stage=${n}`);
     await app.unmount();
   });
 });

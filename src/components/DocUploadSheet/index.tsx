@@ -1,5 +1,6 @@
 import React from 'react';
 import { Asset, launchCamera, launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
+import { errorCodes, isErrorWithCode, pick as pickFile, types } from '@react-native-documents/picker';
 import AppText from '../AppText';
 import BottomSheet from '../BottomSheet';
 import Card from '../Card';
@@ -17,6 +18,8 @@ interface Props {
   onPicked: (uri: string, asset: Asset) => void;
   /** Hide the gallery: geo-tagged photos must be taken live. */
   cameraOnly?: boolean;
+  /** The document takes a PDF (its `formats` list PDF): adds "Choose a PDF". */
+  pdf?: boolean;
   /** Shows a "Remove" row (pass it when a file already exists). */
   onRemove?: () => void;
 }
@@ -30,13 +33,13 @@ const PICKER_OPTIONS = {
 };
 
 // The native module is missing until the app is rebuilt after installing the dependency: calling it throws.
-const NATIVE_MODULE_MISSING_MSG = "Photo upload isn't wired into this build yet. Rebuild the app (pod install, then a full native build).";
+const NATIVE_MODULE_MISSING_MSG = "Upload isn't wired into this build yet. Rebuild the app (pod install, then a full native build).";
 
 /**
- * "Upload <document>" sheet with two large options, "Take a photo" and "Choose from gallery" (and "Remove" for an
+ * "Upload <document>" sheet with large options, "Take a photo", "Choose from gallery", "Choose a PDF" when the document takes one (and "Remove" for an
  * existing file). Cancel, picker errors and a missing native module are told by toast, never by Alert.
  */
-const DocUploadSheet: React.FC<Props> = ({ visible, onClose, docName, onPicked, cameraOnly, onRemove }) => {
+const DocUploadSheet: React.FC<Props> = ({ visible, onClose, docName, onPicked, cameraOnly, pdf, onRemove }) => {
   const toast = useToast();
 
   const handle = (r: ImagePickerResponse) => {
@@ -50,9 +53,22 @@ const DocUploadSheet: React.FC<Props> = ({ visible, onClose, docName, onPicked, 
     }
   };
 
-  const pick = (source: 'camera' | 'gallery') => {
+  // A PDF goes up as the picker gives it, in the same shape as a photo (uri, type, fileName, fileSize).
+  const choosePdf = async () => {
+    try {
+      const [f] = await pickFile({ type: [types.pdf] });
+      if (f.hasRequestedType === false) return toast.show('That file is not a PDF', { tone: 'danger' });
+      onPicked(f.uri, { uri: f.uri, type: f.type ?? 'application/pdf', fileName: f.name ?? undefined, fileSize: f.size ?? undefined });
+    } catch (e) {
+      if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) toast.show('No file added', { tone: 'info' });
+      else toast.show(isErrorWithCode(e) ? e.message : NATIVE_MODULE_MISSING_MSG, { tone: 'danger' });
+    }
+  };
+
+  const pick = (source: 'camera' | 'gallery' | 'pdf') => {
     onClose();
     const run = () => {
+      if (source === 'pdf') return void choosePdf();
       try {
         (source === 'camera' ? launchCamera : launchImageLibrary)(PICKER_OPTIONS, handle);
       } catch {
@@ -74,6 +90,7 @@ const DocUploadSheet: React.FC<Props> = ({ visible, onClose, docName, onPicked, 
         {cameraOnly ? null : (
           <ListRow divider icon="image" title="Choose from gallery" subtitle="Pick a clear photo from this phone" onPress={() => pick('gallery')} />
         )}
+        {pdf && !cameraOnly ? <ListRow divider icon="file" title="Choose a PDF" subtitle="A PDF file saved on this phone" onPress={() => pick('pdf')} /> : null}
         {onRemove ? (
           <ListRow
             divider

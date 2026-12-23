@@ -71,6 +71,8 @@ export interface IncomeResult {
   maxAffordableInstalment: number;
   /** The largest over the schemes. */
   eligibleLoanAmount: number;
+  /** Only when OTP e-KYC lowers the amount: shown under it. */
+  eligibleNote?: string | null;
   eligible: boolean;
   failedRules: { code: IncomeRuleCode; message: string }[];
   /** Per scheme; on GET /income and PUT only. */

@@ -3,12 +3,12 @@
  * shape as the backend doc ("LoanSetu agent app: customer onboarding API"), so the screens and the real
  * redux-saga layer run end to end without a server. `install()` swaps global.fetch; `reset()` clears it.
  *
- * Test data follows the doc: agent 9810000018 / Test@1234, every OTP 123456, Aadhaar 234764294821,
+ * Test data follows the doc: agent 9810000018 / Fake@1234, every OTP 123456, Aadhaar 234764294821,
  * Voter ID ABC1237731 passes, ABC1233333 fails (lenders), ABC1235555 has no score, ABC1237777 = bureau down.
  */
 import { handleMoney, resetMoney } from './fakeMoney';
 
-export const AGENT = { mobile: '9810000018', password: 'Test@1234' };
+export const AGENT = { mobile: '9810000018', password: 'Fake@1234' };
 /** First login: answers passwordChangeRequired. */
 export const NEW_AGENT = { mobile: '9810000019', password: 'Temp@1234' };
 export const OTP = '123456';
@@ -101,9 +101,17 @@ export interface Rec {
   groupId?: number;
   /** 38 / 39. */
   confirmedAt?: string;
+  /** sha256 of the KFS the customer accepted (36 `confirmation.sha256`). */
+  confirmedSha?: string;
   declined?: string;
   /** The running loan after the payout (60). */
   loanAccountId?: number;
+  /** A repaid loan (75, 76): the file offers a repeat loan until it is started. */
+  repaidLoanId?: number;
+  /** 76 ran: the next application is cycle 2. */
+  repeat?: boolean;
+  /** 19 `previous`: the last loan's form for a repeat loan. */
+  previous?: any;
   otpTries: number;
   aadhaarTries: number;
   verificationId?: number;
@@ -138,6 +146,7 @@ const screenOf = (r: Rec): { step: string; screen: string; text: string; hint: s
   if (!r.creditCheck || r.creditCheck.status === 'Failed') return { step: 'credit_check', screen: 'CREDIT_CHECK', text: 'Run credit check', hint: 'Bureau by Aadhaar reference and Voter ID' };
   // Declined (39): the file offers a new loan, which starts with the credit check.
   if (r.declined) return { step: 'credit_check', screen: 'CREDIT_CHECK', text: 'Start a new application', hint: 'The customer declined the last loan' };
+  if (r.repaidLoanId && !r.repeat) return { step: 'repeat_loan', screen: 'REPEAT_LOAN', text: 'Start a repeat loan', hint: 'The last loan is repaid; KYC, center and group stay', loanAccountId: r.repaidLoanId } as any;
   if (r.loanAccountId) return { step: 'loan', screen: 'LOAN_ACCOUNT', text: 'Open the loan', hint: 'Instalments, payments and what is left' };
   if (r.decision?.revisedKfsRequired) return { step: 'revised_kfs', screen: 'LOAN_CONFIRMATION', text: 'Customer accepts the revised KFS', hint: 'Credit approved other terms' };
   if (r.decision?.outcome === 'SANCTIONED') return { step: 'payout_papers', screen: 'PRE_DISBURSEMENT', text: 'Get ready for the payout', hint: 'Bank account, co-applicant, agreement and the center declaration' };
@@ -199,7 +208,7 @@ const buildFile = (r: Rec) => {
       id: r.id, customerNo: `CUS-${String(r.id).padStart(6, '0')}`, name: r.name, mobile: r.mobile, gender: r.gender,
       dob: r.dob, dobLabel: dobLabel(r.dob), age: age(r.dob), pan: r.pan || null, pin: r.pin, village: r.village,
       branch: 'Lucknow Branch', officer: USER.name, capturedAt: NOW, kycStatus: r.aadhaarAt ? 'VERIFIED' : 'PENDING',
-      locked: { mobile: !!r.consentAt, nameAndDob: !!r.aadhaarAt, ids: !!r.creditCheck },
+      locked: { mobile: !!r.consentAt, nameAndDob: !!r.aadhaarAt, ids: !!r.creditCheck, pan: !!r.application && r.application.status !== 'Draft' },
     },
     steps,
     doneCount,
@@ -229,7 +238,7 @@ const buildFile = (r: Rec) => {
     fields: state.fields,
     creditCheck: r.creditCheck ?? null,
     income: r.income ?? null,
-    application: r.declined || r.decision?.outcome === 'REJECTED' ? null : r.application ?? null,
+    application: r.declined || r.decision?.outcome === 'REJECTED' ? null : r.application ? { ...r.application, cycle: r.repeat ? 2 : 1, repeat: !!r.repeat } : null,
     loanApplication: r.loan && !r.declined ? { ...savedForm(r), instalment: r.loan.quote.instalment } : null,
     center: r.centerId ? { id: r.centerId, name: state.centers.get(r.centerId)?.name, meetingFrequency: state.centers.get(r.centerId)?.meetingFrequency } : null,
     group: r.groupId ? { id: r.groupId, name: state.groups.get(r.groupId)?.name, status: state.groups.get(r.groupId)?.status } : null,
@@ -504,7 +513,7 @@ const groupOut = (g: any) => {
     : g.cgtDone < 3 ? 'cgt'
     : 'request_grt';
   return {
-    id: g.id, code: g.code, name: g.name, status: g.status, statusText: g.status, center: { id: g.centerId, name: state.centers.get(g.centerId)?.name },
+    id: g.id, code: g.code, name: g.name, status: g.status, statusText: g.status, center: { id: g.centerId, name: state.centers.get(g.centerId)?.name, officer: state.centers.get(g.centerId)?.officer ?? null },
     size: { min: 4, max: 10, members: members.length }, members, checks, noRelativesAttested: g.noRelativesAttested,
     pledge: { version: 'pledge-v1', text: { en: 'We stand together for each other’s loans.', hi: 'हम एक दूसरे के ऋण के लिए साथ खड़े हैं।' }, signed, total: members.length },
     cgt: { sessions: g.sessions, done: g.cgtDone, next: g.cgtDone < 3 ? g.cgtDone + 1 : null, topics: [{ code: 'JLG', label: 'Joint liability' }, { code: 'RATES', label: 'Interest and fees' }], minMinutes: 45, grtDueBy: g.cgtDone >= 3 ? '2026-12-28' : null },
@@ -597,7 +606,7 @@ const confirmationOf = (r: Rec, language: string) => {
     consents: LOAN_CONSENTS, borrower: { name: r.name, mobile: masked(r.mobile) }, coApplicant: co,
     languages: [{ value: 'en', label: 'English' }, { value: 'hi', label: 'Hindi' }],
     declineReasons: [{ code: 'INSTALMENT_TOO_HIGH', label: 'Instalment too high' }, { code: 'CHANGED_MIND', label: 'Changed mind' }, { code: 'OTHER', label: 'Other' }],
-    confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt, language, docLink: { url: 'https://kfs.test/1', expiresAt: '2026-12-27T13:42:18.000Z' } } : null,
+    confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt, language, sha256: r.confirmedSha, docLink: { url: 'https://kfs.test/1', expiresAt: '2026-12-27T13:42:18.000Z' } } : null,
   };
 };
 
@@ -647,6 +656,7 @@ const listItem = (r: Rec) => {
     screen: next?.screen ?? 'CUSTOMER_ONBOARDING',
     amount: null, product: r.application ? 'Scheme not chosen yet' : 'Onboarding', score: r.creditCheck?.score ?? null,
     date: 'Today', lastActivityAt: NOW, group: null, application: r.application ?? null, loanAccountId: null,
+    center: r.centerId ? { id: r.centerId, name: state.centers.get(r.centerId)?.name ?? 'Center' } : null,
   };
 };
 
@@ -702,6 +712,15 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
   if (route === 'GET /mobile/consent-texts') return [200, { items: consentTexts(query.get('language')) }];
 
   // -------- customer list --------
+  if (route === 'GET /mobile/customers' && query.get('stage')) {
+    // A Home stage tile: the step of the card; centers are chips.
+    const step = Number(query.get('stage'));
+    const centerId = query.get('centerId');
+    const inStage = [...state.customers.values()].sort((a, b) => b.id - a.id).map(listItem).filter(i => i.step === step);
+    const centers = [...new Map(inStage.filter(i => i.center).map(i => [i.center!.id, i.center!])).values()].map(c => ({ ...c, count: inStage.filter(i => i.center?.id === c.id).length }));
+    const items = inStage.filter(i => !centerId || i.center?.id === Number(centerId));
+    return [200, { items, total: items.length, nextCursor: null, stage: { step, label: ['Onboard', 'Income'][step - 1] ?? `Stage ${step}`, count: inStage.length }, centers }];
+  }
   if (route === 'GET /mobile/customers') {
     const segment = query.get('segment') ?? 'onboarding';
     const status = query.get('status') ?? 'all';
@@ -720,6 +739,20 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       items: page.map(listItem), total: filtered.length, nextCursor: filtered.length > limit ? page[page.length - 1].id : null,
       ...(segment === 'applications' ? { counts } : {}),
     }];
+  }
+
+  // -------- 76: start the repeat loan of a repaid loan --------
+  m = /^POST \/mobile\/loans\/(\d+)\/repeat$/.exec(route);
+  if (m) {
+    const r = [...state.customers.values()].find(x => x.repaidLoanId === Number(m![1]));
+    if (!r) return err(404, 'LOAN_ACCOUNT_NOT_FOUND', 'Loan not found');
+    if (!r.repeat) {
+      r.repeat = true;
+      r.application = { id: 613, applicationNo: 'APP-26-00613', status: 'Draft' };
+      r.income = undefined;
+      r.loan = undefined;
+    }
+    return [200, fileOf(r)];
   }
 
   // -------- 5: new customer --------
@@ -851,7 +884,11 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       if (!(minutes >= 45)) return err(400, 'CGT_TOO_SHORT', 'A CGT session lasts at least 45 minutes');
       g.cgtDone += 1;
       g.status = 'CGT';
-      g.sessions.push({ sessionNo: g.cgtDone, status: 'Done', startedAt: body.startedAt });
+      const present = (body.attendance ?? []).filter((a: any) => a.present).length;
+      g.sessions.push({
+        id: g.sessions.length + 1, sessionNo: g.cgtDone, status: 'Done', startedAt: body.startedAt, endedAt: body.endedAt, topics: body.topics ?? [],
+        present, total: g.memberIds.length, notes: body.notes ?? null, conductedBy: USER.name, testLocation: false,
+      });
       return [200, { ...groupOut(g), session: { sessionNo: g.cgtDone, status: 'Done', restarted: false, message: `CGT ${g.cgtDone} recorded` } }];
     }
     if (action === 'POST grt-request') {
@@ -977,7 +1014,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
         maxAffordableInstalment: res.maxAffordableInstalment, loanCycle: 1,
         schemes: state.schemes.map(sc => ({ ...sc, eligibleAmount: sc.startsOn ? 0 : sc.eligibleAmount ?? res.eligibleLoanAmount, documents: docsOut(r, SCHEME_DOCS) })),
         relations: ['HUSBAND', 'SPOUSE', 'FATHER', 'MOTHER', 'SON', 'DAUGHTER', 'OTHER'],
-        form: r.loan ? savedForm(r) : null, problems: r.problems ?? [], quote: r.loan?.quote ?? null,
+        form: r.loan ? savedForm(r) : null, previous: r.loan ? null : r.previous ?? null, problems: r.problems ?? [], quote: r.loan?.quote ?? null,
       }];
     }
     case 'PUT application': {
@@ -1036,6 +1073,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
         return err(400, 'OTP_INVALID', 'The OTP is not correct', { triesLeft: Math.max(0, r.otpTries) });
       }
       if (!body.signatures?.borrower?.image) return err(400, 'VALIDATION', 'The borrower must sign', { fields: { 'signatures.borrower': 'The borrower must sign' } });
+      r.confirmedSha = view.kfs?.sha256;
       if (view.revised) r.decision = { ...r.decision, revisedKfsRequired: false };
       else {
         r.confirmedAt = NOW;

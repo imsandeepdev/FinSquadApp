@@ -15,4 +15,6 @@ export const getStyles = (c: ThemeColorType) =>
     groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: rs(8), paddingHorizontal: rs(14), paddingVertical: rs(11), backgroundColor: c.surface2 },
     amountCol: { alignItems: 'flex-end', gap: rs(3) },
     rowRight: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
+    marks: { flexDirection: 'row', justifyContent: 'flex-end', gap: rs(8), paddingHorizontal: rs(14), paddingBottom: rs(10) },
+    closed: { gap: rs(6) },
   });

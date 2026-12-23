@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, View } from 'react-native';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,6 @@ import AppIcon, { IconName } from '../AppIcon';
 import { getStyles } from './styles';
 import { useTheme } from '../../utils/provider/themeProvider';
 import { motionEnabled, spring } from '../../utils/motion';
-import { responsiveSize } from '../../res';
 
 /**
  * Microfinance (JLG) agent shell: Home · Customers · Centers · Collect · More.
@@ -41,11 +40,13 @@ const TabItem: React.FC<{ tab: (typeof TABS)[number]; focused: boolean; onPress:
     }
   }, [focused, lift]);
   return (
-    <Pressable style={styles.item} onPress={onPress}>
-      <Animated.View style={{ transform: [{ translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -2] }) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
-        <AppIcon name={tab.icon} size={24} color={focused ? themeColor.appColor : themeColor.textMuted} strokeWidth={focused ? 2 : 1.75} />
-      </Animated.View>
-      <AppText variant="caption" bold={focused} tone={focused ? 'default' : 'muted'} style={{ fontSize: 12 }}>
+    <Pressable style={styles.item} onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={tab.label}>
+      {/* The active tab: a soft crimson pill grows out behind the icon. */}
+      <View style={styles.iconWrap}>
+        <Animated.View style={[styles.pill, { opacity: lift, transform: [{ scaleX: lift.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }]} />
+        <AppIcon name={tab.icon} size={22} color={focused ? themeColor.appColor : themeColor.textMuted} strokeWidth={focused ? 2.1 : 1.75} />
+      </View>
+      <AppText variant="caption" bold={focused} tone={focused ? undefined : 'muted'} style={[styles.label, focused && { color: themeColor.brandText }]}>
         {tab.label}
       </AppText>
     </Pressable>
@@ -56,30 +57,11 @@ const TabBar = ({ state, navigation }: BottomTabBarProps) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
   const insets = useSafeAreaInsets();
-  const [width, setWidth] = useState(0);
-  const x = useRef(new Animated.Value(0)).current;
-  const placed = useRef(false);
-  const slot = width / state.routes.length;
-  const barW = responsiveSize(28);
-
-  useEffect(() => {
-    if (!slot) {
-      return;
-    }
-    const to = state.index * slot + (slot - barW) / 2;
-    if (!placed.current || !motionEnabled()) {
-      x.setValue(to);
-      placed.current = true;
-    } else {
-      spring(x, to).start();
-    }
-  }, [state.index, slot, barW, x]);
 
   return (
-    <View
-      style={[styles.bar, { paddingBottom: Platform.OS === 'ios' ? insets.bottom : 0 }]}
-      onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-      <Animated.View style={[styles.indicator, { left: 0, transform: [{ translateX: x }] }]} />
+    // The page colour behind the bar fills its rounded top corners (the navigator's own background is always light).
+    <View style={{ backgroundColor: themeColor.background }}>
+    <View style={[styles.bar, { paddingBottom: Platform.OS === 'ios' ? insets.bottom : 0 }]} accessibilityRole="tablist">
       {state.routes.map((route, index) => {
         const tab = TABS.find(t => t.name === route.name)!;
         const focused = state.index === index;
@@ -97,6 +79,7 @@ const TabBar = ({ state, navigation }: BottomTabBarProps) => {
           />
         );
       })}
+    </View>
     </View>
   );
 };

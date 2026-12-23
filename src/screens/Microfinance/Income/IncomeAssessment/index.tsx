@@ -282,7 +282,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
     <ScreenLayout
       key={section}
       title={section === 'result' ? 'Assessment result' : 'Check household income'}
-      subtitle={`Step ${STEP.income} of ${TOTAL_STAGES} · ${name} · ${appNo}`}
+      subtitle={`Step ${STEP.income} of ${TOTAL_STAGES}${file.application?.repeat ? ` · Cycle ${file.application.cycle ?? 2} · repeat loan` : ''} · ${name} · ${appNo}`}
       stage={stageProps(STEP.income)}
       onBack={stepBack}
       footer={

@@ -1,16 +1,17 @@
 import React, { useCallback } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppIcon, AppText, Avatar, Callout, Card, ListRow, NextStepCard, ScreenLayout, SectionCard, StatusChip,
+  ActionBar, ActionBarAction, AppButton, AppIcon, AppText, Avatar, Callout, Card, ListRow, NextStepCard, ScreenLayout, SectionCard, StatusChip,
 } from '../../../../components';
+import { formatDate } from '../../../../components/AppDatePicker';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { fromApiDate, hasCode, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { meetingLine } from '../../../../reduxSaga/Helper/group/groupHelper';
 import { applicationLocked } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
-import { centerRequests } from '../../../../reduxSaga/Slice/center/centerSlice';
+import { centerActions, centerRequests } from '../../../../reduxSaga/Slice/center/centerSlice';
 import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
@@ -22,6 +23,12 @@ import MapPreview from '../MapPreview';
 import { getStyles } from './styles';
 
 const NO_GROUPS: never[] = [];
+
+/** "1 active · 2 waiting": waiting = groups that have not passed their GRT yet (groupCount − activeGroupCount). */
+const groupsMeta = (all: number, active: number) => [active ? `${active} active` : null, all - active > 0 ? `${all - active} waiting` : null].filter(Boolean).join(' · ') || undefined;
+
+/** Directions to the center in the phone's maps app: the Google Maps app when installed, else the browser (Android and iOS). */
+export const directionsUrl = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 
 const GROUP_TONE: Record<string, 'success' | 'warning' | 'info' | 'danger' | 'neutral'> = {
   Active: 'success',
@@ -53,6 +60,8 @@ const ApiCenterDetail = () => {
   const center = state.center?.id === centerId ? state.center : state.centers.find(c => c.id === centerId) ?? null;
 
   const load = useCallback(() => {
+    // A refusal from another center's Choose must not show here.
+    dispatch(centerActions.clearApiError('assignCenter'));
     dispatch(centerRequests.fetchCenter(centerId));
     dispatch(groupRequests.fetchCenterGroups(centerId));
   }, [centerId, dispatch]);
@@ -84,6 +93,8 @@ const ApiCenterDetail = () => {
       }),
     );
   const createGroup = () => navigation.navigate(MFI_ROUTES.CREATE_GROUP, { centerId });
+  const meetsToday = !!center.nextMeeting?.isToday && center.status === 'Active';
+  const hasPlace = center.latitude != null && center.longitude != null;
 
   let actions: ActionBarAction[];
   let next: string | undefined;
@@ -98,7 +109,7 @@ const ApiCenterDetail = () => {
   return (
     <ScreenLayout
       title={center.name}
-      subtitle={`${center.code} · ${center.village?.name ?? ''} · ${center.status}`}
+      subtitle={`${center.code} · ${center.village?.name ?? ''} · ${center.status}${center.formedOn ? ` since ${formatDate(new Date(center.formedOn))}` : ''}`}
       headerRight={center.status === 'Inactive' || (center.officer && center.officer.id !== myId) ? undefined : [{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.CENTER_FORM, { centerId }) }]}
       footer={<ActionBar next={next} actions={actions} />}>
       {choosing && customer ? (
@@ -121,7 +132,18 @@ const ApiCenterDetail = () => {
       ) : null}
       {center.status === 'Inactive' ? <Callout tone="warning" icon="alert" description="This center is inactive: no new loans or groups." /> : null}
 
-      <MapPreview height={104} />
+      <MapPreview
+        height={104}
+        left={
+          <StatusChip
+            size="sm"
+            keepCase
+            icon={center.latitude == null ? 'alert' : center.testLocation ? 'info' : 'mapPin'}
+            tone={center.latitude == null || center.testLocation ? 'warning' : 'success'}
+            label={center.latitude == null ? 'No GPS saved' : center.testLocation ? 'Test location' : `GPS ±${center.gpsAccuracyM ?? '?'} m`}
+          />
+        }
+      />
 
       <Card>
         <View style={s.meetingHead}>
@@ -147,6 +169,24 @@ const ApiCenterDetail = () => {
             {center.nextMeeting.note ? <AppText variant="caption" tone="muted" style={s.note}>{center.nextMeeting.note}</AppText> : null}
           </>
         ) : null}
+        {meetsToday || hasPlace ? (
+          // One row of actions: today's meeting (main, crimson) beside Navigate; either alone takes the full width.
+          <View style={s.actions}>
+            {meetsToday ? (
+              <AppButton containerStyle={s.action} variant="primary" icon="userCheck" title="Today’s meeting" onPress={() => navigation.navigate(MFI_ROUTES.CENTER_MEETING, { centerId })} />
+            ) : null}
+            {hasPlace ? (
+              <AppButton
+                containerStyle={s.action}
+                variant="secondary"
+                icon="navigation"
+                title="Navigate"
+                onPress={() => Linking.openURL(directionsUrl(center.latitude!, center.longitude!)).catch(() => toast.show('Could not open the maps app', { tone: 'warning' }))}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {hasPlace && center.testLocation ? <AppText variant="caption" tone="muted" style={s.testNote}>This place was saved by a test build, not by GPS: it may not be the real spot.</AppText> : null}
       </Card>
 
       {center.officer ? (
@@ -169,7 +209,7 @@ const ApiCenterDetail = () => {
         title={`Groups · ${groups.length}${center.targetGroups ? ` of ${center.targetGroups}` : ''}`}
         icon="users"
         titleStyle="bold"
-        meta={center.activeGroupCount ? `${center.activeGroupCount} active` : undefined}
+        meta={groupsMeta(center.groupCount ?? groups.length, center.activeGroupCount ?? 0)}
         flush>
         {groups.length ? (
           groups.map((g, i) => (

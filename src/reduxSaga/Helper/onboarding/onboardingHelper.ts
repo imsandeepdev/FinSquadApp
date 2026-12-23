@@ -38,6 +38,11 @@ export const targetForScreen = (screen: string | null | undefined, file: Custome
   if (screen === 'LOAN_ACCOUNT') {
     return file?.loanAccountId ? { route: MFI_ROUTES.LOAN_ACCOUNT, params: { loanId: file.loanAccountId } } : { route: MFI_ROUTES.APPLICATION_STATUS };
   }
+  // The repaid loan of 75 / 76 is in nextAction (the file's own loanAccountId is null once the loan closed).
+  if (screen === 'REPEAT_LOAN') {
+    const loanId = file?.nextAction?.loanAccountId;
+    return loanId ? { route: MFI_ROUTES.REPEAT_LOAN, params: { loanId } } : { route: MFI_ROUTES.CUSTOMER_ONBOARDING, params: { customerId: file?.customer.id } };
+  }
   const route = routeForScreen(screen);
   if (route === MFI_ROUTES.NEW_CUSTOMER) return { route, params: { edit: true } };
   if (route === MFI_ROUTES.CUSTOMER_ONBOARDING && file) return { route, params: { customerId: file.customer.id } };
@@ -82,6 +87,9 @@ export const routeForError = (error: ApiError | null | undefined): string | null
 export const targetForError = (error: ApiError | null | undefined, file: CustomerFile | null | undefined): NavTarget | null => {
   const route = routeForError(error);
   if (!route) return null;
+  // 16's 409 REPEAT_LOAN names the repaid loan next to the screen.
+  const repaid = (error?.data as { loanAccountId?: unknown } | undefined)?.loanAccountId;
+  if (error?.screen === 'REPEAT_LOAN' && typeof repaid === 'number') return { route: MFI_ROUTES.REPEAT_LOAN, params: { loanId: repaid } };
   return error?.screen ? targetForScreen(error.screen, file) : route === MFI_ROUTES.NEW_CUSTOMER ? targetForScreen('NEW_CUSTOMER', file) : { route };
 };
 

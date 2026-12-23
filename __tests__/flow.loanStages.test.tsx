@@ -377,7 +377,8 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     fake.sendBack(r, 'Quotation is not readable');
     await act(() => store.dispatch(onboardingRequests.getCustomer(r.id)));
     expect(app.see('Quotation is not readable')).toBe(true);
-    await app.press('Confirm the loan');
+    expect(app.see('Fix the loan')).toBe(true);
+    await app.press('Confirm again');
     app.expectRoute(R.KFS);
     expect(app.see('Sent back by credit')).toBe(true);
     await app.type('Credit reads this', 'New photo of the quotation');

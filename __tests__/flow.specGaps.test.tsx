@@ -156,6 +156,32 @@ describe('group', () => {
   });
 });
 
+test('the group shows its CGT log: each session held, when, who came and who held it (29 cgt.sessions)', async () => {
+  const at = (day: number, h: number) => new Date(2026, 11, day, h, 0).toISOString();
+  const session = (n: number, status: string, present: number) => ({
+    id: n, sessionNo: n, status, startedAt: at(16 + n, 10), endedAt: at(16 + n, 11), topics: ['JLG', 'RATES'], present, total: 4, notes: null, conductedBy: 'Pinky Sharma', testLocation: false,
+  });
+  const app = await launch(R.GROUP, { groupId: 1 }, {
+    stage: null,
+    setup: () => {
+      fake.seedGroup(fake.seedCenter().id, [], { cgtDone: 2, sessions: [session(1, 'Done', 4), session(2, 'Incomplete', 3)] });
+    },
+  });
+  expect(app.see('CGT log')).toBe(true);
+  expect(app.see('2 of 3 done')).toBe(true);
+  expect(app.see('17/12/2026 · 10:00–11:00 · 60 min')).toBe(true);
+  expect(app.see('4 of 4 present · 2 topics · Pinky Sharma')).toBe(true);
+  expect(app.see('3 of 4 present')).toBe(true);
+  expect(app.see('Incomplete')).toBe(true);
+  await app.unmount();
+});
+
+test('no CGT held yet: no log', async () => {
+  const app = await launch(R.GROUP, { groupId: 1 }, { stage: null, setup: () => { fake.seedGroup(fake.seedCenter().id); } });
+  expect(app.see('CGT log')).toBe(false);
+  await app.unmount();
+});
+
 test('a declined loan: the status says so and why', async () => {
   const app = await launch(R.APPLICATION_STATUS, undefined, {
     stage: 'grouped',
@@ -204,4 +230,79 @@ test('income of 6 active months counts half the year', () => {
   const activity = (months: string) => ({ id: 1, category: 'service' as const, details: { type: 'TAILOR', seasonality: '', place: '', years: '', workers: '', months }, values: { dailyEarnings: '500', workingDays: '20' } });
   expect(activityTotals(activity('') as any).gross).toBe(10000);
   expect(activityTotals(activity('6') as any).gross).toBe(5000);
+});
+
+test('center: Navigate opens directions to its GPS place in the maps app; a test-build place says so; no place, no button', async () => {
+  const { Linking } = require('react-native');
+  const open = Linking.openURL as jest.Mock;
+  const app = await launch(R.CENTER_DETAIL, { centerId: 1 }, { stage: null, setup: () => { fake.seedCenter({ latitude: 26.75664, longitude: 80.97269, testLocation: true }); } });
+  open.mockClear();
+  await app.press('Navigate', { exact: true });
+  expect(open).toHaveBeenCalledWith('https://www.google.com/maps/dir/?api=1&destination=26.75664,80.97269&travelmode=driving');
+  expect(app.see('saved by a test build')).toBe(true);
+  await app.unmount();
+
+  const none = await launch(R.CENTER_DETAIL, { centerId: 1 }, { stage: null, setup: () => { fake.seedCenter(); } });
+  expect(none.see('Navigate')).toBe(false);
+  await none.unmount();
+});
+
+describe('center flow against API 21 to 28', () => {
+  test('list: every center shows its next meeting, a moved one in amber', async () => {
+    const app = await launch(R.CENTERS, undefined, {
+      stage: null,
+      setup: () => {
+        fake.seedCenter({ name: 'Rampur Mahila', nextMeeting: { date: '2026-12-30', time: '10:00', isToday: false } });
+        fake.seedCenter({ name: 'Deoti Mahila', nextMeeting: { date: '2026-12-31', time: '11:00', isToday: false, movedFrom: '2026-12-25' } });
+      },
+    });
+    expect(app.see('Next 30/12/2026 · 10:00')).toBe(true);
+    expect(app.see('Next 31/12/2026 · 11:00 · moved')).toBe(true);
+    await app.unmount();
+  });
+
+  test('detail: formed on, GPS accuracy, groups active and waiting, and today’s live meeting opens', async () => {
+    const app = await launch(R.CENTER_DETAIL, { centerId: 1 }, {
+      stage: null,
+      setup: () => {
+        const c = fake.seedCenter({ status: 'Active', formedOn: new Date(2026, 11, 20).toISOString(), latitude: 26.8, longitude: 80.9, gpsAccuracyM: 15, activeGroupCount: 1, nextMeeting: { date: '2026-12-23', time: '10:00', isToday: true } });
+        fake.seedGroup(c.id, [], { status: 'Active' });
+        fake.seedGroup(c.id, [], { name: 'Ganga Mahila' });
+      },
+    });
+    expect(app.see('Active since 20/12/2026')).toBe(true);
+    expect(app.see('GPS ±15 m')).toBe(true);
+    expect(app.see('1 active · 1 waiting')).toBe(true);
+    await app.press('Today’s meeting', { exact: true });
+    app.expectRoute(R.CENTER_MEETING);
+    await app.unmount();
+  });
+
+  test('detail: no GPS saved says so, and another day has no meeting button', async () => {
+    const app = await launch(R.CENTER_DETAIL, { centerId: 1 }, { stage: null, setup: () => { fake.seedCenter({ status: 'Active' }); } });
+    expect(app.see('No GPS saved')).toBe(true);
+    expect(app.see('Today’s meeting')).toBe(false);
+    await app.unmount();
+  });
+
+  test('form and create group from the Centers menu: no step bar; a taken name shows under the name', async () => {
+    const form = await launch(R.CENTER_FORM, undefined, { stage: null, setup: () => { fake.seedCenter({ name: 'Rampur Mahila' }); } });
+    expect(form.see('Step 4 of 10')).toBe(false);
+    const name = form.tree.root.findAll(n => n.props.title === 'Center name' && n.props.onChangeText).pop()!;
+    expect(form.tree.root.findAll(n => n.props.title === 'Landmark' && n.props.onChangeText).pop()!.props.maxLength).toBe(300);
+    await ReactTestRenderer.act(async () => { name.props.onChangeText('Rampur Mahila'); });
+    await form.type('e.g. Panchayat bhawan', 'Panchayat bhawan');
+    await ReactTestRenderer.act(async () => {
+      form.tree.root.findAll(n => n.props.title === 'Village *' && n.props.onSelect).pop()!.props.onSelect('8');
+    });
+    await form.press('Next: meeting');
+    await form.press('Create center');
+    expect(form.see('A center with this name already exists')).toBe(true);
+    expect(form.tree.root.findAll(n => n.props.title === 'Center name' && n.props.errorMessage === 'A center with this name already exists').length).toBeGreaterThan(0);
+    await form.unmount();
+
+    const create = await launch(R.CREATE_GROUP, { centerId: 1 }, { stage: null, setup: () => { fake.seedCenter(); } });
+    expect(create.see('Step 5 of 10')).toBe(false);
+    await create.unmount();
+  });
 });

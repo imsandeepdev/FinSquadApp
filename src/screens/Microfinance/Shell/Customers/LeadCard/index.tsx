@@ -17,6 +17,8 @@ interface Props {
   /** Bureau score on the right; null = "No score"; omit to hide (applications). */
   score?: number | null;
   step: number;
+  /** From the card (`totalSteps`); 10 when absent. */
+  totalSteps?: number;
   note: string;
   /** Right end of the footer; a chevron when omitted. */
   date?: string;
@@ -27,7 +29,7 @@ interface Props {
 const band = (score: number) => (score >= 750 ? 'excellent' : score >= 650 ? 'good' : score >= 550 ? 'fair' : 'poor');
 
 /** Customer / application card of the Customers tab: who, what, where it stands. */
-const LeadCard: React.FC<Props> = ({ name, meta, chip, amount, product, score, step, note, date, onPress }) => {
+const LeadCard: React.FC<Props> = ({ name, meta, chip, amount, product, score, step, totalSteps = 10, note, date, onPress }) => {
   const { theme: { themeColor: c } } = useTheme();
   const s = getStyles(c);
   return (
@@ -67,7 +69,7 @@ const LeadCard: React.FC<Props> = ({ name, meta, chip, amount, product, score, s
 
       <View style={s.bottom}>
         <View style={s.step}>
-          <AppText variant="caption" num style={s.stepText}>Step {step} of 10</AppText>
+          <AppText variant="caption" num style={s.stepText}>Step {step} of {totalSteps}</AppText>
         </View>
         <AppText variant="xs" numberOfLines={1} style={s.note}>{note}</AppText>
         {date ? (

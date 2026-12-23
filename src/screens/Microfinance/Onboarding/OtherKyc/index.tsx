@@ -46,6 +46,8 @@ const OtherKycScreen = () => {
 
   const rules = fieldRules(file.fields);
   const locked = file.customer.locked.ids;
+  // The PAN has its own lock (a missing one may still be added while no application is open); older answers only have `ids`.
+  const panLocked = file.customer.locked.pan ?? locked;
   // A saved number may come back masked after the credit check: unchanged is fine.
   const voterOk = VOTER_RE.test(voter) || (!!savedVoter && voter === savedVoter);
   const panOk = !rules.shown('pan') || (pan ? pan === savedPan || PAN_RE.test(pan) : !rules.needed('pan'));
@@ -54,13 +56,10 @@ const OtherKycScreen = () => {
     ...(rules.needed('pan') && !pan ? ['PAN'] : []),
     ...missingDocuments(file.documents).map(d => d.name),
   ];
-  const blocker = voter && !voterOk
-    ? 'Enter a valid Voter ID to run the credit check'
-    : pan && !panOk
-      ? 'Fix the PAN or clear it'
-      : missing.length
-        ? `Still needed: ${missing.join(', ')}`
-        : '';
+  const inputProblem = voter && !voterOk ? 'Enter a valid Voter ID to run the credit check' : pan && !panOk ? 'Fix the PAN or clear it' : '';
+  const blocker = inputProblem || (missing.length ? `Still needed: ${missing.join(', ')}` : '');
+  // The server's own words for what is still missing (nextAction.hint), as sent, before the app's list.
+  const fileHint = file.nextAction?.screen === 'OTHER_KYC' ? file.nextAction.hint : null;
 
   // The credit check is done (opened again, e.g. for a rejected photo): nothing to run here.
   const checked = creditCheckDone(file) && !file.creditCheck?.expired;
@@ -104,7 +103,7 @@ const OtherKycScreen = () => {
       footer={
         <ActionBar
           next={checked ? undefined : 'Credit check'}
-          hint={checked ? undefined : blocker || serverHint || 'Needs internet · bureau by Aadhaar reference and Voter ID'}
+          hint={checked ? undefined : inputProblem || serverHint || fileHint || blocker || 'Needs internet · bureau by Aadhaar reference and Voter ID'}
           actions={[action]}
         />
       }>
@@ -131,7 +130,7 @@ const OtherKycScreen = () => {
               placeholder="ABCDE1234F"
               autoCapitalize="characters"
               maxLength={10}
-              locked={locked}
+              locked={panLocked}
               value={pan}
               onChangeText={t => setPan(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
               isError={!!panError}

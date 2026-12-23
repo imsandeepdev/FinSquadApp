@@ -80,10 +80,10 @@ const Gauge: React.FC<Props> = ({ score, width = 260 }) => {
         <AppText variant="caption" tone="muted">{MAX}</AppText>
       </View>
       <AppText variant="display" num style={{ fontSize: rs(52), lineHeight: rs(56), marginTop: rs(2) }}>
-        {score === null ? 'NH' : Math.round(shown)}
+        {score === null ? '—' : Math.round(shown)}
       </AppText>
       <AppText variant="caps" style={{ color: band ? c.cibil[band.key] : c.textMuted, fontSize: rs(13), letterSpacing: 1.6 }}>
-        {band ? band.label : 'New to credit'}
+        {band ? band.label : 'No score · new to credit'}
       </AppText>
     </View>
   );

@@ -250,7 +250,7 @@ describe('collection (59 to 63)', () => {
     await again.press('Check the last payment');
     const bodies = sent('POST', /payments$/).map(c => c.body);
     expect(bodies[bodies.length - 1]).toEqual(kept); // same body, same clientRef
-    expect(again.see('The payment was already saved')).toBe(true);
+    expect(again.see('The payment was already received')).toBe(true);
     expect(money().payments.size).toBe(1);
     expect(await loadPending(pendingPaymentKey(fake.USER.id, LOAN))).toBeNull();
     await again.unmount();

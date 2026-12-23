@@ -14,7 +14,7 @@ import { canEditMembers, openChecks, waitingOnBranchManager } from '../../../../
 import { targetForScreen } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
-import { CheckStatus, GroupMember } from '../../../../reduxSaga/TypeRequest/group/groupTypes';
+import { CgtSessionRecord, CheckStatus, GroupMember } from '../../../../reduxSaga/TypeRequest/group/groupTypes';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
@@ -35,6 +35,15 @@ const dayAndTime = (iso: string) => {
   const d = new Date(iso);
   return `${formatDate(d)} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+const hhmm = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** "17/12/2026 · 10:00–11:00 · 60 min". */
+const sessionWhen = (s: CgtSessionRecord) =>
+  `${formatDate(new Date(s.startedAt))} · ${hhmm(s.startedAt)}–${hhmm(s.endedAt)} · ${Math.round((Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 60000)} min`;
 
 /**
  * A server group (route param `groupId`): GET /groups/:id (29), refreshed whenever it comes into view.
@@ -125,7 +134,7 @@ const ApiGroupView = () => {
   let primary: ActionBarAction;
   switch (g.nextAction.key) {
     case 'add_members':
-      primary = { label: 'Add members', icon: 'userPlus', onPress: openAdd };
+      primary = { label: 'Add members', icon: 'userPlus', onPress: openAdd, disabled: !editable || g.size.members >= g.size.max };
       break;
     case 'pledge':
       primary = { label: 'Sign the pledge', icon: 'pen', onPress: () => go(MFI_ROUTES.GROUP_PLEDGE) };
@@ -250,6 +259,21 @@ const ApiGroupView = () => {
           right={g.grt?.status === 'Passed' ? <StatusChip label="Passed" tone="success" icon="check" size="sm" /> : undefined}
         />
       </Card>
+
+      {g.cgt.sessions.length ? (
+        <SectionCard title="CGT log" icon="clipboard" titleStyle="bold" flush meta={`${g.cgt.done} of 3 done`}>
+          {g.cgt.sessions.map((s, i) => (
+            <ListRow
+              key={s.id}
+              divider={i > 0}
+              title={`CGT ${s.sessionNo}`}
+              // Two lines: when, then who came and what was covered (the row shows at most two).
+              subtitle={`${sessionWhen(s)}\n${[`${s.present} of ${s.total} present`, `${s.topics.length} topics`, s.conductedBy, s.testLocation ? 'test location' : null, s.notes].filter(Boolean).join(' · ')}`}
+              right={<StatusChip label={s.status} tone={s.status === 'Done' ? 'success' : 'warning'} icon={s.status === 'Done' ? 'checkCircle' : 'alert'} size="sm" />}
+            />
+          ))}
+        </SectionCard>
+      ) : null}
 
       <AddSheet visible={adding} group={g} onClose={() => setAdding(false)} onAdded={onAdded} onOpenCustomer={openMember} />
       <VerifySheet member={g.members.find(m => m.customerId === checking) ?? null} onClose={() => setChecking(null)} onFix={openMemberAt} />

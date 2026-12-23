@@ -39,6 +39,8 @@ export interface Cash {
   notes: number[];
   /** The last 30. */
   deposits: Deposit[];
+  /** What this officer collected (cash and UPI) that waits for the collection officer, then the branch manager. */
+  approvals?: { toCheck: { count: number; amount: number }; toApprove: { count: number; amount: number } };
 }
 
 /** 65, as it is kept on the phone: the slip's photo is not kept (a saved deposit comes back without it). */

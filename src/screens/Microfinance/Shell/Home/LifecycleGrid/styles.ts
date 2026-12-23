@@ -10,7 +10,7 @@ export const getStyles = (c: ThemeColorType) =>
     tile: {
       width: rs(50),
       height: rs(50),
-      borderRadius: rs(12),
+      borderRadius: rs(14),
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.cardColor,
@@ -28,10 +28,10 @@ export const getStyles = (c: ThemeColorType) =>
       borderRadius: rs(9),
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.primaryText,
+      backgroundColor: c.appColor,
       borderWidth: 2,
       borderColor: c.background,
     },
-    badgeText: { color: c.cardColor, fontSize: rs(10.5), lineHeight: rs(13) },
+    badgeText: { color: c.white, fontSize: rs(10.5), lineHeight: rs(13) },
     label: { fontSize: rs(11.5), lineHeight: rs(14), fontWeight: '500', color: c.primaryLightText, textAlign: 'center' },
   });

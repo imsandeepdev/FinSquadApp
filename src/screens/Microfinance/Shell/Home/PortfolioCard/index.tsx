@@ -5,8 +5,7 @@ import { TextTone } from '../../../../../components/AppText';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import SectionHead from '../SectionHead';
 import { formatMoney } from '../../../../../utils/format';
-import { Collections } from '../../../../../reduxSaga/TypeRequest/collect';
-import { PayoutList } from '../../../../../reduxSaga/TypeRequest/payout';
+import { HomeData } from '../../../../../reduxSaga/TypeRequest/home/homeTypes';
 import { shortMoney } from '../view';
 import { styles } from './styles';
 
@@ -18,33 +17,45 @@ interface Tile {
   tone?: TextTone;
 }
 
-const tilesOf = ({ summary, counts, late }: Collections): Tile[] => {
-  const over30 = Object.entries(late).reduce((n, [days, loans]) => n + (days === '1-30' ? 0 : loans), 0);
-  return [
-    { label: 'Active loans', value: summary.loans, format: n => String(Math.round(n)), sub: `${counts.overdue} overdue` },
-    { label: 'Outstanding', value: summary.outstanding, format: n => shortMoney(n), sub: `across ${summary.loans} loans` },
-    { label: 'Overdue', value: summary.overdue, format: n => shortMoney(n), sub: counts.overdue ? `on ${counts.overdue} ${counts.overdue === 1 ? 'loan' : 'loans'}` : 'Nothing is late', tone: counts.overdue ? 'danger' : 'success' },
-    { label: 'Late over 30 days', value: over30, format: n => String(Math.round(n)), sub: over30 ? 'loans · visit them first' : 'No loan', tone: over30 ? 'warning' : 'success' },
-  ];
-};
+type Portfolio = NonNullable<HomeData['portfolio']>;
+const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
+
+/** Efficiency is coloured by its target, PAR 30 by its limit; null (nothing to count) shows "–". */
+const tilesOf = (p: Portfolio, overdue: HomeData['overdue']): Tile[] => [
+  { label: 'Active loans', value: p.activeLoans, format: n => String(Math.round(n)), sub: overdue?.customers ? `${overdue.customers} overdue` : 'None overdue' },
+  { label: 'Outstanding', value: p.outstanding, format: n => shortMoney(n), sub: 'principal' },
+  {
+    label: 'Efficiency',
+    value: p.efficiency ?? 0,
+    format: n => (p.efficiency === null ? '–' : pct(n)),
+    sub: p.efficiency === null ? `nothing due in ${p.efficiencyDays} days` : `target ${p.efficiencyTarget}% · last ${p.efficiencyDays} days`,
+    tone: p.efficiency === null ? undefined : p.efficiency >= p.efficiencyTarget ? 'success' : 'warning',
+  },
+  {
+    label: 'PAR 30',
+    value: p.par30 ?? 0,
+    format: n => (p.par30 === null ? '–' : pct(n)),
+    sub: p.par30 === null ? 'no running loan' : `limit ${p.parLimit}%`,
+    tone: p.par30 === null ? undefined : p.par30 <= p.parLimit ? 'success' : 'danger',
+  },
+];
 
 interface Props {
-  collections: Collections;
-  /** 58: what was paid out today. */
-  paidOut?: PayoutList['today'];
+  portfolio: Portfolio;
+  overdue: HomeData['overdue'];
   /** When the numbers were read, "08:12". */
   updated?: string;
   offline: boolean;
 }
 
-/** My portfolio: four animated figures plus today's payouts. Needs internet to refresh. */
-const PortfolioCard: React.FC<Props> = ({ collections, paidOut, updated, offline }) => {
+/** My portfolio (74): active loans, outstanding principal, efficiency, PAR 30, and what was paid out this month. Needs internet to refresh. */
+const PortfolioCard: React.FC<Props> = ({ portfolio, overdue, updated, offline }) => {
   const { theme: { themeColor } } = useTheme();
   return (
     <View style={styles.wrap}>
       <SectionHead title="My portfolio" right={updated ? `${offline ? 'Last read' : 'Updated'} ${updated}` : undefined} />
       <View style={styles.grid}>
-        {tilesOf(collections).map(t => (
+        {tilesOf(portfolio, overdue).map(t => (
           <Card key={t.label} padded={12} style={styles.tile}>
             <AppText variant="caps" tone="muted" numberOfLines={1}>{t.label}</AppText>
             <AnimatedNumber value={t.value} format={t.format} variant="title" tone={t.tone} num style={styles.value} />
@@ -55,8 +66,8 @@ const PortfolioCard: React.FC<Props> = ({ collections, paidOut, updated, offline
       <Card variant="well" padded={12}>
         <View style={styles.disbursed}>
           <AppIcon name="banknote" size={18} color={themeColor.textMuted} />
-          <AppText variant="sm" style={styles.flex}>Paid out today</AppText>
-          <AppText variant="sm" bold num>{paidOut ? `${formatMoney(paidOut.amount)} · ${paidOut.count} ${paidOut.count === 1 ? 'loan' : 'loans'}` : '–'}</AppText>
+          <AppText variant="sm" style={styles.flex}>Paid out this month</AppText>
+          <AppText variant="sm" bold num>{`${formatMoney(portfolio.disbursedThisMonth.amount)} · ${portfolio.disbursedThisMonth.loans} ${portfolio.disbursedThisMonth.loans === 1 ? 'loan' : 'loans'}`}</AppText>
         </View>
         {offline ? (
           <View style={styles.offline}>

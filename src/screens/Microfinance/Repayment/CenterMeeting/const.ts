@@ -1,3 +1,4 @@
+import type { MeetingMemberStatus } from '../../../../reduxSaga/TypeRequest/collect';
 import type { StatusChipProps } from '../../../../components/StatusChip';
 import { MEMBERS } from '../const';
 import { CollectMember } from '../types';
@@ -48,3 +49,21 @@ export const GROUPS: MeetingGroup[] = [
   { name: 'Ganga JLG-4', collected: 2020, due: 2423, rows: [] },
   { name: 'Durga JLG-3', collected: 1522, due: 1922, rows: [] },
 ];
+
+// ---------- Live meeting (70) ----------
+
+export const MEMBER_CHIP: Record<MeetingMemberStatus, Chip> = {
+  PAID: { label: 'Paid', tone: 'success', icon: 'shieldCheck' },
+  AUTOPAY: { label: 'Autopay ✓', tone: 'success', icon: 'shieldCheck' },
+  PARTIAL: { label: 'Partial', tone: 'warning', icon: 'clock' },
+  ABSENT: { label: 'Absent', tone: 'neutral', icon: 'minus', dashed: true },
+  DUE: { label: 'Due', tone: 'info', icon: 'wallet' },
+  NOTHING_DUE: { label: 'Nothing due', tone: 'neutral', icon: 'check' },
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** "10:02", the phone's time of an ISO instant. */
+export const clock = (iso: string) => {
+  const d = new Date(iso);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};

@@ -1,6 +1,37 @@
-/** Collection · loans to collect from, loan account, payment (59 to 63). */
+/** Collection · loans to collect from, loan account, payment (59 to 63), with the promise and Autopay result (22 Dec 2026). */
 
 export type CollectView = 'today' | 'overdue' | 'upcoming' | 'all';
+
+/** The customer's promise to pay the rest. OPEN: the day is still ahead; KEPT: paid by then; BROKEN: the day passed. */
+export interface LoanPromise {
+  date: string;
+  amount: number;
+  /** The label, e.g. "Wages are late". */
+  reason: string;
+  status: 'OPEN' | 'KEPT' | 'BROKEN';
+}
+
+/** The last Autopay the office sent to the bank. SENT: no result yet, take no money; FAILED: collect it in cash or by UPI. */
+export interface LoanAutopay {
+  status: 'SENT' | 'PAID' | 'FAILED';
+  amount: number;
+  reason: string | null;
+  sentAt: string;
+}
+
+/** When a customer may be called, India time. `open` is only right at the moment of the answer: use from / to with the phone's clock. */
+export interface ContactHours {
+  from: string;
+  to: string;
+  open: boolean;
+}
+
+/** The last call or visit (73). */
+export interface LastFollowup {
+  kind: FollowupKind;
+  label: string;
+  at: string;
+}
 
 export interface CollectionItem {
   loanId: number;
@@ -24,7 +55,16 @@ export interface CollectionItem {
   nextAmount: number | null;
   outstanding: number;
   instalments: number;
+  /** Paid and approved by the branch. */
   instalmentsPaid: number;
+  /** Received, not approved by the branch yet: show Pending, not Paid. */
+  instalmentsPending?: number;
+  pendingAmount?: number;
+  promise?: LoanPromise | null;
+  autopay?: LoanAutopay | null;
+  /** null: nothing paid yet. */
+  lastPaidAt?: string | null;
+  lastFollowup?: LastFollowup | null;
 }
 
 /** 59. summary, counts and late cover every loan; a search changes only items. */
@@ -39,6 +79,7 @@ export interface Collections {
   late: Record<string, number>;
   /** Loans left out of the list (at most 300 are sent). */
   more: number;
+  contact?: ContactHours;
   items: CollectionItem[];
 }
 
@@ -47,7 +88,8 @@ export interface CollectionsQuery {
   q?: string;
 }
 
-export type InstalmentStatus = 'PAID' | 'PARTIAL' | 'OVERDUE' | 'DUE' | 'UPCOMING' | 'CANCELLED';
+/** PENDING: all of it received, the branch has not approved it yet. */
+export type InstalmentStatus = 'PENDING' | 'PAID' | 'PARTIAL' | 'OVERDUE' | 'DUE' | 'UPCOMING' | 'CANCELLED';
 
 export interface LoanInstalment {
   no: number;
@@ -58,6 +100,12 @@ export interface LoanInstalment {
   paid: number;
   left: number;
   paidOn: string | null;
+  /** Interest not charged because of a pay-off. */
+  interestWaived?: number;
+  /** The part that waits for the branch. */
+  pending?: number;
+  /** Paid before its day. */
+  advance?: boolean;
   status: InstalmentStatus;
 }
 
@@ -78,6 +126,20 @@ export interface LoanReceipt {
   status: 'Posted' | 'Reversed' | (string & {});
   reversedAt: string | null;
   reversalReason: string | null;
+  /** The promise taken with this payment (no status). */
+  promise?: Omit<LoanPromise, 'status'> | null;
+  /** PENDING: the collection officer checks it; CHECKED: the branch manager approves it. null: needs none (Autopay). */
+  approval?: ReceiptApproval | null;
+  /** The instalments it paid; empty when reversed. */
+  covers?: { no: number; date: string; amount: number; advance: boolean }[];
+}
+
+export interface ReceiptApproval {
+  status: 'PENDING' | 'CHECKED' | 'APPROVED';
+  checkedBy: string | null;
+  checkedAt: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
 }
 
 /** 60. Every figure is the server's: the app adds nothing up. */
@@ -96,8 +158,15 @@ export interface LoanAccount {
   disbursedOn: string;
   lastDueDate: string;
   closedAt: string | null;
+  /** REPAID (every instalment), PAID_OFF (68) or COOLING_OFF_EXIT. */
+  closedReason?: 'REPAID' | 'PAID_OFF' | 'COOLING_OFF_EXIT' | null;
   instalments: number;
+  /** Approved by the branch. */
   instalmentsPaid: number;
+  /** Received, waiting for the branch. */
+  instalmentsPending?: number;
+  /** The money that waits for the branch: already counted in dueNow, overdue, leftToPay and most. */
+  pendingAmount?: number;
   paid: number;
   overdue: number;
   missed: number;
@@ -112,8 +181,28 @@ export interface LoanAccount {
   leftToPay: number;
   outstanding: number;
   canCollect: boolean;
+  /** Show "Pay off loan" (67, 68). */
+  canPayOff?: boolean;
+  /** Show "Repeat loan" (75): the customer repaid it. */
+  canRepeat?: boolean;
   /** Why not. */
   blocked: string | null;
+  /** Interest a pay-off did not charge. */
+  interestWaived?: number;
+  autopay?: LoanAutopay | null;
+  promise?: LoanPromise | null;
+  /** The choices of the promise form of 61. */
+  promiseReasons?: { value: string; label: string }[];
+  /** The farthest promise day, in days from today. */
+  promiseDays?: number;
+  /** Show "Record a call or visit" (73): something is due and it is the officer's own customer. */
+  canFollowUp?: boolean;
+  contact?: ContactHours;
+  /** The last 20 calls and visits, newest first. */
+  followups?: Followup[];
+  followupsTotal?: number;
+  /** The choices of 73; `reached` outcomes need a note or a promise. */
+  followupKinds?: { value: FollowupKind; label: string; outcomes: { value: string; label: string; reached: boolean }[] }[];
   schedule: LoanInstalment[];
   receipts: LoanReceipt[];
   modes: { value: PayModeCode; label: string }[];
@@ -135,6 +224,10 @@ export interface PaymentBody {
   paidBy: string;
   /** CASH: must add up to the amount. */
   denominations?: Denominations;
+  /** Required when amount is less than dueNow: why, and the day the rest comes (YYYY-MM-DD). amount left out = all that stays due. */
+  promise?: { reason: string; date: string; amount?: number };
+  /** Kept on the phone only: a pay-off (68), sent to its own path, without this flag. */
+  payoff?: true;
 }
 
 export interface PaymentResponse {
@@ -146,5 +239,39 @@ export interface PaymentResponse {
 
 /** What the payment sheet fills; the saga adds the clientRef. */
 export type PaymentForm = Omit<PaymentBody, 'clientRef'>;
+
+// ---------- 73. Overdue follow-up ----------
+
+export type FollowupKind = 'CALL' | 'VISIT';
+
+export interface Followup {
+  id: number;
+  kind: FollowupKind;
+  outcome: string;
+  label: string;
+  note: string | null;
+  /** What was due at that time. */
+  due: number;
+  at: string;
+  by: { id: number; name: string } | null;
+  promise: Omit<LoanPromise, 'status'> | null;
+}
+
+/** 73. SPOKE and MET need a note or a promise, and only they may carry a promise (the rules of 61). */
+export interface FollowupBody {
+  clientRef: string;
+  kind: FollowupKind;
+  outcome: string;
+  note?: string;
+  promise?: { reason: string; date: string; amount?: number };
+}
+
+export type FollowupForm = Omit<FollowupBody, 'clientRef'>;
+
+export interface FollowupResponse {
+  followup: Followup;
+  repeated: boolean;
+  loan: LoanAccount;
+}
 
 // ---------- 64 to 66. Cash in hand ----------

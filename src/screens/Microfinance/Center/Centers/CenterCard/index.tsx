@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppIcon, AppText, Card, StatusChip } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
+import { fromApiDate } from '../../../../../reduxSaga/Helper/common/apiHelper';
 import { frequencyLabel, meetingLine } from '../../../../../reduxSaga/Helper/group/groupHelper';
 import { Center } from '../../../../../reduxSaga/TypeRequest/center/centerTypes';
 import { LoanFrequency } from '../../../../../reduxSaga/TypeRequest/loan';
@@ -43,7 +44,18 @@ const CenterCard: React.FC<Props> = ({ center, loanFrequency, onPress }) => {
         <StatusChip label={center.status} tone={status.tone} icon={status.icon} />
       </View>
       <AppText variant="xs" style={s.meeting}>{meetingLine(center)}</AppText>
-      {center.nextMeeting?.isToday ? <StatusChip label={`Meeting today · ${center.nextMeeting.time}`} tone="info" icon="calendar" size="sm" keepCase /> : null}
+      {center.nextMeeting?.isToday ? (
+        <StatusChip label={`Meeting today · ${center.nextMeeting.time}`} tone="info" icon="calendar" size="sm" keepCase />
+      ) : center.nextMeeting ? (
+        // Moved off a holiday or Sunday: the chip says so in amber.
+        <StatusChip
+          label={`Next ${fromApiDate(center.nextMeeting.date)} · ${center.nextMeeting.time}${center.nextMeeting.movedFrom ? ' · moved' : ''}`}
+          tone={center.nextMeeting.movedFrom ? 'warning' : 'neutral'}
+          icon="calendar"
+          size="sm"
+          keepCase
+        />
+      ) : null}
       {loanFrequency && center.meetingFrequency !== loanFrequency ? (
         <StatusChip label={`Loan is ${frequencyLabel(loanFrequency)}: does not match`} tone="warning" icon="alert" size="sm" keepCase />
       ) : null}

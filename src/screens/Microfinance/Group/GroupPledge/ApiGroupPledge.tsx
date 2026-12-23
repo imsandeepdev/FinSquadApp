@@ -22,7 +22,7 @@ const ApiGroupPledge = () => {
   const groupId: number = useRoute<any>().params?.groupId;
   const toast = useToast();
   const onApiError = useApiError();
-  const { dispatch, group: state, call } = useGroupApi();
+  const { dispatch, file, group: state, call } = useGroupApi();
   const g = state.group?.id === groupId ? state.group : null;
   const [language, setLanguage] = useState<'en' | 'hi'>('en');
   const [signing, setSigning] = useState<GroupMember | null>(null);
@@ -59,11 +59,13 @@ const ApiGroupPledge = () => {
     );
   };
 
+  // Opened from the center with no customer of this group: no onboarding step strip.
+  const isMember = !!file && g.members.some(m => m.customerId === file.customer.id);
   return (
     <ScreenLayout
       title="Group pledge"
-      subtitle={`Step ${STEP.group} of 10 · ${g.name} · ${g.pledge.signed} of ${g.pledge.total} signed`}
-      stage={stageProps(STEP.group)}
+      subtitle={`${isMember ? `Step ${STEP.group} of 10 · ` : ''}${g.name} · ${g.pledge.signed} of ${g.pledge.total} signed`}
+      stage={isMember ? stageProps(STEP.group) : undefined}
       footer={
         <ActionBar
           actions={

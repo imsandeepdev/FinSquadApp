@@ -67,7 +67,11 @@ describe('stages 1-4 · the chain, pressing only the primary button', () => {
 
   test('Back loops: the saved form is replaced; the pen edits the open customer (PATCH) and pops back', async () => {
     const app = await launch(undefined, undefined, { stage: null });
-    await app.press('Onboard');
+    // The Onboard tile lists stage 1 now (74); the quick action opens the form.
+    await ReactTestRenderer.act(async () => {
+      app.tree.root.findAll(n => n.props.accessibilityLabel === 'New customer' && typeof n.props.onPress === 'function').pop()!.props.onPress();
+      await settle();
+    });
     await fillNewCustomer(app);
     await app.press('Save & continue');
     app.expectRoute(R.CONSENT);
@@ -409,7 +413,9 @@ describe('stages 1-4 · no silent button', () => {
       });
       const beforeText = snapshot(app);
       const beforeRoute = app.route();
-      const pickers = () => (launchCamera as jest.Mock).mock.calls.length + (launchImageLibrary as jest.Mock).mock.calls.length;
+      // The camera, the gallery and a GPS read hand over to the OS: visible on a phone even when the result is the same.
+      const pickers = () =>
+        (launchCamera as jest.Mock).mock.calls.length + (launchImageLibrary as jest.Mock).mock.calls.length + require('@react-native-community/geolocation').getCurrentPosition.mock.calls.length;
       const beforePickers = pickers();
       try {
         await ReactTestRenderer.act(async () => {

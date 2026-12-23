@@ -101,7 +101,7 @@ export interface ConfirmationView {
   /** Credit sent the loan back: show the reason and ask what was fixed (38 `fixNote`). */
   sentBack?: { reason: string; at: string } | null;
   /** After confirming. docLink: the KFS page the customer also got by SMS, valid 7 days; null when there is none. */
-  confirmation: { acceptedAt?: string; docLink?: { url: string; expiresAt: string } | null } | null;
+  confirmation: { acceptedAt?: string; sha256?: string; docLink?: { url: string; expiresAt: string } | null } | null;
 }
 
 /** 37. The OTP is bound to the KFS hash: changed terms need a new OTP. */

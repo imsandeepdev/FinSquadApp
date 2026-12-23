@@ -98,7 +98,7 @@ describe('auth saga', () => {
   it('login sends device fields without a token, saves the token, stores the user', async () => {
     routes['POST /mobile/auth/login'] = () => [200, { token: 't1', user }];
     const onSuccess = jest.fn();
-    store.dispatch(authRequests.login({ mobile: '9810000018', password: 'Test@1234' }, { onSuccess }));
+    store.dispatch(authRequests.login({ mobile: '9810000018', password: 'Fake@1234' }, { onSuccess }));
     await flush();
     expect(jsonBody(0)).toMatchObject({ mobile: '9810000018', deviceId: 'test-device-id', platform: 'ios', appVersion: '2.4.0' });
     expect(headers(0).Authorization).toBeUndefined();

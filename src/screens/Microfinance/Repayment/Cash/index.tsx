@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { ActionBar, AppButton, AppText, Callout, Card, EmptyState, MeterBar, ScreenLayout, SectionCard, StatusChip } from '../../../../components';
+import { ActionBar, AppButton, AppText, Callout, Card, EmptyState, KeyValueList, MeterBar, ScreenLayout, SectionCard, StatusChip } from '../../../../components';
 import { ENDPOINTS } from '../../../../reduxSaga/Config';
 import { responsiveSize as rs } from '../../../../res';
 import { formatMoney } from '../../../../utils/format';
@@ -55,7 +55,8 @@ const CashScreen = () => {
           if (isSessionError(e)) return;
           toast.show(e.message, { tone: e.status === 0 ? 'warning' : 'danger' });
           // It had not been saved (a bank deposit then asks for its photo): the form opens again with what was counted.
-          if (pending && NOTHING_SAVED.includes(e.status)) {
+          // CLIENT_REF_USED: another deposit is saved under this id; NO_BRANCH: nothing to fix in the form. Neither opens it again.
+          if (pending && NOTHING_SAVED.includes(e.status) && e.code !== 'CLIENT_REF_USED' && e.code !== 'NO_BRANCH') {
             setRefill({
               counts: denominationCounts(pending.denominations), to: pending.to, receivedBy: pending.receivedBy, reference: pending.reference, reason: pending.reason,
               error: e.fields?.file ? 'It was not saved: take the photo of the slip again.' : e.message,
@@ -132,6 +133,18 @@ const CashScreen = () => {
         <Callout tone="warning" icon="alert" title={`${formatMoney(-cash.cashInHand)} more deposited than your receipts`} description="A receipt was reversed after its cash was deposited. The right receipt must be made." />
       ) : null}
 
+      {cash.approvals && (cash.approvals.toCheck.count || cash.approvals.toApprove.count) ? (
+        <SectionCard title="Waiting for the branch" icon="hourglass" titleStyle="bold">
+          <KeyValueList
+            items={[
+              { label: 'The collection officer checks', value: `${formatMoney(cash.approvals.toCheck.amount)} · ${cash.approvals.toCheck.count} ${cash.approvals.toCheck.count === 1 ? 'payment' : 'payments'}` },
+              { label: 'The branch manager approves', value: `${formatMoney(cash.approvals.toApprove.amount)} · ${cash.approvals.toApprove.count} ${cash.approvals.toApprove.count === 1 ? 'payment' : 'payments'}` },
+            ]}
+          />
+          <AppText variant="xs" tone="muted">Cash and UPI you collected show as paid only after this. Cash is checked once its deposit is verified.</AppText>
+        </SectionCard>
+      ) : null}
+
       <SectionCard title="Deposits" icon="banknote" titleStyle="bold" meta={cash.deposits.length ? `last ${cash.deposits.length}` : undefined} flush>
         {cash.deposits.map((d, i) => {
           const chip = STATUS[d.status] ?? STATUS.PENDING;
@@ -154,7 +167,12 @@ const CashScreen = () => {
         {!cash.deposits.length ? <EmptyState icon="banknote" title="No deposits yet" description="Cash you deposit shows here." /> : null}
       </SectionCard>
 
-      <DepositSheet visible={sheet} onClose={() => setSheet(false)} cash={cash} initial={refill} onSaved={onSaved} />
+      <DepositSheet
+        visible={sheet}
+        onClose={why => {
+          setSheet(false);
+          if (why) toast.show(why, { tone: 'warning' });
+        }} cash={cash} initial={refill} onSaved={onSaved} />
     </ScreenLayout>
   );
 };

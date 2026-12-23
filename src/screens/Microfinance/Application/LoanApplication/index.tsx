@@ -157,7 +157,8 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
 
   const set = (patch: Partial<LoanForm>) => setForm(f => ({ ...f, ...patch }));
   const { amount, tenureMonths: tenure, frequency } = form;
-  const saved = view.form;
+  // A repeat loan's last form (`previous`) keeps the co-applicant's and nominee's numbers when sent blank.
+  const saved = view.form ?? view.previous;
   const scheme = view.schemes.find(x => x.id === form.productId);
   const asks = loanAsks(form, scheme);
   const frequencies = allowedFrequencies(scheme, centerFrequency);
@@ -343,6 +344,8 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
                 <AppText variant="xs" tone="muted">
                   {`${formatINR(scheme.minAmount)} to ${formatINR(scheme.eligibleAmount)} for this household · steps of ${formatINR(scheme.amountStep)}`}
                 </AppText>
+                {scheme.eligibleNote ? <AppText variant="xs" tone="warning" bold>{scheme.eligibleNote}</AppText> : null}
+                {view.previous && !view.form ? <AppText variant="xs" tone="info">Filled from the last loan · ask the customer the amount</AppText> : null}
                 <AppDropdown
                   title="Loan amount"
                   required

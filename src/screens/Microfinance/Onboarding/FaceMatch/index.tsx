@@ -138,13 +138,14 @@ const FaceMatchScreen = () => {
 
       <View style={s.chips}>
         {LIVENESS.map(label =>
-          result?.livenessPassed ? (
+          // Green only for the server's answer on the photo shown, never while a retake is checked.
+          result?.livenessPassed && !uploading ? (
             <Reveal key={label} distance={6}>
               <StatusChip label={label} tone="success" icon="check" size="lg" solid keepCase />
             </Reveal>
           ) : (
             <View key={label} style={s.chipPending}>
-              <AppIcon name={result ? 'x' : 'clock'} size={14} color={c.inkMuted} />
+              <AppIcon name={result && !uploading ? 'x' : 'clock'} size={14} color={c.inkMuted} />
               <AppText variant="caption" bold style={s.muted}>{label}</AppText>
             </View>
           ),

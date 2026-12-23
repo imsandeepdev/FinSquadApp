@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import { Callout, ScreenLayout } from '../../../../components';
+import { AppText, BottomSheet, Callout, ListCard, ScreenLayout } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { useToast } from '../../../../utils/provider/toastProvider';
 import { isNetworkError } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { callState } from '../../../../reduxSaga/Slice/common/apiStatus';
 import { homeRequests } from '../../../../reduxSaga/Slice/home/homeSlice';
@@ -16,10 +15,9 @@ import CentersRail from './CentersRail';
 import CollectionCard from './CollectionCard';
 import FollowUps from './FollowUps';
 import Hero from './Hero';
-import HeroStats from './HeroStats';
+import HeroStats, { HeroChips } from './HeroStats';
 import HomeSkeleton from './HomeSkeleton';
 import LifecycleGrid from './LifecycleGrid';
-import NextMeetingCard from './NextMeetingCard';
 import PortfolioCard from './PortfolioCard';
 import QuickActions from './QuickActions';
 import ScheduleCard from './ScheduleCard';
@@ -28,22 +26,22 @@ import WaitingToSync from './WaitingToSync';
 import WeekChart from './WeekChart';
 import { Target, WAITING_TOTAL } from './const';
 import { styles } from './styles';
-import { STAGE_TARGETS, attentionItems, clock, groupsAndMembers, heroStats, meetingText, meetingsToday, nextMeeting, recentCustomers, stageCounts } from './view';
+import { STAGE_TARGETS, activityTarget, attentionItems, clock, groupsAndMembers, heroStats, meetingText, nextCenter, openMeetings, stageCounts } from './view';
 
 /**
- * Home tab: the field officer's day, from the server (customers, centers 22, collections 59, payouts 58), read each time the tab
- * opens. A part that cannot be read keeps its last numbers, or is left out. A long press on the greeting (or route param `offline`)
- * shows the offline demo with its sync queue.
+ * Home tab: the field officer's day from one call (74), read when the tab opens, on return and on refresh. A failed refresh keeps the
+ * last numbers ("Offline"); a part that comes null (the role cannot see money) is left out, never shown as ₹0. A long press on the
+ * greeting (or route param `offline`) shows the offline demo with its sync queue.
  */
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const toast = useToast();
   const dispatch = useAppDispatch();
   const user = useAppSelector(s => s.auth.user);
   const home = useAppSelector(s => s.home);
-  const { open, opening } = useOpenCustomer();
+  const { openById, opening } = useOpenCustomer();
   const read = callState(home.status, 'fetchHome');
+  const [picking, setPicking] = useState(false);
 
   const load = useCallback(() => {
     dispatch(homeRequests.fetchHome());
@@ -60,24 +58,39 @@ const HomeScreen = () => {
   const go = (t: Target) => ('tab' in t ? goToTab(navigation, t.tab, t.params) : navigation.navigate(t.route, t.params));
   const openQueue = () => navigation.navigate(MFI_ROUTES.SYNC_QUEUE, { offline: demo });
 
-  const now = new Date();
-  const { collections, centers, customers, payouts } = home;
-  const known = !!(collections || centers || customers || payouts);
-  const stats = heroStats(home, now);
-  const alerts = attentionItems(home, now).filter(i => i.count > 0);
-  const next = nextMeeting(centers, now);
-  const at = next && clock(next.nextMeeting!.time);
-  const recent = recentCustomers(home);
+  const d = home.data;
+  const stats = heroStats(d);
+  const alerts = attentionItems(d).filter(i => i.count > 0);
+  const today = openMeetings(d);
+  const first = today[0];
+  const firstAt = first && clock(first.time);
+  const later = first ? undefined : nextCenter(d);
+  const laterAt = later?.nextMeeting && clock(later.nextMeeting.time);
+  const groupCenters = (d?.centers ?? []).filter(c => c.canCreateGroup);
   const updated = home.loadedAt ? new Date(home.loadedAt) : null;
 
   return (
     <ScreenLayout
       inkStatusBar
       onRefresh={load}
-      refreshing={read.loading && known}
-      header={<Hero user={user} alerts={alerts} offline={offline} waiting={demo ? WAITING_TOTAL : null} onToggleOffline={() => setDemo(d => !d)} onOpenSync={openQueue} />}
-      hero={<HeroStats items={stats} onPress={i => go(stats[i].to)} />}>
-      {read.loading && !known ? (
+      refreshing={read.loading && !!d}
+      header={<Hero user={user} alerts={alerts} offline={offline} waiting={demo ? WAITING_TOTAL : null} onToggleOffline={() => setDemo(v => !v)} onOpenSync={openQueue} />}
+      hero={
+        <HeroStats
+          items={stats}
+          onPress={i => go(stats[i].to)}
+          pill={firstAt ? { label: `${today.length} ${today.length === 1 ? 'meeting' : 'meetings'} · ${firstAt.time} ${firstAt.meridiem}`, onPress: () => goToTab(navigation, TABS.COLLECT) } : undefined}
+          next={
+            first && firstAt
+              ? { title: `${first.name} meets at ${firstAt.time} ${firstAt.meridiem}`, subtitle: `${first.members} members · ${first.paid} of ${first.loans} paid`, action: first.status === 'STARTED' ? 'Open' : 'Start', onPress: () => navigation.navigate(MFI_ROUTES.CENTER_MEETING, { centerId: first.centerId }) }
+              : later && laterAt
+                ? { title: `${later.name} · ${meetingText(later)}`, subtitle: groupsAndMembers(later), action: 'Open', onPress: () => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId: later.id }) }
+                : undefined
+          }
+        />
+      }
+      heroCompact={<HeroChips items={stats} />}>
+      {read.loading && !d ? (
         <HomeSkeleton />
       ) : (
         <>
@@ -85,7 +98,7 @@ const HomeScreen = () => {
             <Callout
               tone={isNetworkError(read.error) ? 'warning' : 'danger'}
               icon={isNetworkError(read.error) ? 'wifiOff' : 'alert'}
-              title={known ? 'Some numbers could not be refreshed' : 'Could not load your day'}
+              title={d ? 'Offline · showing the last numbers' : 'Could not load your day'}
               description={read.error.message}
               action={{ label: 'Retry', onPress: load }}
             />
@@ -93,50 +106,29 @@ const HomeScreen = () => {
           <QuickActions
             items={[
               { label: 'New customer', icon: 'userPlus', primary: true, onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) },
-              {
-                label: 'Create group',
-                icon: 'users',
-                tone: 'info',
-                // A group is made in a center (28).
-                onPress: () => {
-                  toast.show('Open the center where the group will meet', { tone: 'info' });
-                  goToTab(navigation, TABS.CENTERS);
-                },
-              },
+              // A group is made in a center (28): pick one of the centers that may take a new group.
+              { label: 'Create group', icon: 'users', tone: 'info', onPress: () => setPicking(true) },
               { label: 'Collect', icon: 'wallet', tone: 'success', onPress: () => goToTab(navigation, TABS.COLLECT) },
               { label: 'Payouts', icon: 'banknote', tone: 'warning', onPress: () => navigation.navigate(MFI_ROUTES.PAYOUTS) },
               { label: 'Sync', icon: 'sync', tone: 'review', onPress: openQueue, badge: demo ? WAITING_TOTAL : undefined },
             ]}
           />
-          {known ? <AttentionCard items={alerts} onSelect={i => go(i.to)} /> : null}
+          {d ? <AttentionCard items={alerts} onSelect={i => go(i.to)} /> : null}
           {demo ? <WaitingToSync onOpenQueue={openQueue} /> : null}
-          {collections ? <CollectionCard summary={collections.summary} offline={offline} onPress={() => goToTab(navigation, TABS.COLLECT)} /> : null}
-          {/* Money is taken only on the Collect tab: the center meeting, overdue and receipt screens are demos that save nothing. */}
-          {next && at ? (
-            <NextMeetingCard
-              time={at.time}
-              meridiem={at.meridiem}
-              title={next.name}
-              subtitle={`${next.nextMeeting!.isToday ? '' : `${meetingText(next)}\n`}${groupsAndMembers(next)}`}
-              action={next.nextMeeting!.isToday ? 'Start' : 'Open'}
-              onPress={() => (next.nextMeeting!.isToday ? goToTab(navigation, TABS.COLLECT) : navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId: next.id }))}
+          {d?.collection ? <CollectionCard collection={d.collection} offline={offline} onPress={() => goToTab(navigation, TABS.COLLECT)} /> : null}
+          {d?.meetings ? <ScheduleCard meetings={d.meetings.today} onSelect={centerId => navigation.navigate(MFI_ROUTES.CENTER_MEETING, { centerId })} /> : null}
+          {d?.week ? <WeekChart week={d.week} today={d.today} offline={offline} /> : null}
+          {d?.portfolio ? (
+            <PortfolioCard
+              portfolio={d.portfolio}
+              overdue={d.overdue}
+              updated={updated ? `${String(updated.getHours()).padStart(2, '0')}:${String(updated.getMinutes()).padStart(2, '0')}` : undefined}
+              offline={offline}
             />
           ) : null}
-          {centers ? <ScheduleCard meetings={meetingsToday(centers, now)} onSelect={c => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId: c.id })} /> : null}
-          {collections ? (
-            <>
-              <WeekChart collections={collections} offline={offline} />
-              <PortfolioCard
-                collections={collections}
-                paidOut={payouts?.today}
-                updated={updated ? `${String(updated.getHours()).padStart(2, '0')}:${String(updated.getMinutes()).padStart(2, '0')}` : undefined}
-                offline={offline}
-              />
-            </>
-          ) : null}
-          {centers ? (
+          {d ? (
             <CentersRail
-              centers={centers}
+              centers={d.centers}
               onOpen={centerId => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId })}
               onNew={() => navigation.navigate(MFI_ROUTES.CENTER_FORM)}
               onSeeAll={() => goToTab(navigation, TABS.CENTERS)}
@@ -144,16 +136,42 @@ const HomeScreen = () => {
           ) : null}
           <View style={styles.section}>
             <SectionHead title="Loan lifecycle" right="10 stages" onRight={() => navigation.navigate(MFI_ROUTES.JOURNEY_GUIDE)} />
-            <LifecycleGrid counts={stageCounts(home)} onSelect={step => go(STAGE_TARGETS[step - 1])} />
+            <LifecycleGrid counts={stageCounts(d)} onSelect={step => go(STAGE_TARGETS[step - 1])} />
           </View>
-          {recent.length ? (
-            <ActivityFeed items={recent} opening={opening} onSelect={open} onSeeAll={() => goToTab(navigation, TABS.CUSTOMERS)} />
+          {d?.activity.length ? (
+            <ActivityFeed
+              items={d.activity}
+              opening={opening}
+              onSelect={a => {
+                const to = activityTarget(a);
+                if (to && 'customerId' in to) openById(to.customerId);
+                else if (to) go(to);
+              }}
+              onSeeAll={() => goToTab(navigation, TABS.CUSTOMERS)}
+            />
           ) : null}
-          {collections ? (
-            <FollowUps loans={collections.counts.overdue} amount={collections.summary.overdue} onPress={() => goToTab(navigation, TABS.COLLECT, { view: 'overdue' })} />
+          {d?.overdue ? (
+            <FollowUps customers={d.overdue.customers} amount={d.overdue.amount} promises={d.promises} onPress={() => goToTab(navigation, TABS.COLLECT, { view: 'overdue' })} />
           ) : null}
         </>
       )}
+      <BottomSheet visible={picking} onClose={() => setPicking(false)} title="Create group" meta="Choose the center where it meets">
+        {groupCenters.length ? (
+          <ListCard
+            items={groupCenters.map(c => ({
+              title: c.name,
+              subtitle: `${c.code} · ${groupsAndMembers(c)}`,
+              icon: 'mapPin',
+              onPress: () => {
+                setPicking(false);
+                navigation.navigate(MFI_ROUTES.CREATE_GROUP, { centerId: c.id });
+              },
+            }))}
+          />
+        ) : (
+          <AppText variant="sm" tone="muted">No center can take a new group now. Open a center to see why, or create a new one.</AppText>
+        )}
+      </BottomSheet>
     </ScreenLayout>
   );
 };

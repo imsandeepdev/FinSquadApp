@@ -93,4 +93,16 @@ describe('loan application form', () => {
     expect(allowedFrequencies(scheme(), 'WEEKLY')).toEqual(['weekly']);
     expect(['tenureMonths', 'coApplicant.dob', 'nominee.name', 'utilisation.quotationAmount', 'insurance'].map(partOfField)).toEqual([0, 1, 1, 2, 2]);
   });
+
+  test('a repeat loan with nothing saved starts from the last loan (`previous`) with the amount left empty', () => {
+    const s = scheme();
+    const previous = {
+      productId: 1, amount: null, tenureMonths: 12, frequency: 'WEEKLY' as const, purpose: 'Tailoring', insurance: false,
+      coApplicant: { name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '1985-01-01', mobile: 'XXXXXX4895' }, nominee: { sameAsCoApplicant: true }, utilisation: null,
+    };
+    const f = initialForm({ ...view(s), previous });
+    expect([f.amount, f.tenureMonths, f.frequency, f.coApplicant.name, f.coApplicant.dob, f.coApplicant.mobile]).toEqual([0, 12, 'weekly', 'Ramesh Yadav', '01/01/1985', '']);
+    // Saved once: the saved form wins.
+    expect(initialForm({ ...view(s, { ...previous, amount: 20000, nominee: null }), previous: null }).amount).toBe(20000);
+  });
 });

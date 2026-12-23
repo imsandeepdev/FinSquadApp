@@ -128,6 +128,7 @@ const DocumentList: React.FC<Props> = ({ customerId, documents, readOnly, onChan
         onClose={() => setSheetOpen(false)}
         docName={doc?.name ?? ''}
         cameraOnly={doc?.geoTagged}
+        pdf={!!doc?.formats?.some(f => f.toUpperCase() === 'PDF')}
         onPicked={(uri, asset) => doc && upload(doc, uri, asset)}
         onRemove={doc?.status === 'uploaded' ? () => remove(doc) : undefined}
       />

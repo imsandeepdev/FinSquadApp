@@ -52,6 +52,10 @@ export interface Center {
   latitude?: number;
   longitude?: number;
   gpsAccuracyM?: number;
+  /** The place came from a test build, not from GPS. */
+  testLocation?: boolean;
+  /** When the center became Active (its first group passed the GRT). */
+  formedOn?: string | null;
   /** Moved off a holiday or Sunday, with a note. */
   nextMeeting: { date: string; time: string; isToday?: boolean; movedFrom?: string; note?: string } | null;
   groups?: CenterGroupSummary[];

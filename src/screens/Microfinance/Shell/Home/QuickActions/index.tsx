@@ -17,7 +17,7 @@ export interface QuickAction {
   tone?: ToneName;
 }
 
-/** Big shortcuts: the things a field officer starts the day with. */
+/** Small shortcut cards with a thin dark border; the day's main one in crimson. The things a field officer starts the day with. */
 const QuickActions: React.FC<{ items: QuickAction[] }> = ({ items }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
@@ -29,19 +29,19 @@ const QuickActions: React.FC<{ items: QuickAction[] }> = ({ items }) => {
           // PressableScale styles its inner view, so the equal width sits on a wrapper.
           <View key={a.label} style={styles.cell}>
             <PressableScale
-              style={styles.tile}
+              style={[styles.tile, a.primary && styles.tilePrimary]}
               accessibilityRole="button"
               accessibilityLabel={a.badge ? `${a.label}, ${a.badge} waiting` : a.label}
               onPress={a.onPress}>
               <View style={[styles.icon, { backgroundColor: a.primary ? themeColor.appColor : tint.bg }]}>
-                <AppIcon name={a.icon} size={22} color={a.primary ? themeColor.white : tint.fg} />
+                <AppIcon name={a.icon} size={18} color={a.primary ? themeColor.white : tint.fg} strokeWidth={2} />
                 {a.badge ? (
                   <View style={styles.badge}>
                     <CountBadge value={a.badge} />
                   </View>
                 ) : null}
               </View>
-              <AppText variant="caption" bold numberOfLines={2} align="center">{a.label}</AppText>
+              <AppText variant="caption" bold numberOfLines={2} align="center" style={[styles.label, a.primary && { color: themeColor.brandText }]}>{a.label}</AppText>
             </PressableScale>
           </View>
         );

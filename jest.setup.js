@@ -12,6 +12,14 @@ jest.mock('react-native-image-picker', () => {
   return { launchCamera: jest.fn(pick), launchImageLibrary: jest.fn(pick) };
 });
 
+// The document picker answers with one PDF.
+jest.mock('@react-native-documents/picker', () => ({
+  pick: jest.fn(async () => [{ uri: 'file:///mock/passbook.pdf', name: 'passbook.pdf', type: 'application/pdf', size: 120000, hasRequestedType: true, error: null, nativeType: 'application/pdf', isVirtual: false, convertibleToMimeTypes: null }]),
+  types: { pdf: 'application/pdf' },
+  errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+  isErrorWithCode: e => !!e && typeof e.code === 'string',
+}));
+
 jest.mock('react-native-device-info', () => {
   const api = {
     getDeviceName: jest.fn(() => Promise.resolve('Test Phone')),

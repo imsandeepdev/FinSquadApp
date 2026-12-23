@@ -14,12 +14,15 @@ interface Props {
   size?: number;
   stroke?: number;
   tone?: ToneName;
+  /** Explicit arc and track colors (e.g. crimson on a graphite card); override `tone`. */
+  color?: string;
+  trackColor?: string;
   /** Centre content (percent text, icon). */
   children?: React.ReactNode;
 }
 
 /** Circular progress that sweeps to its value on mount / change. */
-const RingProgress: React.FC<Props> = ({ percent, size = 76, stroke = 8, tone = 'neutral', children }) => {
+const RingProgress: React.FC<Props> = ({ percent, size = 76, stroke = 8, tone = 'neutral', color, trackColor, children }) => {
   const { theme: { themeColor: c } } = useTheme();
   const px = rs(size);
   const r = (px - stroke) / 2;
@@ -34,12 +37,12 @@ const RingProgress: React.FC<Props> = ({ percent, size = 76, stroke = 8, tone = 
   return (
     <View style={{ width: px, height: px }}>
       <Svg width={px} height={px} style={{ transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={px / 2} cy={px / 2} r={r} stroke={c.surface3} strokeWidth={stroke} fill="none" />
+        <Circle cx={px / 2} cy={px / 2} r={r} stroke={trackColor ?? c.surface3} strokeWidth={stroke} fill="none" />
         <AnimatedCircle
           cx={px / 2}
           cy={px / 2}
           r={r}
-          stroke={tone === 'neutral' ? c.primaryLightText : c.tone[tone].solid}
+          stroke={color ?? (tone === 'neutral' ? c.primaryLightText : c.tone[tone].solid)}
           strokeWidth={stroke}
           strokeLinecap="round"
           fill="none"

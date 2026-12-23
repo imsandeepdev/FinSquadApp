@@ -10,4 +10,5 @@ export const getStyles = (c: ThemeColorType) =>
     step: { width: rs(28), height: rs(28), borderRadius: rs(14), borderWidth: 1.5, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
     scheduleRight: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
     quote: { gap: rs(12) },
+    followActions: { flexDirection: 'row', flexWrap: 'wrap', gap: rs(8), padding: rs(14) },
   });

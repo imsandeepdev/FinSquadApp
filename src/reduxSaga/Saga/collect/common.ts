@@ -3,7 +3,7 @@ import { PayloadAction } from '@reduxjs/toolkit';
 import { call, put, select } from 'redux-saga/effects';
 import { keepPending, loadPending } from '../../Config';
 import { toApiError } from '../../Helper/common/apiHelper';
-import { NOTHING_SAVED } from '../../Helper/collect/collectHelper';
+import { nothingSaved } from '../../Helper/collect/collectHelper';
 import type { RootState } from '../../Store';
 import { clientError } from '../common/apiSaga';
 
@@ -32,7 +32,7 @@ export function* forget(key: string) {
 
 /**
  * Sends money so that it is never saved twice: the body is kept on the phone BEFORE it is sent, and removed only on a definite answer
- * (saved, or 400 / 404 / 409 = nothing was saved). No answer, 401, 403, 429 or 5xx: it may have been saved, so it stays and the same
+ * (saved, or 400 / 404 / 409 / MANDATE_CANCEL_FAILED = nothing was saved). No answer, 401, 403, 429 or 5xx: it may have been saved, so it stays and the same
  * body with the same clientRef is sent again.
  */
 export function* saveOnce<B extends { clientRef: string }, R>(
@@ -52,7 +52,7 @@ export function* saveOnce<B extends { clientRef: string }, R>(
     res = yield call(send);
   } catch (e) {
     const error = toApiError(e);
-    if (NOTHING_SAVED.includes(error.status)) {
+    if (nothingSaved(error)) {
       yield* forget(key);
       yield put(pending(null));
     }

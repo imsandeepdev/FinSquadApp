@@ -178,7 +178,7 @@ describe('Other KYC · Voter ID (API 14) and upload sheet (API 15)', () => {
     await app.wait(5000);
     await app.press('Upload');
     await app.press('Take a photo');
-    expect(app.see("Photo upload isn't wired into this build yet")).toBe(true);
+    expect(app.see("Upload isn't wired into this build yet")).toBe(true);
 
     expect(app.see('3 of 3 uploaded')).toBe(false); // nothing was added
     expect(alert).not.toHaveBeenCalled();

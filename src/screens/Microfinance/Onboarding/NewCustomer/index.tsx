@@ -158,7 +158,7 @@ const NewCustomerScreen = () => {
         <ActionBar
           next={edit ? undefined : 'Consent & mobile OTP next'}
           hint={blank ?? 'Needs internet'}
-          actions={[{ label: edit ? 'Save changes' : 'Save & continue', disabled: !!blank, loading: saving, onPress: save }]}
+          actions={[{ label: edit ? 'Save changes' : 'Save & continue', disabled: !!blank || !pinServed, loading: saving, onPress: save }]}
         />
       }>
       <SectionCard title="Identity" icon="idcard" meta="* required" bodyStyle={formBody}>

@@ -18,15 +18,18 @@ export const allowedFrequencies = (scheme: Scheme | undefined, centerFrequency?:
 
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
-/** The saved form, or for a new one the first scheme the income allows at its smallest amount. */
+/**
+ * The saved form; for a repeat loan with nothing saved yet the last loan's form (`previous`, amount left empty for the agent to ask);
+ * else the first scheme the income allows at its smallest amount.
+ */
 export const initialForm = (view: ApplicationView, centerFrequency?: LoanFrequency): LoanForm => {
-  const saved = view.form;
+  const saved = view.form ?? view.previous;
   const scheme = view.schemes.find(x => x.id === saved?.productId) ?? eligibleSchemes(view.schemes)[0] ?? view.schemes[0];
   const frequencies = allowedFrequencies(scheme, centerFrequency);
   const use = saved?.utilisation;
   return {
     productId: scheme?.id ?? 0,
-    amount: saved?.amount ?? scheme?.minAmount ?? 0,
+    amount: saved?.amount ?? (view.previous ? 0 : scheme?.minAmount ?? 0),
     tenureMonths: saved?.tenureMonths ?? scheme?.tenures[scheme.tenures.length - 1] ?? 0,
     frequency: saved ? toFrequency(saved.frequency) : frequencies[frequencies.length - 1] ?? 'monthly',
     purpose: saved?.purpose ?? scheme?.purposes[0] ?? OTHER,

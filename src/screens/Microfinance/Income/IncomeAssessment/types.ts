@@ -101,6 +101,8 @@ export interface Assessment {
   /** What limits the EMI: half the surplus, or the 50 % obligation cap. */
   maxEmiBasis: 'surplus' | 'cap';
   eligibleLoan: number;
+  /** The server's note when OTP e-KYC lowers the amount (17, 18). */
+  eligibleNote?: string | null;
   eligibleEmi: number;
   eligibleObligationPct: number;
   withinEligible: boolean;

@@ -26,7 +26,7 @@ const JourneyGuideScreen = () => {
   useEffect(() => {
     if (!loaded) dispatch(homeRequests.fetchHome());
   }, [dispatch, loaded]);
-  const counts = stageCounts(home);
+  const counts = stageCounts(home.data);
   const open = STAGES.filter(s => counts[s.step] > 0);
   const total = open.reduce((n, s) => n + counts[s.step], 0);
   const busiest = open.length ? open.reduce((a, b) => (counts[b.step] > counts[a.step] ? b : a)) : null;

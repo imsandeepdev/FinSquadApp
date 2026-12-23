@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleProp, TextInput, View, ViewStyle } from 'react-native';
+import { Animated, RefreshControl, ScrollView, StyleProp, TextInput, View, ViewStyle } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { StoryScreen } from '../StoryScreen';
 import ScreenHeader, { HeaderAction } from '../ScreenHeader';
 import StageStrip, { StageStripProps } from '../StageStrip';
 import Reveal from '../Reveal';
+import AppText from '../AppText';
 import { useTheme } from '../../utils/provider/themeProvider';
 import { useKeyboard } from '../../utils/provider/keyboardProvider';
 import { FormFocusProvider } from '../../utils/provider/formFocusProvider';
@@ -33,8 +34,13 @@ export interface ScreenLayoutProps {
   headerRight?: HeaderAction[];
   /** Replace the default header (Home uses its own graphite hero). */
   header?: React.ReactNode;
-  /** Graphite block right under a graphite `header`: it scrolls away with the body while the header stays. */
+  /**
+   * Graphite block right under a graphite `header`: a collapsing header. It scrolls away under the header, lagging a little and fading,
+   * while the header stays; `heroCompact` then fades into the bottom of the header.
+   */
   hero?: React.ReactNode;
+  /** Shown in the header once the hero has scrolled away: a line of text, or chips. */
+  heroCompact?: React.ReactNode;
   /** Stage progress strip under the header ("Step 4 of 10"). */
   stage?: StageStripProps;
   /** Strip between header and body (offline / sandbox banner). */
@@ -66,6 +72,7 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
   headerRight,
   header,
   hero,
+  heroCompact,
   stage,
   banner,
   footer,
@@ -82,6 +89,10 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
   const [scrolled, setScrolled] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const offsetY = useRef(0);
+  // Collapsing header: the scroll position drives the hero on the native thread (no re-render per frame).
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [heroH, setHeroH] = useState(rs(200));
+  const [headerH, setHeaderH] = useState(0);
   const { visible: keyboardUp, height: keyboardHeight, focusTick } = useKeyboard();
 
   // Keep the field being typed in above the keyboard: runs when the keyboard opens or resizes
@@ -124,7 +135,7 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
         <View style={[{ flex: 1 }, column]}>
           {/* Behind the scroll body: pulling down to refresh shows graphite above the hero, not a light gap. */}
           {hero ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '50%', backgroundColor: c.ink }} /> : null}
-          {header ?? (
+          {header && hero ? <View onLayout={e => setHeaderH(e.nativeEvent.layout.height)}>{header}</View> : header ?? (
             <View style={scrolled ? { borderBottomWidth: 1, borderBottomColor: c.borderColor } : { borderBottomWidth: 1, borderBottomColor: 'transparent' }}>
               <ScreenHeader
                 title={title}
@@ -139,20 +150,48 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
           )}
           {banner}
           {scroll ? (
-            <ScrollView
+            <Animated.ScrollView
               ref={scrollRef}
               style={{ flex: 1 }}
               contentContainerStyle={[{ padding: rs(16), gap: rs(12), paddingBottom: rs(24) }, !!hero && { flexGrow: 1, backgroundColor: c.background }, contentStyle]}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               scrollEventThrottle={32}
-              onScroll={e => {
-                offsetY.current = e.nativeEvent.contentOffset.y;
-                setScrolled(offsetY.current > 2);
-              }}
+              onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+                useNativeDriver: true,
+                listener: (e: any) => {
+                  offsetY.current = e.nativeEvent.contentOffset.y;
+                  setScrolled(offsetY.current > 2);
+                },
+              })}
               showsVerticalScrollIndicator={false}
               refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.appColor} colors={[c.appColor]} /> : undefined}>
-              {hero ? <View style={{ marginTop: -rs(16), marginHorizontal: -rs(16), marginBottom: rs(4) }}>{hero}</View> : null}
+              {hero ? (
+                // A solid graphite panel (scrolls normally) with the hero inside it: the hero lags (parallax), shrinks a little and
+                // fades into the graphite while it goes under the header, never into the light page.
+                <View
+                  onLayout={e => setHeroH(Math.max(1, e.nativeEvent.layout.height))}
+                  style={{
+                    marginTop: -rs(16),
+                    marginHorizontal: -rs(16),
+                    marginBottom: rs(4),
+                    backgroundColor: c.ink,
+                    borderBottomLeftRadius: rs(20),
+                    borderBottomRightRadius: rs(20),
+                    overflow: 'hidden',
+                  }}>
+                  <Animated.View
+                    style={{
+                      opacity: scrollY.interpolate({ inputRange: [heroH * 0.2, heroH * 0.85], outputRange: [1, 0], extrapolate: 'clamp' }),
+                      transform: [
+                        { translateY: scrollY.interpolate({ inputRange: [0, heroH], outputRange: [0, heroH * 0.35], extrapolate: 'clamp' }) },
+                        { scale: scrollY.interpolate({ inputRange: [0, heroH], outputRange: [1, 0.92], extrapolate: 'clamp' }) },
+                      ],
+                    }}>
+                    {hero}
+                  </Animated.View>
+                </View>
+              ) : null}
               <FormFocusProvider>
               {flatten(children).map(({ key, node }, i) => (
                 // gap: a child that draws several cards keeps the same 12px between them.
@@ -161,10 +200,29 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
                 </Reveal>
               ))}
               </FormFocusProvider>
-            </ScrollView>
+            </Animated.ScrollView>
           ) : (
             <View style={[{ flex: 1 }, contentStyle]}><FormFocusProvider>{children}</FormFocusProvider></View>
           )}
+          {hero && heroCompact && scroll ? (
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: headerH,
+                left: 0,
+                right: 0,
+                paddingHorizontal: rs(16),
+                paddingBottom: rs(10),
+                backgroundColor: c.ink,
+                borderBottomLeftRadius: rs(20),
+                borderBottomRightRadius: rs(20),
+                opacity: scrollY.interpolate({ inputRange: [heroH * 0.7, heroH], outputRange: [0, 1], extrapolate: 'clamp' }),
+                transform: [{ translateY: scrollY.interpolate({ inputRange: [heroH * 0.7, heroH], outputRange: [-rs(8), 0], extrapolate: 'clamp' }) }],
+              }}>
+              {typeof heroCompact === 'string' ? <AppText variant="xs" bold numberOfLines={1} style={{ color: c.inkMuted }}>{heroCompact}</AppText> : heroCompact}
+            </Animated.View>
+          ) : null}
           {footer}
         </View>
       </View>

@@ -23,12 +23,15 @@ export interface CustomersState {
   total: number;
   nextCursor: number | null;
   counts: ApplicationCounts | null;
+  /** A stage list (Home tile): the stage over all centers and the center chips. */
+  stage: CustomerListResponse['stage'] | null;
+  centers: CustomerListResponse['centers'] | null;
   /** Query of the list on screen, reused for the next page. */
   query: CustomerListQuery;
   status: StatusMap<CustomersApiKey>;
 }
 
-const initialState: CustomersState = { items: [], total: 0, nextCursor: null, counts: null, query: {}, status: {} };
+const initialState: CustomersState = { items: [], total: 0, nextCursor: null, counts: null, stage: null, centers: null, query: {}, status: {} };
 
 const customersSlice = createSlice({
   name: 'customers',
@@ -41,6 +44,8 @@ const customersSlice = createSlice({
       state.total = payload.page.total;
       state.nextCursor = payload.page.nextCursor;
       state.counts = payload.page.counts ?? null;
+      state.stage = payload.page.stage ?? null;
+      state.centers = payload.page.centers ?? null;
     },
     pageAppended(state, { payload }: PayloadAction<CustomerListResponse>) {
       const seen = new Set(state.items.map(i => i.id));

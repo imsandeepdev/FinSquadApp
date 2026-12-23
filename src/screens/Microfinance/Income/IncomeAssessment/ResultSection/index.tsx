@@ -170,7 +170,7 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
         <Card style={s.tile}>
           <AppText variant="caps" tone="muted">Eligible loan</AppText>
           <AnimatedNumber variant="title" num style={s.tileValue} value={r.eligibleLoan} format={n => formatINR(Math.round(n))} />
-          <AppText variant="caption" tone="success" bold>The most she can borrow</AppText>
+          <AppText variant="caption" tone={r.eligibleNote ? 'warning' : 'success'} bold>{r.eligibleNote ?? 'The most she can borrow'}</AppText>
         </Card>
       </View>
       {products?.length ? (

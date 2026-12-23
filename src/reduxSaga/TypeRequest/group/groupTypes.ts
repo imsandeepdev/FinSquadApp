@@ -61,6 +61,24 @@ export interface GroupCheck {
   detail: string | null;
 }
 
+/** One CGT session held (29 `cgt.sessions`): the group's training log. */
+export interface CgtSessionRecord {
+  id: number;
+  sessionNo: number;
+  /** Incomplete: someone was absent or a topic was missed; it is held again. */
+  status: 'Done' | 'Incomplete' | (string & {});
+  startedAt: string;
+  endedAt: string;
+  /** Topic codes of that session. */
+  topics: string[];
+  present: number;
+  total: number;
+  notes: string | null;
+  conductedBy: string | null;
+  /** Recorded from a test build with a made-up place. */
+  testLocation?: boolean;
+}
+
 export interface CgtTopic {
   code: string;
   label: string;
@@ -81,7 +99,7 @@ export interface Group {
   noRelativesAttested: boolean;
   pledge: { version: string; text: { en: string; hi: string }; signed: number; total: number };
   cgt: {
-    sessions: Record<string, unknown>[];
+    sessions: CgtSessionRecord[];
     done: number;
     next: number | null;
     topics: CgtTopic[];

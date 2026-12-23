@@ -21,7 +21,7 @@ const PAGE = 20;
 const SEARCH_DELAY_MS = 350;
 /**
  * Customers tab (GET /mobile/customers). Route param `segment` ('onboarding' default | 'applications') picks
- * the tab, `status` its first chip; search (q) on Onboarding, status chips with counts on Applications; Load more pages with nextCursor.
+ * the tab, `status` its first chip; search (q) on both tabs, status chips with counts on Applications; Load more pages with nextCursor.
  * Tapping a card opens the screen the server names for it, with that customer's file loaded.
  */
 const CustomersScreen = () => {
@@ -29,12 +29,16 @@ const CustomersScreen = () => {
   const dispatch = useAppDispatch();
   const params = useRoute<any>().params;
   const segment: Segment = params?.segment === 'applications' ? 'applications' : 'onboarding';
+  /** A Home stage tile (1 to 10): the customers waiting in that stage, with center chips; segment and status are not read then. */
+  const stage: number | undefined = typeof params?.stage === 'number' ? params.stage : undefined;
+  const [centerId, setCenterId] = useState<number | undefined>(undefined);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<AppFilter>(params?.status ?? 'all');
   const { open, opening } = useOpenCustomer();
   // The tab stays mounted: each visit from Home brings its own chip.
   useEffect(() => {
     if (params?.status) setFilter(params.status);
+    setCenterId(undefined);
   }, [params]);
   const list = useAppSelector(s => s.customers);
   const first = callState(list.status, 'fetchCustomers');
@@ -43,9 +47,10 @@ const CustomersScreen = () => {
   const q = query.trim();
   const load = useCallback(() => {
     dispatch(customersRequests.fetchCustomers(
-      segment === 'applications' ? { segment, status: filter, limit: PAGE } : { segment, q: q || undefined, limit: PAGE },
+      stage ? { stage, centerId, q: q || undefined, limit: PAGE }
+        : segment === 'applications' ? { segment, status: filter, q: q || undefined, limit: PAGE } : { segment, q: q || undefined, limit: PAGE },
     ));
-  }, [dispatch, segment, filter, q]);
+  }, [dispatch, segment, filter, q, stage, centerId]);
 
   // Refresh on every visit (a saved customer moves up); a new search / tab / chip waits a moment.
   useFocusEffect(load);
@@ -61,7 +66,11 @@ const CustomersScreen = () => {
 
   const filterOptions = FILTERS.map(f => ({ ...f, count: list.counts?.[f.value] }));
   // The list in the store may belong to the other tab until the new one answers.
-  const showing = list.query.segment === segment || (segment === 'onboarding' && !list.query.segment);
+  const showing = stage ? list.query.stage === stage : !list.query.stage && (list.query.segment === segment || (segment === 'onboarding' && !list.query.segment));
+  const centerOptions = [
+    { label: 'All', value: 'all', count: list.stage?.count },
+    ...(list.centers ?? []).map(c => ({ label: c.name, value: String(c.id), count: c.count })),
+  ];
 
   return (
     <ScreenLayout
@@ -71,23 +80,40 @@ const CustomersScreen = () => {
         <TabHeader
           eyebrow="Microfinance (JLG)"
           title="Customers"
+          icon="users"
           right={<AppButton variant="primary" size="sm" icon="userPlus" title="New" onPress={() => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER)} />}
         />
       }
       banner={
         <>
-          <View style={styles.segment}>
-            <SegmentedControl small options={SEGMENTS} value={segment} onChange={v => navigation.setParams({ segment: v, status: undefined })} />
-          </View>
-          {segment === 'onboarding' ? (
-            <View style={styles.search}>
-              <SearchBar value={query} onChangeText={setQuery} placeholder="Name, mobile, Voter ID, CUS- / APP- id" />
+          {stage ? (
+            <View style={styles.segment}>
+              <Callout
+                tone="info"
+                icon="list"
+                title={`Stage ${stage} of 10${list.stage && showing ? ` · ${list.stage.label} · ${list.stage.count}` : ''}`}
+                description={centerId && showing ? `${list.total} in this center` : undefined}
+                action={{ label: 'All customers', onPress: () => navigation.setParams({ stage: undefined }) }}
+              />
             </View>
           ) : (
+            <View style={styles.segment}>
+              <SegmentedControl small options={SEGMENTS} value={segment} onChange={v => navigation.setParams({ segment: v, status: undefined, stage: undefined })} />
+            </View>
+          )}
+          <View style={styles.search}>
+            <SearchBar value={query} onChangeText={setQuery} placeholder="Name, mobile, Voter ID, CUS- / APP- id" />
+          </View>
+          {stage && showing && list.centers?.length ? (
+            <View style={styles.chips}>
+              <ChipGroup scroll value={centerId ? String(centerId) : 'all'} onChange={v => setCenterId(v === 'all' ? undefined : Number(v))} options={centerOptions} />
+            </View>
+          ) : null}
+          {segment === 'applications' && !stage ? (
             <View style={styles.chips}>
               <ChipGroup scroll value={filter} onChange={v => setFilter(v as AppFilter)} options={filterOptions} />
             </View>
-          )}
+          ) : null}
         </>
       }>
       {first.error && !list.items.length ? (
@@ -100,7 +126,7 @@ const CustomersScreen = () => {
         ) : (
           <EmptyState
             icon="users"
-            title={segment === 'applications' ? 'No applications here' : 'No customers yet'}
+            title={stage ? 'Nobody waits in this stage' : segment === 'applications' ? 'No applications here' : 'No customers yet'}
             description={segment === 'applications' ? 'Applications open after a customer passes the credit check.' : 'Add your first customer to start onboarding.'}
             action={segment === 'onboarding' ? { label: 'New customer', icon: 'userPlus', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) } : undefined}
           />
@@ -121,6 +147,7 @@ const CustomersScreen = () => {
               product={r.product}
               score={segment === 'onboarding' ? r.score : undefined}
               step={r.step}
+              totalSteps={r.totalSteps}
               note={opening === r.id ? 'Opening…' : r.stage}
               date={r.date}
               onPress={() => open(r)}

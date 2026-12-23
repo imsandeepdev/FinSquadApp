@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { AppButton, BottomSheet, Card, ListRow, StatusChip } from '../../../../../components';
 import { GroupMember, MemberCheck } from '../../../../../reduxSaga/TypeRequest/group/groupTypes';
 
@@ -28,11 +29,10 @@ const VerifySheet: React.FC<Props> = ({ member, onClose, onFix }) => (
             title={c.label}
             subtitle={c.detail ?? undefined}
             right={
-              c.screen ? (
-                <AppButton size="sm" variant="tonal" title="Open" onPress={() => onFix(member!.customerId, c.screen!)} />
-              ) : (
+              <View style={styles.right}>
                 <StatusChip size="sm" label={chip.label} tone={chip.tone} icon={chip.icon} />
-              )
+                {c.screen ? <AppButton size="sm" variant="tonal" title="Open" onPress={() => onFix(member!.customerId, c.screen!)} /> : null}
+              </View>
             }
           />
         );
@@ -40,5 +40,7 @@ const VerifySheet: React.FC<Props> = ({ member, onClose, onFix }) => (
     </Card>
   </BottomSheet>
 );
+
+const styles = StyleSheet.create({ right: { alignItems: 'flex-end', gap: 6 } });
 
 export default VerifySheet;

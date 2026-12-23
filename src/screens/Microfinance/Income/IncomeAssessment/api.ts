@@ -246,5 +246,6 @@ export const fromServerResult = (res: IncomeResult, local: Assessment, activitie
   obligationOk: res.obligationCapOk ?? true,
   maxEmi: res.maxAffordableInstalment,
   eligibleLoan: res.eligibleLoanAmount,
+  eligibleNote: res.eligibleNote ?? null,
   withinEligible: true,
 });

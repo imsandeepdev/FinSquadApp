@@ -24,6 +24,8 @@ const ApiCreateGroup = () => {
   const onApiError = useApiError();
   const { dispatch, call } = useGroupApi();
   const center = useAppSelector(s => (s.center.center?.id === centerId ? s.center.center : s.center.centers.find(c => c.id === centerId)));
+  // The step bar only while a customer's loan is at its group step in this center; from the Centers menu there is none.
+  const forCustomer = useAppSelector(s => s.onboarding.file?.center?.id === centerId && s.onboarding.file?.nextAction?.screen === 'GROUP');
   const creating = call('createGroup');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -51,8 +53,8 @@ const ApiCreateGroup = () => {
   return (
     <ScreenLayout
       title="Create a group"
-      subtitle={`Step ${STEP.group} of 10 · ${center?.name ?? 'Center'}`}
-      stage={stageProps(STEP.group)}
+      subtitle={forCustomer ? `Step ${STEP.group} of 10 · ${center?.name ?? 'Center'}` : center?.name ?? 'Center'}
+      stage={forCustomer ? stageProps(STEP.group) : undefined}
       closeIcon
       footer={
         <ActionBar

@@ -5,7 +5,7 @@ import {
   ActionBar, AppIcon, AppText, Callout, Card, Gauge, Reveal, ScreenLayout, SectionCard, SkeletonList, StatusChip,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { creditCheckDone, creditCheckFailed, routeForError } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { creditCheckDone, creditCheckFailed, targetForError } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { TABS, goToTab } from '../../const';
 import { stepSubtitle } from '../const';
@@ -38,7 +38,7 @@ const CreditCheckScreen = () => {
   }, []);
 
   if (!file) return <FileGate title="Credit check" />;
-  const fixRoute = routeForError(check.error);
+  const fix = targetForError(check.error, file);
   const { customer, application } = file;
   const subtitle = stepSubtitle(`${customer.name} · ${customer.customerNo}`);
 
@@ -52,9 +52,9 @@ const CreditCheckScreen = () => {
           check.error ? (
             <ActionBar
               actions={
-                // STEP_OUT_OF_ORDER names the open step, CONSENT_EXPIRED needs the consent again: offer that screen.
-                fixRoute
-                  ? [{ label: 'Try again', onPress: run }, { label: 'Open that step', icon: 'arrowRight', onPress: () => navigation.navigate(fixRoute) }]
+                // STEP_OUT_OF_ORDER names the open step, CONSENT_EXPIRED needs the consent again, REPEAT_LOAN the repaid loan: offer that screen.
+                fix
+                  ? [{ label: 'Try again', onPress: run }, { label: check.error.code === 'REPEAT_LOAN' ? 'Start a repeat loan' : 'Open that step', icon: 'arrowRight', onPress: () => navigation.navigate(fix.route, fix.params) }]
                   : [{ label: 'Try again', icon: 'refresh', onPress: run }]
               }
             />

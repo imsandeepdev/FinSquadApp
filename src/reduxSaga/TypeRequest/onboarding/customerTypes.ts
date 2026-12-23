@@ -37,13 +37,16 @@ export type OnboardingScreen =
   | 'LOAN_CONFIRMATION'
   | 'APPLICATION_HUB'
   | 'PRE_DISBURSEMENT'
-  | 'LOAN_ACCOUNT';
+  | 'LOAN_ACCOUNT'
+  | 'REPEAT_LOAN';
 
 export interface NextAction {
   step: string;
   screen: OnboardingScreen;
   text: string;
   hint: string | null;
+  /** REPEAT_LOAN only: the repaid loan for 75 and 76. */
+  loanAccountId?: number;
 }
 
 export type StepStatus = 'done' | 'current' | 'pending' | 'failed' | 'blocked';
@@ -62,7 +65,10 @@ export type EligibilityStatus = 'Pending' | 'Eligible' | 'Not Eligible';
 export interface CustomerLocks {
   mobile: boolean;
   nameAndDob: boolean;
+  /** Voter ID. */
   ids: boolean;
+  /** PAN (14): a missing one may still be added while no application is open. Older servers leave it out: then `ids`. */
+  pan?: boolean;
 }
 
 export interface Customer {
@@ -91,6 +97,10 @@ export interface ApplicationRef {
   /** Draft, Submitted, Cancelled, ... */
   status: string;
   submittedAt?: string | null;
+  /** 1 = the first loan. */
+  cycle?: number;
+  /** Started with 76. */
+  repeat?: boolean;
 }
 
 /** DECLINED: the customer did not want the loan (39). */

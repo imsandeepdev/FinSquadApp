@@ -5,6 +5,9 @@ import { ThemeColorType } from '../../../../res/colors/theme.types';
 export const getStyles = (c: ThemeColorType) =>
   StyleSheet.create({
     meetingHead: { flexDirection: 'row', alignItems: 'center', gap: rs(12) },
+    actions: { flexDirection: 'row', gap: rs(10), marginTop: rs(14) },
+    action: { flex: 1 },
+    testNote: { marginTop: rs(6) },
     tile: { width: rs(38), height: rs(38), borderRadius: rs(10), alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface3 },
     next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: rs(8), marginTop: rs(12), paddingHorizontal: rs(10), paddingVertical: rs(8), borderRadius: rs(8), backgroundColor: c.surface2 },
     note: { marginTop: rs(6) },

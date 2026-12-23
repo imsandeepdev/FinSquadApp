@@ -32,7 +32,7 @@ const FORMAT_MIME: Record<string, string[]> = { JPEG: ['image/jpeg', 'image/jpg'
 /** Why a picked file would be refused (FILE_TYPE_INVALID, FILE_TOO_LARGE), or null. Unknown type / size: let the server decide. */
 export const fileProblem = (file: { type?: string; fileSize?: number }, d: CustomerDocument): string | null => {
   const allowed = (d.formats ?? []).flatMap(f => FORMAT_MIME[f.toUpperCase()] ?? []);
-  if (file.type && allowed.length && !allowed.includes(file.type.toLowerCase())) return `${d.name} must be ${listOf(d.formats!)}. Take the photo again.`;
-  if (file.fileSize && d.maxSizeMb && file.fileSize > d.maxSizeMb * 1024 * 1024) return `${d.name} can be up to ${d.maxSizeMb} MB. Take the photo again.`;
+  if (file.type && allowed.length && !allowed.includes(file.type.toLowerCase())) return `${d.name} must be ${listOf(d.formats!)}. Choose another file.`;
+  if (file.fileSize && d.maxSizeMb && file.fileSize > d.maxSizeMb * 1024 * 1024) return `${d.name} can be up to ${d.maxSizeMb} MB. Choose another file.`;
   return null;
 };

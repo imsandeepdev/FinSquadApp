@@ -135,14 +135,16 @@ export const hubOf = (file: CustomerFile): Hub => {
     [STEP.income]: 'trending', [STEP.apply]: 'file', [STEP.center]: 'mapPin', [STEP.group]: 'users', [STEP.confirm]: 'pen',
   };
   const target = nextTarget(file);
+  // Sent back: credit's reason first; the button opens the status screen with the fix options (nextTarget).
+  const sentBack = file.decision?.outcome === 'SENT_BACK';
   return {
     step,
     rows,
     next: na
       ? {
-          title: na.text,
-          description: na.hint ?? STAGES[step - 1]?.blurb ?? '',
-          label: na.text,
+          title: sentBack ? 'Sent back by credit' : na.text,
+          description: (sentBack ? file.decision?.reason : na.hint) ?? STAGES[step - 1]?.blurb ?? '',
+          label: sentBack ? 'See what to fix' : na.text,
           icon: icon[step] ?? 'arrowRight',
           route: target.route,
           params: target.params,

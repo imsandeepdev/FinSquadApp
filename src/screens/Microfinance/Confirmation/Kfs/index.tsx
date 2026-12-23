@@ -111,7 +111,10 @@ const KfsScreen = () => {
   const language = loan.language;
   const { revised } = view;
   // A sent-back application is a Draft again and a revised KFS is not accepted yet: the old confirmation does not count.
-  const confirmed = !!view.confirmation && !revised && view.application?.status !== 'Draft';
+  // While a revision is pending, the accepted KFS counts only if it is the shown one (same hash). Not otherwise:
+  // the hash also covers the language, so a KFS accepted in Hindi and reopened in English must still count.
+  const acceptedThis = !revised || (!!view.confirmation?.sha256 && view.confirmation.sha256 === view.kfs?.sha256);
+  const confirmed = !!view.confirmation && acceptedThis && view.application?.status !== 'Draft';
   const header = {
     title: 'Confirm the loan terms',
     subtitle: `Step ${STEP.confirm} of ${TOTAL_STAGES} · ${view.borrower.name} · ${view.application?.applicationNo ?? ''}`,
@@ -140,6 +143,7 @@ const KfsScreen = () => {
           </>
         ) : (
           <>
+            {view.sentBack ? <Callout tone="warning" icon="alert" title="Sent back by credit" description={view.sentBack.reason} /> : null}
             <NextStepCard state="waiting" title="Not ready to confirm yet" description="Finish these first. Each one opens its screen." />
             <Card padded={false}>
               {view.errors.map((b, i) => {

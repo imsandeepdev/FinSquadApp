@@ -74,8 +74,19 @@ const ApiApplicationStatus = () => {
 
   if (decision?.outcome === 'SENT_BACK') {
     title = 'Sent back to fix';
-    actions = nextAction ? [{ label: nextAction.text, icon: 'arrowRight', onPress: () => go(nextAction.screen) }] : [customers, refresh];
-    const rejected = [...(file.loanDocuments ?? file.documents)].filter(d => d.status === 'rejected' || d.status === 'expired');
+    // A rejected paper can sit in either list (the same file shows in both, under two types): one row per file.
+    const seen = new Set<string>();
+    const rejected = [...(file.loanDocuments ?? []), ...file.documents]
+      .filter(d => d.status === 'rejected' || d.status === 'expired')
+      .filter(d => {
+        const id = d.documentId ? `#${d.documentId}` : d.type;
+        return seen.has(id) ? false : (seen.add(id), true);
+      });
+    // First fix ("Replace the paper" when one was rejected, else "Fix the loan"), then "Confirm again".
+    const fix: ActionBarAction = rejected.length
+      ? { label: 'Replace the paper', icon: 'upload', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_APPLICATION, { part: 'documents' }) }
+      : { label: 'Fix the loan', icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_APPLICATION) };
+    actions = nextAction ? [fix, { label: 'Confirm again', icon: 'arrowRight', onPress: () => go(nextAction.screen) }] : [customers, refresh];
     body = (
       <>
         <NextStepCard title="Fix what credit asked, then the customer confirms again" description="Change the income, the loan application or a rejected document. The customer then gives a new OTP and signs again." />

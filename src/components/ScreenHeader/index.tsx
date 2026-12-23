@@ -23,26 +23,29 @@ export interface ScreenHeaderProps {
   right?: HeaderAction[];
 }
 
-/** Light app bar: back, bold title + muted subtitle, right icon buttons. */
+/** Compact light app bar: round back button, bold title + one-line muted subtitle, round icon buttons. */
 const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, subtitle, onBack, hideBack, closeIcon, right }) => {
   const { theme: { themeColor: c } } = useTheme();
+  const round = [styles.round, { backgroundColor: c.cardColor, borderColor: c.borderColor }];
   return (
     <View style={styles.bar}>
-      {hideBack ? (
-        <View style={{ width: rs(12) }} />
-      ) : (
-        <Pressable onPress={onBack} hitSlop={8} style={styles.btn}>
-          <AppIcon name={closeIcon ? 'x' : 'chevLeft'} size={24} />
+      {hideBack ? null : (
+        <Pressable onPress={onBack} hitSlop={8} style={styles.btn} accessibilityRole="button" accessibilityLabel={closeIcon ? 'Close' : 'Back'}>
+          <View style={round}>
+            <AppIcon name={closeIcon ? 'x' : 'chevLeft'} size={20} />
+          </View>
         </Pressable>
       )}
-      <View style={styles.titleWrap}>
+      <View style={[styles.titleWrap, hideBack && styles.titleAlone]}>
         <AppText variant="h" numberOfLines={1}>{title}</AppText>
-        {subtitle ? <AppText variant="sm" tone="muted" numberOfLines={1}>{subtitle}</AppText> : null}
+        {subtitle ? <AppText variant="caption" tone="muted" numberOfLines={1}>{subtitle}</AppText> : null}
       </View>
       {right?.map((a, i) => (
-        <Pressable key={i} onPress={a.onPress} hitSlop={8} style={styles.btn}>
-          <AppIcon name={a.icon} size={22} />
-          {a.dot ? <View style={[styles.dot, { backgroundColor: c.appColor, borderColor: c.background }]} /> : null}
+        <Pressable key={i} onPress={a.onPress} hitSlop={8} style={styles.btn} accessibilityRole="button">
+          <View style={round}>
+            <AppIcon name={a.icon} size={18} />
+          </View>
+          {a.dot ? <View style={[styles.dot, { backgroundColor: c.appColor, borderColor: c.cardColor }]} /> : null}
         </Pressable>
       ))}
     </View>
@@ -50,10 +53,13 @@ const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, subtitle, onBack, hi
 };
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', minHeight: rs(56), paddingRight: rs(8), paddingLeft: rs(4) },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: rs(52), paddingHorizontal: rs(8), gap: rs(2) },
+  // 44 px to touch, 36 px drawn.
   btn: { width: rs(44), height: rs(44), alignItems: 'center', justifyContent: 'center' },
+  round: { width: rs(36), height: rs(36), borderRadius: rs(18), borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   titleWrap: { flex: 1, paddingHorizontal: rs(4) },
-  dot: { position: 'absolute', top: rs(10), right: rs(10), width: rs(9), height: rs(9), borderRadius: rs(5), borderWidth: 1.5 },
+  titleAlone: { paddingLeft: rs(8) },
+  dot: { position: 'absolute', top: rs(6), right: rs(6), width: rs(9), height: rs(9), borderRadius: rs(5), borderWidth: 1.5 },
 });
 
 export default ScreenHeader;

@@ -17,7 +17,8 @@ import { getStyles } from '../../CollectPayment/styles';
 
 interface Props {
   visible: boolean;
-  onClose: () => void;
+  /** why: a message to show after closing (the server's, when the deposit may have been saved). */
+  onClose: (why?: string) => void;
   cash: Cash;
   /** A deposit the server refused after a check (its slip photo was missing): its entries fill the form. */
   initial?: { counts: DenominationCounts; to: DepositTo; receivedBy?: number; reference?: string; reason?: string; error?: string } | null;
@@ -97,7 +98,8 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
               setMessage(e.fields || e.code.startsWith('FILE_') ? '' : e.message);
               return;
             }
-            onClose();
+            // It may have been saved: "Check the last deposit" now shows. 403 / 429 / 5xx keep the server's message.
+            onClose(e.status ? e.message : undefined);
           },
         },
       ),
@@ -114,7 +116,7 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
     <>
       <BottomSheet
         visible={visible}
-        onClose={saving ? () => undefined : onClose}
+        onClose={saving ? () => undefined : () => onClose()}
         title="Deposit cash"
         meta={`${formatMoney(cash.cashInHand)} in hand`}
         footer={

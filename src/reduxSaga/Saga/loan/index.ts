@@ -10,12 +10,12 @@ import { confirmLoan, declineLoan, fetchConfirmation, sendConfirmationOtp } from
 
 /**
  * Errors that mean the screen's data is out of date: read it again so the agent sees the current state.
- * Any refusal of 37 / 38 -> 36 (a new blocker, new terms or new consent texts); 20 refused -> 19 (the scheme's settings may have changed).
+ * Any refusal of 37 / 38 / 39 -> 36 (a new blocker, new terms or new consent texts); 20 refused -> 19 (the scheme's settings may have changed).
  */
 function* refreshStale({ payload }: PayloadAction<{ key: LoanApiKey; error: ApiError }>) {
   const { key, error } = payload;
   if (error.status === 0 || isSessionError(error)) return;
-  if (key === 'confirmLoan' || key === 'sendConfirmationOtp') yield put(loanRequests.fetchConfirmation());
+  if (key === 'confirmLoan' || key === 'sendConfirmationOtp' || key === 'declineLoan') yield put(loanRequests.fetchConfirmation());
   if (key === 'saveApplication') yield put(loanRequests.fetchApplication());
 }
 

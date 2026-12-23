@@ -37,7 +37,7 @@ const ACTIONS: Record<PaperAction, { row: string; cta: string; icon: IconName }>
 const known = (action: string): action is PaperAction => action in ACTIONS;
 
 const OWNER: Record<PaperItem['owner'], Owner> = { officer: 'you', customer: 'customer', operations: 'operations', credit: 'credit' };
-const WAITING_FOR: Record<string, string> = { operations: 'Operations', credit: 'Credit team', customer: 'Customer', bank: 'Bank' };
+const WAITING_FOR: Record<string, string> = { officer: 'You', operations: 'Operations', credit: 'Credit team', customer: 'Customer', bank: 'Bank' };
 
 /**
  * Payout checklist of one customer (47), drawn as the server sends it. The officer completes the papers here; Operations pays the

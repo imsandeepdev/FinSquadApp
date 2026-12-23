@@ -4,7 +4,6 @@ import { ThemeColorType } from '../../../../res/colors/theme.types';
 
 export const getStyles = (_c: ThemeColorType) =>
   StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: rs(12), paddingHorizontal: rs(16), paddingTop: rs(12), paddingBottom: rs(4) },
     titleWrap: { flex: 1, gap: rs(4) },
     card: { gap: rs(6) },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: rs(8) },
@@ -17,4 +16,5 @@ export const getStyles = (_c: ThemeColorType) =>
     right: { alignItems: 'flex-end', gap: rs(4) },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: rs(6), marginTop: rs(6) },
     lastRow: { marginBottom: rs(4) },
+    meetings: { gap: rs(8) },
   });

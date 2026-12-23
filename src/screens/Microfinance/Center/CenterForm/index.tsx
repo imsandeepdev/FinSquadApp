@@ -149,8 +149,10 @@ const CenterForm = () => {
       },
       onError: (e: ApiError) => {
         if (isSessionError(e)) return;
-        setServerError(e);
-        const first = Object.keys(e.fields ?? {})[0];
+        // CENTER_NAME_TAKEN has no `fields`: it belongs under the name all the same.
+        const err = e.code === 'CENTER_NAME_TAKEN' && !e.fields ? { ...e, fields: { name: e.message } } : e;
+        setServerError(err);
+        const first = Object.keys(err.fields ?? {})[0];
         if (first) setStep(MEETING_FIELDS.includes(first) ? 'meeting' : 'place');
         if (e.code === 'MOCK_LOCATION') setGpsError(e.message);
         if (!first) onApiError(e);
@@ -173,8 +175,9 @@ const CenterForm = () => {
     <ScreenLayout
       key={step} // remount so each step starts at the top
       title={editId != null ? 'Edit center' : 'Center formation'}
-      subtitle={`Step ${STEP.center} of 10 · ${step === 'place' ? 'Village center' : form.name || 'Meeting'}`}
-      stage={stageProps(STEP.center)}
+      // The step bar only when choosing a center for a customer's loan (`pick`); from the Centers menu there is none.
+      subtitle={`${pick ? `Step ${STEP.center} of 10 · ` : ''}${step === 'place' ? 'Village center' : form.name || 'Meeting'}`}
+      stage={pick ? stageProps(STEP.center) : undefined}
       closeIcon
       footer={
         <ActionBar
@@ -239,7 +242,7 @@ const CenterForm = () => {
               isError={!!field('meetingPlace')}
               errorMessage={field('meetingPlace')}
             />
-            <AppTextInput title="Landmark" optional value={form.landmark} onChangeText={landmark => set({ landmark })} />
+            <AppTextInput title="Landmark" optional maxLength={300} value={form.landmark} onChangeText={landmark => set({ landmark })} isError={!!field('landmark')} errorMessage={field('landmark')} />
           </SectionCard>
         </>
       ) : (

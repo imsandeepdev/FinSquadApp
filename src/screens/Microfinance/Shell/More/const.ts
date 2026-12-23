@@ -1,4 +1,5 @@
 import { IconName } from '../../../../components';
+import { ToneName } from '../../../../res/colors/theme.types';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { TABS } from '../../const';
 
@@ -18,17 +19,43 @@ export interface MenuItem {
   soon?: string;
 }
 
-export const MENU: MenuItem[] = [
-  { icon: 'navigation', title: 'How the loan journey works', subtitle: '10 stages · who does what', to: { route: MFI_ROUTES.JOURNEY_GUIDE } },
-  { icon: 'file', title: 'Applications', subtitle: '13 in progress · 2 need you', to: { tab: TABS.CUSTOMERS, params: { segment: 'applications' } } },
-  { icon: 'phone', title: 'Follow-ups', subtitle: '3 due today · 1 overdue', soon: 'Follow-ups open in a later release' },
-  { icon: 'sync', title: 'Sync status', subtitle: '14 waiting · 2 need attention', count: 14, to: { route: MFI_ROUTES.SYNC_QUEUE } },
-  { icon: 'banknote', title: 'Payouts', subtitle: 'Approved loans and where their money is', to: { route: MFI_ROUTES.PAYOUTS } },
-  { icon: 'alert', title: 'Overdue list', subtitle: 'Who is late, longest first', to: { tab: TABS.COLLECT, params: { view: 'overdue' } } },
-  { icon: 'wallet', title: 'Cash in hand', subtitle: 'What you hold · deposits', to: { route: MFI_ROUTES.CASH } },
-  { icon: 'lock', title: 'Change password', subtitle: 'Your other phones are logged out', password: true },
-  { icon: 'user', title: 'Profile & settings', subtitle: 'Language, dark mode, device', to: { route: MFI_ROUTES.PROFILE } },
-  { icon: 'help', title: 'Help', subtitle: 'Training videos · call the branch', soon: 'Help opens in a later release' },
+/** The big tiles under the profile: where the money is. They are not repeated in the sections below. */
+export interface Shortcut {
+  label: string;
+  icon: IconName;
+  tone: ToneName;
+  to: Target;
+}
+
+export const SHORTCUTS: Shortcut[] = [
+  { label: 'Payouts', icon: 'banknote', tone: 'success', to: { route: MFI_ROUTES.PAYOUTS } },
+  { label: 'Cash in hand', icon: 'wallet', tone: 'info', to: { route: MFI_ROUTES.CASH } },
+  { label: 'Overdue list', icon: 'alert', tone: 'danger', to: { tab: TABS.COLLECT, params: { view: 'overdue' } } },
+  { label: 'Applications', icon: 'file', tone: 'warning', to: { tab: TABS.CUSTOMERS, params: { segment: 'applications' } } },
+];
+
+export interface MenuSection {
+  title: string;
+  items: MenuItem[];
+}
+
+export const SECTIONS: MenuSection[] = [
+  {
+    title: 'Your work',
+    items: [
+      { icon: 'navigation', title: 'How the loan journey works', subtitle: '10 stages · who does what', to: { route: MFI_ROUTES.JOURNEY_GUIDE } },
+      { icon: 'phone', title: 'Follow-ups', subtitle: '3 due today · 1 overdue', soon: 'Follow-ups open in a later release' },
+      { icon: 'sync', title: 'Sync status', subtitle: '14 waiting · 2 need attention', count: 14, to: { route: MFI_ROUTES.SYNC_QUEUE } },
+    ],
+  },
+  {
+    title: 'Account',
+    items: [
+      { icon: 'lock', title: 'Change password', subtitle: 'Your other phones are logged out', password: true },
+      { icon: 'user', title: 'Profile & settings', subtitle: 'Language, dark mode, device', to: { route: MFI_ROUTES.PROFILE } },
+      { icon: 'help', title: 'Help', subtitle: 'Training videos · call the branch', soon: 'Help opens in a later release' },
+    ],
+  },
 ];
 
 /** Demo shortcuts to the screens other roles see (same app, role decides the screens). */

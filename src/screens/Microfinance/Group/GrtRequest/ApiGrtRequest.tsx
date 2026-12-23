@@ -24,7 +24,7 @@ const ApiGrtRequest = () => {
   const groupId: number = useRoute<any>().params?.groupId;
   const toast = useToast();
   const onApiError = useApiError();
-  const { dispatch, group: state, call } = useGroupApi();
+  const { dispatch, file, group: state, call } = useGroupApi();
   const g = state.group?.id === groupId ? state.group : null;
   const [date, setDate] = useState('');
   const [time, setTime] = useState('11:00');
@@ -54,11 +54,13 @@ const ApiGrtRequest = () => {
       ),
     );
 
+  // Opened from the center with no customer of this group: no onboarding step strip.
+  const isMember = !!file && g.members.some(m => m.customerId === file.customer.id);
   return (
     <ScreenLayout
       title="Request GRT"
-      subtitle={`Step ${STEP.group} of 10 · ${g.name}`}
-      stage={stageProps(STEP.group)}
+      subtitle={`${isMember ? `Step ${STEP.group} of 10 · ` : ''}${g.name}`}
+      stage={isMember ? stageProps(STEP.group) : undefined}
       footer={
         <ActionBar
           hint={notReady ?? (!date ? 'Choose the proposed date' : undefined)}

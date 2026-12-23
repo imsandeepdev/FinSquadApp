@@ -28,15 +28,20 @@ const CentersScreen = () => {
   const { dispatch, file, center, call } = useCenterApi();
   const branch = useAppSelector(s => s.auth.user?.branch);
   const list = call('fetchCenters');
-  const [refreshing, setRefreshing] = useState(false);
+  /** Pulled to refresh; ends with the call itself, not a callback (callbacks do not run once the agent has left this tab). */
+  const [pulled, setPulled] = useState(false);
+  const refreshing = pulled && list.loading;
+  useEffect(() => {
+    if (!list.loading) setPulled(false);
+  }, [list.loading]);
 
   const load = useCallback(() => {
     dispatch(centerRequests.fetchCenters());
   }, [dispatch]);
   useFocusEffect(load);
   const onRefresh = () => {
-    setRefreshing(true);
-    dispatch(centerRequests.fetchCenters(undefined, { onSuccess: () => setRefreshing(false), onError: () => setRefreshing(false) }));
+    setPulled(true);
+    dispatch(centerRequests.fetchCenters());
   };
 
   const q = query.trim().toLowerCase();
@@ -57,6 +62,7 @@ const CentersScreen = () => {
           <TabHeader
             eyebrow={branch ?? 'Centers'}
             title="Centers"
+            icon="mapPin"
             right={<AppButton variant="primary" size="sm" icon="plus" title="New center" onPress={() => navigation.navigate(MFI_ROUTES.CENTER_FORM)} />}
           />
         )

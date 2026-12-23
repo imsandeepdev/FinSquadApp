@@ -25,7 +25,7 @@ const line = (l: CustomerLoan) =>
     l.officer,
   ].filter(Boolean).join(' · ');
 
-/** The loans the customer already has (40), with any officer, and what other lenders report. Hidden while there are none. */
+/** The loans the customer already has (40), with any officer, and what other lenders report. Hidden while there are neither. */
 const CustomerLoans: React.FC<{ customerId: number }> = ({ customerId }) => {
   const { dispatch, payout } = usePayoutApi();
   useFocusEffect(
@@ -34,10 +34,11 @@ const CustomerLoans: React.FC<{ customerId: number }> = ({ customerId }) => {
     }, [dispatch, customerId]),
   );
   const loans = payout.loans?.customerId === customerId ? payout.loans : null;
-  if (!loans?.items.length) return null;
-  const other = loans.otherLenders;
+  const other = loans?.otherLenders;
+  // A first loan with LoanSetu still shows what other lenders report.
+  if (!loans || (!loans.items.length && !other?.lenders)) return null;
   return (
-    <SectionCard title="Loans she already has" icon="banknote" titleStyle="bold" flush meta={`${loans.totals.running} running`}>
+    <SectionCard title="Loans she already has" icon="banknote" titleStyle="bold" flush meta={loans.items.length ? `${loans.totals.running} running` : undefined}>
       {loans.items.map((l, i) => (
         <ListRow
           key={l.applicationId}

@@ -21,6 +21,8 @@ export interface Scheme {
   insuranceAmount: number | null;
   /** YYYY-MM-DD: not offered before this day. */
   startsOn: string | null;
+  /** Only when another rule lowers the amount (OTP e-KYC: at most ₹60,000 in 12 months): shown under the amount. */
+  eligibleNote?: string | null;
   /** Levels of coApplicant, nominee, utilisation.*, coApplicant.mobile / .occupation, nominee.mobile. */
   fields: FieldLevels;
   /** The scheme's documents, uploaded with 15; needed to confirm the loan, not to save it. */
@@ -166,6 +168,8 @@ export interface ApplicationView {
   schemes: Scheme[];
   relations: string[];
   form: SavedApplication | null;
+  /** Repeat loan, nothing saved yet: the last loan's form to fill in (amount, insurance and utilisation empty). Null after the first save. */
+  previous?: (Omit<SavedApplication, 'amount'> & { amount: number | null }) | null;
   /** Why the saved form must be saved again: the scheme's settings changed after it. */
   problems?: string[];
   quote: LoanQuote | null;

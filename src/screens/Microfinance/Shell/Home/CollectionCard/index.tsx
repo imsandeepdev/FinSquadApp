@@ -3,45 +3,46 @@ import { View } from 'react-native';
 import { AnimatedNumber, AppText, Card, RingProgress } from '../../../../../components';
 import { formatINR, formatMoney } from '../../../../../utils/format';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { Collections } from '../../../../../reduxSaga/TypeRequest/collect';
+import { HomeData } from '../../../../../reduxSaga/TypeRequest/home/homeTypes';
 import { getStyles } from './styles';
 
 interface Props {
-  summary: Collections['summary'];
+  collection: NonNullable<HomeData['collection']>;
   offline: boolean;
   onPress: () => void;
 }
 
-/** Today's collection: ring + count-up, split by payment mode, collected vs still to collect (today's instalments and what is overdue). Opens the Collect tab. */
-const CollectionCard: React.FC<Props> = ({ summary, offline, onPress }) => {
+/** Today's collection (74), on graphite with a crimson ring: ring + count-up, split by payment mode, collected of due (due = collected + left). Opens the Collect tab. */
+const CollectionCard: React.FC<Props> = ({ collection, offline, onPress }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
-  const collected = summary.collectedToday;
-  const left = summary.dueToday + summary.overdue;
-  const percent = collected + left > 0 ? Math.round((collected / (collected + left)) * 100) : 0;
+  const { collected, left, due } = collection;
+  const percent = due > 0 ? Math.round((collected / due) * 100) : 0;
   const modes = [
-    { key: 'cash', label: 'Cash', amount: summary.cash },
-    { key: 'upi', label: 'UPI', amount: summary.upi },
-    { key: 'autopay', label: 'Autopay', amount: summary.autopay },
+    { key: 'cash', label: 'Cash', amount: collection.cash },
+    { key: 'upi', label: 'UPI', amount: collection.upi },
+    { key: 'autopay', label: 'Autopay', amount: collection.autopay },
   ] as const;
-  const dot = { cash: themeColor.primaryLightText, upi: themeColor.tone.info.solid, autopay: themeColor.tone.review.solid };
+  // On graphite: crimson for cash (the money in hand), light for UPI, soft violet for Autopay.
+  const dot = { cash: themeColor.appColor, upi: themeColor.inkMuted, autopay: '#8F7BF0' };
   return (
-    <Card padded={14} onPress={onPress}>
+    <Card variant="ink" padded={16} onPress={onPress} style={styles.card}>
+      <View pointerEvents="none" style={styles.glow} />
       <View style={styles.top}>
-        <RingProgress percent={percent} size={72} stroke={7}>
-          <AnimatedNumber value={percent} format={n => `${Math.round(n)}%`} variant="sm" bold num />
+        <RingProgress percent={percent} size={72} stroke={7} color={themeColor.appColor} trackColor="rgba(255,255,255,0.12)">
+          <AnimatedNumber value={percent} format={n => `${Math.round(n)}%`} variant="sm" bold num style={styles.white} />
         </RingProgress>
         <View style={styles.body}>
-          <AppText variant="caps" tone="muted">Today’s collection · {summary.receiptsToday} {summary.receiptsToday === 1 ? 'receipt' : 'receipts'}</AppText>
-          <AnimatedNumber value={collected} format={n => (n === collected ? formatMoney(n) : formatINR(Math.round(n)))} num style={styles.bigMoney} />
-          <AppText variant="sm" tone="muted" num>
-            {formatMoney(summary.dueToday)} due today{offline ? ' · last known' : ''}
+          <AppText variant="caps" style={styles.eyebrow}>Today’s collection</AppText>
+          <AnimatedNumber value={collected} format={n => (n === collected ? formatMoney(n) : formatINR(Math.round(n)))} num style={[styles.bigMoney, styles.white]} />
+          <AppText variant="sm" num style={styles.muted}>
+            of {formatMoney(due)} due today{offline ? ' · last known' : ''}
           </AppText>
         </View>
       </View>
 
       <View style={styles.split}>
-        <AppText variant="caps" tone="muted">Split by mode</AppText>
+        <AppText variant="caps" style={styles.muted}>Split by mode</AppText>
         <View style={styles.bar}>
           {modes.map(m => (
             <View key={m.key} style={[styles.seg, { flex: m.amount, backgroundColor: dot[m.key] }]} />
@@ -53,15 +54,15 @@ const CollectionCard: React.FC<Props> = ({ summary, offline, onPress }) => {
             <View key={m.key} style={styles.legendItem}>
               <View style={styles.legendHead}>
                 <View style={[styles.dot, { backgroundColor: dot[m.key] }]} />
-                <AppText variant="xs" tone="muted">{m.label}</AppText>
+                <AppText variant="xs" style={styles.muted}>{m.label}</AppText>
               </View>
-              <AppText variant="sm" bold num>{formatMoney(m.amount)}</AppText>
+              <AppText variant="sm" bold num style={styles.white}>{formatMoney(m.amount)}</AppText>
             </View>
           ))}
         </View>
         <View style={styles.vs}>
-          <AppText variant="xs" tone="muted">Collected vs due</AppText>
-          <AppText variant="xs" bold num>{formatMoney(collected)} · {formatMoney(left)} left</AppText>
+          <AppText variant="xs" style={styles.muted}>Collected vs due</AppText>
+          <AppText variant="xs" bold num style={styles.white}>{formatMoney(collected)} · {formatMoney(left)} left</AppText>
         </View>
       </View>
     </Card>

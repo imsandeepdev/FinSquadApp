@@ -1,4 +1,12 @@
-import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collect';
+import type { StatusChipProps } from '../../../../components/StatusChip';
+import { CollectionItem, CollectView, TodayMeeting } from '../../../../reduxSaga/TypeRequest/collect';
+
+/** 69 `status`: STARTED once someone is marked, CLOSED once the officer closed it (72). */
+export const MEETING_CHIP: Record<TodayMeeting['status'], Pick<StatusChipProps, 'label' | 'tone' | 'icon'>> = {
+  SCHEDULED: { label: 'Scheduled', tone: 'neutral', icon: 'clock' },
+  STARTED: { label: 'Started', tone: 'info', icon: 'userCheck' },
+  CLOSED: { label: 'Closed', tone: 'success', icon: 'lock' },
+};
 
 export const VIEWS: { label: string; value: CollectView }[] = [
   { label: 'Today', value: 'today' },

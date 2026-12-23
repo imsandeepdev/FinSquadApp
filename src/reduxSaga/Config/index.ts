@@ -102,6 +102,16 @@ export const ENDPOINTS = {
   CASH: '/mobile/cash',
   DEPOSITS: '/mobile/deposits',
   DEPOSIT_SLIP: (depositId: number) => `/mobile/deposits/${depositId}/slip`,
+  // Pay-off (67, 68) and center meetings (69 to 72)
+  LOAN_PAYOFF: (loanId: number) => `/mobile/loans/${loanId}/payoff`,
+  MEETINGS: '/mobile/meetings',
+  MEETING: (centerId: number) => `/mobile/meetings/${centerId}`,
+  MEETING_ATTENDANCE: (centerId: number) => `/mobile/meetings/${centerId}/attendance`,
+  MEETING_CLOSE: (centerId: number) => `/mobile/meetings/${centerId}/close`,
+  // Overdue follow-up (73), Home (74) and repeat loan (75, 76)
+  LOAN_FOLLOWUPS: (loanId: number) => `/mobile/loans/${loanId}/followups`,
+  HOME: '/mobile/home',
+  LOAN_REPEAT: (loanId: number) => `/mobile/loans/${loanId}/repeat`,
 } as const;
 
 // ---- Login token: kept in memory for requests, persisted in the Keychain / Keystore (valid 30 days). ----

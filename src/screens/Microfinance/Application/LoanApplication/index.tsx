@@ -27,7 +27,8 @@ import FileGate from '../../Onboarding/FileGate';
 import FormField from '../../Onboarding/FormField';
 import { useDirty } from '../../Onboarding/hooks';
 import { useFormDraft } from '../../useFormDraft';
-import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
+import SaveError from '../../Onboarding/SaveError';
+import { useFormError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useLoan } from '../../useStageApi';
 import ScheduleSheet from '../ScheduleSheet';
 import CoApplicantCard from './CoApplicantCard';
@@ -139,7 +140,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
   const s = getStyles(themeColor);
   const toast = useToast();
   const { dispatch, call } = useLoan();
-  const onApiError = useApiError();
+  const { formError, report, clearFormError } = useFormError();
   const openNext = useOpenNext();
   const occupations = useAppSelector(st => st.master.lookups?.occupation) ?? [];
   const saving = call('saveApplication');
@@ -210,6 +211,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
 
   const save = () => {
     setServerError(null);
+    clearFormError();
     dispatch(
       loanRequests.saveApplication(applicationBody(form, scheme), {
         onSuccess: res => {
@@ -219,7 +221,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
         onError: (e: ApiError) => {
           if (isSessionError(e)) return;
           setServerError(e);
-          onApiError(e);
+          report(e);
           // A form error: open the part with the first wrong field.
           const field = Object.keys(e.fields ?? {})[0];
           if (field) setPart(partOfField(field));
@@ -301,7 +303,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
             />
           ) : (
             <ActionBar
-              hint={blocker ?? 'The server prices the final instalment'}
+              hint={formError ? <SaveError error={formError} onClose={() => { clearFormError(); setServerError(null); }} /> : blocker ?? 'The server prices the final instalment'}
               actions={[
                 { label: 'Back', onPress: stepBack },
                 { label: 'Save & see the instalment', onPress: save, loading: saving.loading, disabled: !!blocker },
@@ -316,7 +318,8 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
         {view.problems?.length ? (
           <Callout tone="warning" icon="alert" title="This scheme’s settings changed · check and save again" description={view.problems.join('\n')} />
         ) : null}
-        {serverError && !serverError.fields && !saving.loading ? (
+        {/* No internet stays here; any other refused save is the card above Save (SaveError), not shown twice. */}
+        {serverError && !serverError.fields && !formError && !saving.loading ? (
           <Callout tone={serverError.status === 0 ? 'warning' : 'danger'} icon="alert" title="Not saved" description={serverError.message} />
         ) : null}
 

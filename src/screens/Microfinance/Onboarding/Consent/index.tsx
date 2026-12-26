@@ -132,6 +132,7 @@ const ConsentScreen = () => {
           <ActionBar
             next="Aadhaar KYC next"
             hint={locked ? 'Too many wrong tries · send a new OTP' : 'Needs internet · 6 digits'}
+            layout="row"
             actions={[
               { label: 'Change consent', onPress: () => setPhase('consent') },
               { label: 'Verify OTP', disabled: otp.length < 6 || locked || celebrating, loading: verifying, onPress: verify },

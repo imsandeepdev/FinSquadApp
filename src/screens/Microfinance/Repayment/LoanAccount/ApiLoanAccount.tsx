@@ -181,6 +181,9 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
     ...(loan.canRepeat ? [{ label: 'Repeat loan', icon: 'repeat' as const, onPress: () => navigation.navigate(MFI_ROUTES.REPEAT_LOAN, { loanId }) }] : []),
   ];
   const pendingMoney = loan.pendingAmount ?? 0;
+  // A call or visit without an answer is settled the same day, also once nothing is due (it would come back weeks later, locked).
+  const followPending = !!collect.pendingFollowup;
+  const canRecord = !!loan.canFollowUp || followPending;
   const atBank = loan.autopay?.status === 'SENT' ? loan.autopay : null;
   const autopayFailed = loan.autopay?.status === 'FAILED' && loan.dueNow > 0 ? loan.autopay : null;
   const closedTitle = loan.status === 'CLOSED' && loan.closedReason ? CLOSED_LABEL[loan.closedReason] : LOAN_CHIP[loan.status]?.label ?? loan.status;
@@ -285,17 +288,23 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
         {!loan.receipts.length ? <AppText variant="sm" tone="muted" style={{ padding: 14 }}>No payments yet.</AppText> : null}
       </SectionCard>
 
-      {loan.followups?.length || loan.canFollowUp ? (
+      {loan.followups?.length || canRecord ? (
         <SectionCard title="Calls and visits" icon="phone" titleStyle="bold" flush meta={loan.followupsTotal ? String(loan.followupsTotal) : undefined}>
-          {loan.canFollowUp ? (
+          {canRecord ? (
             <View style={s.followActions}>
-              <AppButton size="sm" variant="secondary" icon="pen" title="Record a call or visit" onPress={() => setFollowing('VISIT')} />
+              <AppButton
+                size="sm"
+                variant="secondary"
+                icon={followPending ? 'refresh' : 'pen'}
+                title={followPending ? 'Send the last entry again' : 'Record a call or visit'}
+                onPress={() => setFollowing('VISIT')}
+              />
             </View>
           ) : null}
           {(loan.followups ?? []).map((f, i) => (
             <ListRow
               key={f.id}
-              divider={i > 0 || !!loan.canFollowUp}
+              divider={i > 0 || canRecord}
               icon={f.kind === 'CALL' ? 'phone' : 'mapPin'}
               tone={f.promise ? 'warning' : 'neutral'}
               title={f.label}
@@ -311,7 +320,7 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
         {canSaveToDownloads ? <AppButton size="sm" variant="ghost" title="Download the statement" onPress={() => open(statementPath, `Statement-${loan.loanNo}`, true)} /> : null}
       </Card>
 
-      {loan.canFollowUp || collect.pendingFollowup ? (
+      {canRecord ? (
         <FollowUpSheet visible={!!following} kind={following ?? 'VISIT'} loan={loan} onSaved={onFollowedUp} onClose={why => { setFollowing(null); if (why) toast.show(why, { tone: 'warning' }); }} />
       ) : null}
       <PaymentSheet visible={collecting} onClose={closeSheet} loan={loan} onSaved={(r, repeated) => onSaved(r, repeated, false)} />

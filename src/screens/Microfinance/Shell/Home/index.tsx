@@ -109,7 +109,7 @@ const HomeScreen = () => {
               // A group is made in a center (28): pick one of the centers that may take a new group.
               { label: 'Create group', icon: 'users', tone: 'info', onPress: () => setPicking(true) },
               { label: 'Collect', icon: 'wallet', tone: 'success', onPress: () => goToTab(navigation, TABS.COLLECT) },
-              { label: 'Payouts', icon: 'banknote', tone: 'warning', onPress: () => navigation.navigate(MFI_ROUTES.PAYOUTS) },
+              { label: 'Disburse status', icon: 'banknote', tone: 'warning', onPress: () => navigation.navigate(MFI_ROUTES.PAYOUTS) },
               { label: 'Sync', icon: 'sync', tone: 'review', onPress: openQueue, badge: demo ? WAITING_TOTAL : undefined },
             ]}
           />

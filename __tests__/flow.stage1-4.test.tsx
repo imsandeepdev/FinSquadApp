@@ -227,6 +227,54 @@ describe('stages 1-4 · validation', () => {
     await app.press('Save & continue');
     expect(app.see('This customer is with another agent')).toBe(true);
     app.expectRoute(R.NEW_CUSTOMER);
+    // Not only a toast: no PAN was sent, so the mobile is the cause. It is red, with the message under it.
+    const red = () => [...new Set(app.tree.root.findAll(n => n.props.isError === true && !!n.props.errorMessage && !!n.props.title && /agent|lead/.test(n.props.errorMessage)).map(n => n.props.title))];
+    expect(red()).toEqual(['Mobile']);
+    await typeInto(app, '99XXX X9999', '9999999990'); // typing again clears it (the valid mobile shows masked)
+    expect(red()).toEqual([]);
+    await typeInto(app, '99XXX X9990', '9812304310');
+
+    // Already this agent's customer, with another mobile or PAN: the server names no field, so no input is blamed.
+    // The message stays above Save and opens that customer's file.
+    await app.type('Checked in the background', 'AAAAA0000A');
+    await app.press('Save & continue');
+    expect(red()).toEqual([]);
+    expect(app.see('Already your customer')).toBe(true);
+    expect(app.see('you already have lead #1 for this customer')).toBe(true);
+    await app.press('Open that customer');
+    app.expectRoute(R.CUSTOMER_ONBOARDING);
+    await app.unmount();
+  });
+
+  test('New customer: already this agent’s customer: her file tells which input is hers already (the PAN, or the mobile)', async () => {
+    const mark = () => app.tree.root.findAll(n => n.props.isError === true && /^Already on your customer/.test(n.props.errorMessage ?? '') && !!n.props.title).map(n => `${n.props.title}: ${n.props.errorMessage}`);
+    const seeded = () => { const c = fake.seedCustomer('aadhaar'); c.mobile = '9876500000'; };
+    let app = await launch(R.NEW_CUSTOMER, undefined, { stage: null, setup: seeded });
+    await fillNewCustomer(app); // another mobile than hers
+    await app.type('Checked in the background', 'AAAAA0000A');
+    await app.press('Save & continue');
+    expect(app.see('Already your customer')).toBe(true);
+    expect([...new Set(mark())]).toEqual(['PAN: Already on your customer Sunita Devi · CUS-001649']);
+    await app.unmount();
+
+    app = await launch(R.NEW_CUSTOMER, undefined, { stage: null, setup: () => void fake.seedCustomer('aadhaar') });
+    await fillNewCustomer(app); // the same mobile as hers
+    await app.type('Checked in the background', 'AAAAA0000A');
+    await app.press('Save & continue');
+    expect([...new Set(mark())]).toEqual(['Mobile: Already on your customer Sunita Devi · CUS-001649']);
+    await app.unmount();
+  });
+
+  test('New customer: with a PAN and a mobile sent, "with another agent" blames no input and stays above Save', async () => {
+    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+    await fillNewCustomer(app);
+    await typeInto(app, '98XXX X4310', '9999999999');
+    await app.type('Checked in the background', 'ABCDE1234F');
+    await app.press('Save & continue');
+    expect(app.see('Not saved')).toBe(true);
+    expect(app.see('This customer is with another agent')).toBe(true);
+    expect(app.tree.root.findAll(n => n.props.isError === true && n.props.errorMessage === 'This customer is with another agent').length).toBe(0);
+    app.expectRoute(R.NEW_CUSTOMER);
     await app.unmount();
   });
 
@@ -310,7 +358,7 @@ describe('stages 1-4 · validation', () => {
     const no = await launch(R.CREDIT_CHECK, undefined, { customer: { voterId: 'ABC1233333' } });
     expect(no.see('Not eligible for a group loan')).toBe(true);
     expect(no.see('Already has loans from 3 other microfinance lenders')).toBe(true);
-    expect(no.see('Continue to application')).toBe(false);
+    expect(no.see('Continue')).toBe(false);
     await no.unmount();
 
     const fresh = await launch(R.CREDIT_CHECK, undefined, { customer: { voterId: 'ABC1235555' } });
@@ -321,7 +369,7 @@ describe('stages 1-4 · validation', () => {
     expect(down.see('The credit bureau is down. Try again in a few minutes.')).toBe(true);
     fake.api().customers.forEach(c => { c.otherKyc!.voterId = 'ABC1237731'; });
     await down.press('Try again');
-    expect(down.see('Continue to application')).toBe(true);
+    expect(down.see('Continue')).toBe(true);
     await down.unmount();
   });
 

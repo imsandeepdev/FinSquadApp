@@ -34,8 +34,13 @@ const Hero: React.FC<Props> = ({ user, alerts, offline, waiting, onToggleOffline
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
   const toast = useToast();
-  const syncLabel = !offline ? 'Synced' : waiting === null ? 'Offline' : `${waiting} to sync`;
-  const tone = offline ? 'warning' : 'success';
+  const syncLabel = waiting === null ? 'Offline' : `${waiting} to sync`;
+  const pill = (label: string, tone: 'success' | 'warning') => (
+    <View style={[styles.sync, { backgroundColor: TONE[tone].bg, borderColor: TONE[tone].border }]}>
+      <View style={[styles.syncDot, { backgroundColor: TONE[tone].solid, shadowColor: TONE[tone].solid }]} />
+      <AppText variant="xs" bold numberOfLines={1} style={{ color: TONE[tone].fg }}>{label}</AppText>
+    </View>
+  );
   return (
     <View style={styles.hero}>
       <View style={styles.row}>
@@ -56,18 +61,26 @@ const Hero: React.FC<Props> = ({ user, alerts, offline, waiting, onToggleOffline
         </Pressable>
       </View>
       <View style={styles.meta}>
-        {/* Always one line: a long branch name shrinks the text a little instead of wrapping. */}
-        <AppText variant="xs" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.date}>{[longDate(new Date()), user?.branch, user?.branchCode].filter(Boolean).join(' · ')}</AppText>
-        <Pressable
-          hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel={`${syncLabel}. Open the sync queue`}
-          onPress={onOpenSync}>
-          <View style={[styles.sync, { backgroundColor: TONE[tone].bg, borderColor: TONE[tone].border }]}>
-            <View style={[styles.syncDot, { backgroundColor: TONE[tone].solid, shadowColor: TONE[tone].solid }]} />
-            <AppText variant="xs" bold numberOfLines={1} style={{ color: TONE[tone].fg }}>{syncLabel}</AppText>
-          </View>
-        </Pressable>
+        <View style={styles.metaItem}>
+          <AppIcon name="calendar" size={14} color={themeColor.inkMuted} />
+          <AppText variant="caption" numberOfLines={1} style={styles.date}>{longDate(new Date())}</AppText>
+        </View>
+        <View style={[styles.metaItem, styles.branch]}>
+          {user?.branch ? <AppIcon name="mapPin" size={14} color={themeColor.inkMuted} /> : null}
+          {/* Offline: the pill tells the state, so the code moves next to the branch name. */}
+          <AppText variant="caption" numberOfLines={1} style={styles.date}>{[user?.branch, offline ? user?.branchCode : null].filter(Boolean).join(' · ')}</AppText>
+        </View>
+        {offline ? (
+          <Pressable
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`${syncLabel}. Open the sync queue`}
+            onPress={onOpenSync}>
+            {pill(syncLabel, 'warning')}
+          </Pressable>
+        ) : user?.branchCode ? (
+          <View accessibilityLabel={`Branch code ${user.branchCode}`}>{pill(user.branchCode, 'success')}</View>
+        ) : null}
       </View>
     </View>
   );

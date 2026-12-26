@@ -5,7 +5,7 @@ import { formatINR, formatMoney } from '../../../../utils/format';
 import { HomeActivity, HomeCenter, HomeData } from '../../../../reduxSaga/TypeRequest/home/homeTypes';
 import { TodayMeeting } from '../../../../reduxSaga/TypeRequest/collect';
 import { AttentionItem, Target } from './const';
-import { TABS } from '../../const';
+import { STEP, TABS } from '../../const';
 
 /** Home's numbers and rows from API 74. Every count is the server's, so a tile and the list behind it agree; null data gives "–". */
 
@@ -44,12 +44,9 @@ export const nextCenter = (d: HomeData | null): HomeCenter | undefined => d?.cen
 const stage = (step: number): Target => ({ tab: TABS.CUSTOMERS, params: { stage: step } });
 const APPLICATIONS = (status: string): Target => ({ tab: TABS.CUSTOMERS, params: { segment: 'applications', status } });
 const OVERDUE: Target = { tab: TABS.COLLECT, params: { view: 'overdue' } };
-const STAGE_GROUP = 5;
-const STAGE_KYC = 1;
-const STAGE_CREDIT = 7;
 
 /** The GRTs of today: one opens its group, more open the group stage. */
-const grtTarget = (d: HomeData): Target => (d.grtToday.length === 1 ? { route: MFI_ROUTES.GROUP, params: { groupId: d.grtToday[0].groupId } } : stage(STAGE_GROUP));
+const grtTarget = (d: HomeData): Target => (d.grtToday.length === 1 ? { route: MFI_ROUTES.GROUP, params: { groupId: d.grtToday[0].groupId } } : stage(STEP.group));
 
 export interface HeroStat {
   /** Under the icon, two short lines: "KYC pending". */
@@ -67,10 +64,10 @@ export interface HeroStat {
 }
 
 export const heroStats = (d: HomeData | null): HeroStat[] => [
-  { label: 'KYC pending', name: 'KYC pending', chip: n => `${n} KYC`, value: d ? d.counts.kycPending : null, icon: 'idcard', tone: 'info', to: stage(STAGE_KYC) },
-  { label: 'GRT today', name: 'Group recognition tests today', chip: n => `${n} GRT`, value: d ? d.counts.grtToday : null, icon: 'users', tone: 'success', to: d ? grtTarget(d) : stage(STAGE_GROUP) },
-  { label: 'With credit', name: 'Waiting for the credit team', chip: n => `${n} credit`, value: d ? d.counts.withCredit : null, icon: 'hourglass', tone: 'review', to: stage(STAGE_CREDIT) },
-  { label: 'Payouts pending', name: 'Payouts pending', chip: n => `${n} payouts`, value: d ? d.counts.payoutsPending : null, icon: 'banknote', tone: 'warning', to: { route: MFI_ROUTES.PAYOUTS } },
+  { label: 'KYC pending', name: 'KYC pending', chip: n => `${n} KYC`, value: d ? d.counts.kycPending : null, icon: 'idcard', tone: 'info', to: stage(STEP.onboard) },
+  { label: 'GRT today', name: 'Group recognition tests today', chip: n => `${n} GRT`, value: d ? d.counts.grtToday : null, icon: 'users', tone: 'success', to: d ? grtTarget(d) : stage(STEP.group) },
+  { label: 'With credit', name: 'Waiting for the credit team', chip: n => `${n} credit`, value: d ? d.counts.withCredit : null, icon: 'hourglass', tone: 'review', to: stage(STEP.approval) },
+  { label: 'Disburse pending', name: 'Disburse pending', chip: n => `${n} disburse`, value: d ? d.counts.payoutsPending : null, icon: 'banknote', tone: 'warning', to: { route: MFI_ROUTES.PAYOUTS } },
 ];
 
 /** Most urgent first; rows with nothing to do are left out by the card. */
@@ -84,9 +81,9 @@ export const attentionItems = (d: HomeData | null): AttentionItem[] => {
     { icon: 'alert', tone: 'danger', title: 'Overdue', sub: d.overdue ? `${plural(d.overdue.customers, 'customer')} · ${formatMoney(d.overdue.amount)}` : '', count: d.overdue?.customers ?? 0, to: OVERDUE },
     { icon: 'xCircle', tone: 'danger', title: 'Broken promises', sub: 'The day passed without the money', count: d.promises?.broken ?? 0, to: OVERDUE },
     { icon: 'calendar', tone: 'warning', title: 'Promised for today', sub: 'Customers who said they pay today', count: d.promises?.today ?? 0, to: OVERDUE },
-    { icon: 'clipboard', tone: 'warning', title: 'Payouts pending', sub: 'Papers to finish, or waiting for the payout', count: d.counts.payoutsPending, to: { route: MFI_ROUTES.PAYOUTS } },
+    { icon: 'clipboard', tone: 'warning', title: 'Disburse pending', sub: 'Papers to finish, or waiting for disbursement', count: d.counts.payoutsPending, to: { route: MFI_ROUTES.PAYOUTS } },
     { icon: 'calendar', tone: 'info', title: 'Center meetings today', sub: meetings.map(m => `${m.name} ${m.time}`).slice(0, 2).join(' · '), count: meetings.length, to: { tab: TABS.COLLECT } },
-    { icon: 'idcard', tone: 'warning', title: 'KYC pending', sub: 'Onboarding not finished', count: d.counts.kycPending, to: stage(STAGE_KYC) },
+    { icon: 'idcard', tone: 'warning', title: 'KYC pending', sub: 'Onboarding not finished', count: d.counts.kycPending, to: stage(STEP.onboard) },
   ];
 };
 

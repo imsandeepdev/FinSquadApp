@@ -18,7 +18,8 @@ import { Center, CenterBody } from '../../../../reduxSaga/TypeRequest/center/cen
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { leaveForm, missingHint, useDirty } from '../../Onboarding/hooks';
-import { useApiError } from '../../Onboarding/useOnboarding';
+import SaveError from '../../Onboarding/SaveError';
+import { useFormError } from '../../Onboarding/useOnboarding';
 import { useCenterApi } from '../../useStageApi';
 import MapPreview from '../MapPreview';
 import { CenterFormValues, DAYS, FREQUENCIES, INITIAL_FORM, MEETING_FIELDS, TIMES, WEEKS } from './const';
@@ -76,7 +77,7 @@ const CenterForm = () => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const toast = useToast();
-  const onApiError = useApiError();
+  const { formError, report, clearFormError } = useFormError();
   const { dispatch, center, call } = useCenterApi();
   const editing = editId != null && center.center?.id === editId ? center.center : null;
   const saving = call(editId != null ? 'updateCenter' : 'createCenter');
@@ -141,6 +142,7 @@ const CenterForm = () => {
 
   const save = () => {
     setServerError(null);
+    clearFormError();
     const callbacks = {
       onSuccess: (c: Center) => {
         allowLeave();
@@ -155,7 +157,8 @@ const CenterForm = () => {
         const first = Object.keys(err.fields ?? {})[0];
         if (first) setStep(MEETING_FIELDS.includes(first) ? 'meeting' : 'place');
         if (e.code === 'MOCK_LOCATION') setGpsError(e.message);
-        if (!first) onApiError(e);
+        // MOCK_LOCATION is already shown at the GPS row.
+        if (!first) report(e, e.code === 'MOCK_LOCATION');
       },
     };
     if (editId != null) dispatch(centerRequests.updateCenter({ centerId: editId, body: body() }, callbacks));
@@ -182,7 +185,7 @@ const CenterForm = () => {
       footer={
         <ActionBar
           actions={actions}
-          hint={step === 'place' ? blank : meetingBlank ?? (serverError?.fields ? Object.values(serverError.fields)[0] : undefined)}
+          hint={formError ? <SaveError error={formError} onClose={clearFormError} /> : step === 'place' ? blank : meetingBlank ?? (serverError?.fields ? Object.values(serverError.fields)[0] : undefined)}
           next={step === 'meeting' ? 'Center detail · its groups' : undefined}
         />
       }>

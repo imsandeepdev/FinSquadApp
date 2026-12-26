@@ -1,9 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useStore } from 'react-redux';
 import { useToast } from '../../../utils/provider/toastProvider';
 import { hasCode, isSessionError } from '../../../reduxSaga/Helper/common/apiHelper';
-import { nextTarget, targetForError } from '../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { errorFields, nextTarget, routeForError, targetForError } from '../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { callState } from '../../../reduxSaga/Slice/common/apiStatus';
 import { OnboardingApiKey, onboardingRequests } from '../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { RootState, useAppDispatch, useAppSelector } from '../../../reduxSaga/Store';
@@ -52,7 +52,7 @@ export const useApiError = () => {
   // change when the file does (each load would start the next one).
   const store = useStore<RootState>();
   return useCallback(
-    (error: ApiError) => {
+    (error: ApiError, quiet = false) => {
       if (isSessionError(error)) return;
       const { file, customerId } = store.getState().onboarding;
       if (hasCode(error, 'ALREADY_VERIFIED') && customerId !== null) {
@@ -60,10 +60,58 @@ export const useApiError = () => {
         dispatch(onboardingRequests.getCustomer(customerId, { onSuccess: res => openNext(res, 'navigate') }));
         return;
       }
-      toast.show(error.message, { tone: error.status === 0 ? 'warning' : 'danger' });
+      // quiet: the screen shows the message itself (useSaveErrors).
+      if (!quiet) toast.show(error.message, { tone: error.status === 0 ? 'warning' : 'danger' });
       const target = targetForError(error, file);
       if (target) navigation.navigate(target.route, target.params);
     },
     [toast, navigation, openNext, dispatch, store],
   );
+};
+
+/**
+ * A refused save that is not about one input, on any form of any stage: `formError` is drawn by <SaveError> above the Save button
+ * (it stays in view and stays until the next save), and no toast repeats it. No internet, an error that opens another screen, or one
+ * the screen already shows at its input (`atInput`): the toast, as before.
+ */
+export const useFormError = () => {
+  const onApiError = useApiError();
+  const [formError, setFormError] = useState<ApiError | null>(null);
+  const report = useCallback(
+    (e: ApiError, atInput = !!e.fields) => {
+      const stays = !atInput && e.status !== 0 && !isSessionError(e) && !routeForError(e) && !hasCode(e, 'ALREADY_VERIFIED');
+      setFormError(stays ? e : null);
+      onApiError(e, stays);
+    },
+    [onApiError],
+  );
+  const clearFormError = useCallback(() => setFormError(null), []);
+  return { formError, report, clearFormError };
+};
+
+/**
+ * The one way the onboarding forms show a refused save, so the agent sees where the problem is:
+ * - a problem of one input: that input turns red with the message under it (`fieldError(key)`);
+ * - anything else: useFormError's card above Save.
+ * Typing again clears both. `values` are the form's values; `onError(sent)` is the save's onError, `sent` the body that was sent.
+ * `blame(fields)` marks inputs found out later (the customer the error points at was read).
+ */
+export const useSaveErrors = (values: object) => {
+  const { formError, report, clearFormError } = useFormError();
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const clearErrors = useCallback(() => {
+    setFields({});
+    clearFormError();
+  }, [clearFormError]);
+  const text = JSON.stringify(values);
+  useEffect(clearErrors, [text, clearErrors]);
+  const onError = useCallback(
+    (sent: object) => (e: ApiError) => {
+      const found = errorFields(e, sent);
+      setFields(found);
+      report(e, Object.keys(found).length > 0);
+    },
+    [report],
+  );
+  return { fieldError: (key: string) => fields[key] || '', formError, clearErrors, dismiss: clearFormError, onError, blame: setFields };
 };

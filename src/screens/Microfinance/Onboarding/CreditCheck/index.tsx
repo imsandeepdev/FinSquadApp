@@ -51,6 +51,7 @@ const CreditCheckScreen = () => {
         footer={
           check.error ? (
             <ActionBar
+              layout="row"
               actions={
                 // STEP_OUT_OF_ORDER names the open step, CONSENT_EXPIRED needs the consent again, REPEAT_LOAN the repaid loan: offer that screen.
                 fix
@@ -86,17 +87,16 @@ const CreditCheckScreen = () => {
   const hint = (
     <View style={styles.hint}>
       <AppIcon name={eligible ? 'checkCircle' : 'xCircle'} size={14} color={c.tone[tone].fg} />
-      <AppText variant="xs" tone="muted" style={styles.hintText}>
-        {'KYC verified · '}
+      {/* One line: the bar stays low. */}
+      <AppText variant="xs" tone="muted" numberOfLines={1} style={styles.hintText}>
         <AppText variant="xs" bold num>{customer.customerNo}</AppText>
         {application ? (
           <>
             {` · ${application.status} `}
             <AppText variant="xs" bold num>{application.applicationNo}</AppText>
-            {' opened'}
           </>
         ) : (
-          ' · no application opened'
+          ' · no application'
         )}
       </AppText>
     </View>
@@ -111,13 +111,15 @@ const CreditCheckScreen = () => {
         <ActionBar
           next={eligible && !again ? file.nextAction?.text : undefined}
           hint={hint}
+          // Both buttons on one line with short labels (the NEXT strip names the step): the bar stays low, more of the result is in view.
+          layout="row"
           actions={
             eligible && file.nextAction
               ? [
-                  { label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) },
+                  { label: 'Customers', icon: 'chevLeft', onPress: () => goToTab(navigation, TABS.CUSTOMERS) },
                   again
-                    ? { label: result.expired ? 'Run credit check again' : 'Start a new loan', icon: 'refresh', loading: check.loading, onPress: run }
-                    : { label: 'Continue to application', icon: 'arrowRight', onPress: () => openNext(file) },
+                    ? { label: result.expired ? 'Run check again' : 'Start a new loan', icon: 'refresh', loading: check.loading, onPress: run }
+                    : { label: 'Continue', icon: 'arrowRight', onPress: () => openNext(file) },
                 ]
               : [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }]
           }

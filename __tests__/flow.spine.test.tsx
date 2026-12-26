@@ -4,7 +4,8 @@ import { MFI_ROUTES as R } from '../src/utils/const';
 import { store } from '../src/reduxSaga/Store';
 import { sessionCleared } from '../src/reduxSaga/Slice/auth/authSlice';
 import { homeRequests } from '../src/reduxSaga/Slice/home/homeSlice';
-import { activityTarget, attentionItems, clock, heroStats, nextCenter, openMeetings, shortMoney, stageCounts } from '../src/screens/Microfinance/Shell/Home/view';
+import { STAGE_TARGETS, activityTarget, attentionItems, clock, heroStats, nextCenter, openMeetings, shortMoney, stageCounts } from '../src/screens/Microfinance/Shell/Home/view';
+import { STAGES } from '../src/screens/Microfinance/const';
 import { money } from './helpers/fakeMoney';
 
 jest.useFakeTimers();
@@ -57,14 +58,14 @@ describe('Home dashboard: one call (74), the server’s numbers', () => {
     const app = await home();
     expect(app.see('Pinky Sharma · Field Officer')).toBe(true);
     await tapLabel(app, 'Notifications, 5 open');
-    expect(app.see('Sent back by credit: 1 · Overdue: 1 · Payouts pending: 3 · Center meetings today: 1 · KYC pending: 13')).toBe(true);
+    expect(app.see('Sent back by credit: 1 · Overdue: 1 · Disburse pending: 3 · Center meetings today: 1 · KYC pending: 13')).toBe(true);
     await app.unmount();
   });
 
   test.each([
     ['KYC pending: 13', 'Customers', /customers$/, 'stage=1'],
     ['Waiting for the credit team: 1', 'Customers', /customers$/, 'stage=7'],
-    ['Payouts pending: 3', R.PAYOUTS, /payouts$/, 'status=pending'],
+    ['Disburse pending: 3', R.PAYOUTS, /payouts$/, 'status=pending'],
   ])('tile "%s" opens %s with its list', async (label, route, path, query) => {
     const app = await home();
     await act(() => tapLabel(app, label));
@@ -230,6 +231,14 @@ describe('Home’s view rules (74)', () => {
     const d = data();
     expect(heroStats(d).map(s => s.value)).toEqual([13, 0, 1, 3]);
     expect(stageCounts(d)).toEqual(expect.objectContaining({ 1: 13, 5: 5, 8: 3, 10: 2 }));
+  });
+
+  test('the tiles open the stage they are named for (stage numbers come from STAGES, not typed by hand)', () => {
+    const d = data();
+    const stageKey = (to: any) => STAGES[to.params.stage - 1].key;
+    const [kyc, grt, credit] = heroStats(d).map(s => s.to);
+    expect([stageKey(kyc), stageKey(grt), stageKey(credit)]).toEqual(['onboard', 'group', 'approval']);
+    expect(STAGE_TARGETS.map(stageKey)).toEqual(STAGES.map(s => s.key));
   });
 
   test('sent back names the first customer and how many more', () => {

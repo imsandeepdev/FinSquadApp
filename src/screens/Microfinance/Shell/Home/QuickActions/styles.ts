@@ -6,9 +6,9 @@ export const getStyles = (c: ThemeColorType) =>
   StyleSheet.create({
     row: { flexDirection: 'row', gap: rs(8) },
     cell: { flex: 1 },
-    // Small white card, thin dark border; room for a two-line label, so all cards are equally high.
+    // Small white card, thin dark border. Fixed height = padding 10 + icon 36 + gap 6 + two label lines 28 + padding 10 (+ border), so a one-line label is as high as a two-line one.
     tile: {
-      minHeight: rs(84),
+      height: rs(93),
       alignItems: 'center',
       gap: rs(6),
       paddingVertical: rs(10),

@@ -12,7 +12,7 @@ test('profile, numbers and tiles; a tile opens its screen; nothing is listed twi
   }
   expect(app.text().split('Overdue list').length - 1).toBe(1); // a tile, not also a row
 
-  await app.press('Payouts', { exact: true });
+  await app.press('Disburse status', { exact: true });
   app.expectRoute(R.PAYOUTS);
   await app.back();
   await app.press('Overdue list', { exact: true });
@@ -22,7 +22,7 @@ test('profile, numbers and tiles; a tile opens its screen; nothing is listed twi
 
 test('collapsing header: Home carries chips and More a line that fade into the header', async () => {
   const app = await launch('MainApp');
-  expect(app.text()).toMatch(/\d+ KYC\d+ GRT\d+ credit\d+ payouts/);
+  expect(app.text()).toMatch(/\d+ KYC\d+ GRT\d+ credit\d+ disburse/);
   await app.press('More', { exact: true });
   expect(app.text()).toMatch(/Pinky Sharma · \d+ Centers · \d+ In progress/);
   await app.unmount();

@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useState } from 'react';
+import React, { ReactNode, useContext, useEffect, useState } from 'react';
 import {
   StatusBar,
   KeyboardAvoidingView,
@@ -8,6 +8,7 @@ import {
   StatusBarStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { showNavigationBar } from 'react-native-navigation-bar-color';
 
 import { getStyles } from './styles';
@@ -35,6 +36,8 @@ export const StoryScreen: React.FC<StoryScreenProps> = ({
   androidBottomIntense = true,
 }) => {
   const insets = useSafeAreaInsets();
+  // A tab screen: the tab bar below it keeps clear of the phone's own buttons, so this screen must not pad again (it showed as a strip).
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
   const { theme: { themeColor } } = useTheme();
   const Styles = getStyles(themeColor);
   const { visible: keyboardUp, height: keyboardHeight } = useKeyboard();
@@ -71,7 +74,7 @@ export const StoryScreen: React.FC<StoryScreenProps> = ({
         edges={['left', 'right']}
         style={[
           Styles.mainContainer,
-          Platform.OS === 'android' && androidBottomIntense
+          Platform.OS === 'android' && androidBottomIntense && !inTabs
             ? { paddingBottom: insets.bottom }
             : null,
         ]}

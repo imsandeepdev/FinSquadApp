@@ -18,7 +18,8 @@ import { IncomeView } from '../../../../reduxSaga/TypeRequest/loan';
 import { CustomerFile } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { stageProps, STEP, TOTAL_STAGES } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
-import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
+import SaveError from '../../Onboarding/SaveError';
+import { useFormError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useLoan } from '../../useStageApi';
 import { BLANK_DETAILS, CATEGORIES, DETAIL_FIELDS, INCOME_LOOKUPS, MAX_ACTIVITIES, NEXT_LABEL, PART_LABELS, SCENARIOS, SECTIONS, STEP_CARD } from './const';
 import { Activity, Category, DetailKey, Draft, Scenario, Section, Values } from './types';
@@ -78,7 +79,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const { theme: { themeColor } } = useTheme();
   const toast = useToast();
   const { dispatch, call } = useLoan();
-  const onApiError = useApiError();
+  const { formError: saveError, report, clearFormError } = useFormError();
   const openNext = useOpenNext();
   const master = useAppSelector(st => st.master.lookups);
   const lookups = master?.income ?? INCOME_LOOKUPS;
@@ -180,6 +181,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
       return;
     }
     const body = toIncomeBody(activities, otherIncome, household, notInBureau, rules);
+    clearFormError();
     dispatch(
       loanRequests.saveIncome(body, {
         onSuccess: res => {
@@ -191,7 +193,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
           if (isSessionError(e)) return;
           // Form error: open the part with the first wrong field (activities.0.lines, otherIncome.X, householdExpenses.FOOD).
           const field = Object.keys(e.fields ?? {})[0];
-          if (!field) return onApiError(e);
+          if (!field) return report(e);
           const n = /^activities\.(\d+)/.exec(field);
           if (n && activities[Number(n[1])]) setCurrentId(activities[Number(n[1])].id);
           go(field.startsWith('activities') ? 'activity' : field.startsWith('otherIncome') ? 'expenses' : 'household');
@@ -287,7 +289,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
       onBack={stepBack}
       footer={
         <>
-          <ActionBar actions={actions} hint={hint} next={nextStep} />
+          <ActionBar actions={actions} hint={saveError ? <SaveError error={saveError} onClose={clearFormError} /> : hint} next={nextStep} />
           <AddActivitySheet visible={sheet} onClose={() => setSheet(false)} activities={activities} nameOf={nameOf} types={lookups.activityTypes} onAdd={addActivity} />
         </>
       }>

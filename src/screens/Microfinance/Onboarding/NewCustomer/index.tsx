@@ -5,14 +5,13 @@ import { parseDate } from '../../../../components/AppDatePicker';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { maskMobile } from '../../../../utils/format';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { fieldError, hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { fieldRules } from '../../../../reduxSaga/Helper/common/fieldHelper';
 import { isFullPincode, toDropdownOptions } from '../../../../reduxSaga/Helper/master/masterHelper';
-import { pinProblem } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { existingCustomerId, pinProblem } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { masterRequests } from '../../../../reduxSaga/Slice/master/masterSlice';
 import { onboardingActions, onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
-import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { CreateCustomerBody } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { AGE_POLICY, GENDERS, MOBILE_RE, NAME_RE, PAN_RE, PIN_RE } from '../const';
 import FormField, { FieldNote, FormRow, formBody } from '../FormField';
@@ -20,7 +19,9 @@ import { missingHint, useDirty } from '../hooks';
 import { useFormDraft } from '../../useFormDraft';
 import MaskedInput from '../MaskedInput';
 import OnboardingSteps from '../OnboardingSteps';
-import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
+import { onboardingApi } from '../../../../reduxSaga/Request/onboarding';
+import SaveError from '../SaveError';
+import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
 import { ageOn } from './const';
 
 /**
@@ -32,7 +33,6 @@ const NewCustomerScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const toast = useToast();
-  const onApiError = useApiError();
   const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const edit = !!route.params?.edit && !!file;
@@ -50,8 +50,27 @@ const NewCustomerScreen = () => {
   const [pin, setPin] = useState(source?.pin ?? '');
   const [village, setVillage] = useState(source?.village ?? '');
   const [tried, setTried] = useState(false);
-  const [serverError, setServerError] = useState<ApiError | null>(null);
   const values = { name, mobile, gender, dob, pan, pin, village };
+  const { fieldError: serverField, formError, clearErrors, dismiss, onError, blame } = useSaveErrors(values);
+  // "Already your customer, with another mobile or PAN" does not say which one is hers already. Her file does: the mobile when it is
+  // the same, else the PAN. Read straight from the API: through the store it would become the open customer of this form.
+  const existing = existingCustomerId(formError);
+  useEffect(() => {
+    if (existing === null) return;
+    let open = true;
+    onboardingApi.getCustomer(existing).then(
+      other => {
+        const key = other.customer.mobile === mobile ? 'mobile' : pan ? 'pan' : null;
+        if (open && key) blame({ [key]: `Already on your customer ${other.customer.name} · ${other.customer.customerNo}` });
+      },
+      () => undefined, // not readable: the card with "Open that customer" stays
+    );
+    return () => {
+      open = false;
+    };
+    // The values are those of the refused save: typing clears the error, and with it `existing`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existing]);
   const dirty = useDirty(values);
   const { allowLeave } = useDiscardGuard(dirty);
   // The PAN is not kept on the phone.
@@ -95,7 +114,6 @@ const NewCustomerScreen = () => {
   const pinServed = !!pinChecked && !pinProblem(pinChecked);
   const villageOk = village.trim().length > 1;
 
-  const serverField = (f: keyof CreateCustomerBody) => fieldError(serverError, f) || '';
   const mobileError = serverField('mobile') || (mobileOk ? '' : mobile && !/^[6-9]/.test(mobile)
     ? 'A mobile number starts with 6, 7, 8 or 9'
     : tried ? 'Enter all 10 digits of the mobile number' : '');
@@ -108,14 +126,9 @@ const NewCustomerScreen = () => {
   const blank = missingHint([['Full name', name], ['Mobile', mobile], ['Gender', gender], ['Date of birth', dob], ['PAN', rules.needed('pan') ? pan : 'not needed'], ['PIN code', pin], ['Village', village]]);
   const saving = call(edit ? 'updateCustomer' : 'createCustomer').loading;
 
-  const onError = (e: ApiError) => {
-    setServerError(e);
-    onApiError(e);
-  };
-
   const save = () => {
     setTried(true);
-    setServerError(null);
+    clearErrors();
     if (!(nameOk && mobileOk && ageOk && panOk && pinServed && villageOk)) return;
     if (edit) {
       // Only what changed; locked fields are never sent.
@@ -130,7 +143,7 @@ const NewCustomerScreen = () => {
           toast.show('Customer details saved');
           navigation.goBack();
         },
-        onError,
+        onError: onError(changed),
       }));
       return;
     }
@@ -140,7 +153,7 @@ const NewCustomerScreen = () => {
         if (res.resumed) toast.show(`${res.customer.name} was already started · continuing her file`, { tone: 'info' });
         openNext(res);
       },
-      onError,
+      onError: onError(values),
     }));
   };
 
@@ -157,7 +170,7 @@ const NewCustomerScreen = () => {
       footer={
         <ActionBar
           next={edit ? undefined : 'Consent & mobile OTP next'}
-          hint={blank ?? 'Needs internet'}
+          hint={formError ? <SaveError error={formError} onClose={dismiss} /> : blank ?? 'Needs internet'}
           actions={[{ label: edit ? 'Save changes' : 'Save & continue', disabled: !!blank || !pinServed, loading: saving, onPress: save }]}
         />
       }>

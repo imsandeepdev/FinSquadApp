@@ -28,7 +28,7 @@ export interface Shortcut {
 }
 
 export const SHORTCUTS: Shortcut[] = [
-  { label: 'Payouts', icon: 'banknote', tone: 'success', to: { route: MFI_ROUTES.PAYOUTS } },
+  { label: 'Disburse status', icon: 'banknote', tone: 'success', to: { route: MFI_ROUTES.PAYOUTS } },
   { label: 'Cash in hand', icon: 'wallet', tone: 'info', to: { route: MFI_ROUTES.CASH } },
   { label: 'Overdue list', icon: 'alert', tone: 'danger', to: { tab: TABS.COLLECT, params: { view: 'overdue' } } },
   { label: 'Applications', icon: 'file', tone: 'warning', to: { tab: TABS.CUSTOMERS, params: { segment: 'applications' } } },

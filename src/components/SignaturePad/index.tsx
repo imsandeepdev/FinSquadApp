@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { GestureResponderEvent, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 import AppText from '../AppText';
 import { useTheme } from '../../utils/provider/themeProvider';
@@ -37,15 +37,22 @@ const SignaturePad: React.FC<Props> = ({ mode, onChange, resetKey = 0, height = 
   }, [resetKey, mode]);
   useEffect(() => cb.current?.(mode === 'sign' ? isDrawn(path) : stamped), [path, stamped, mode]);
 
+  // Read the point now: React recycles the touch event, so inside the state updater (run later) nativeEvent is already null.
+  const addPoint = (cmd: 'M' | 'L', e: GestureResponderEvent) => {
+    const { locationX, locationY } = e.nativeEvent;
+    setPath(p => `${p}${cmd}${locationX.toFixed(1)} ${locationY.toFixed(1)} `);
+  };
   const pan = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: e => setPath(p => `${p}M${e.nativeEvent.locationX.toFixed(1)} ${e.nativeEvent.locationY.toFixed(1)} `),
-        onPanResponderMove: e => setPath(p => `${p}L${e.nativeEvent.locationX.toFixed(1)} ${e.nativeEvent.locationY.toFixed(1)} `),
+        onPanResponderGrant: e => addPoint('M', e),
+        onPanResponderMove: e => addPoint('L', e),
       }),
+    // setPath is stable, so the first addPoint stays right.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 

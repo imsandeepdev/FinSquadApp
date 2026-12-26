@@ -93,6 +93,33 @@ export const targetForError = (error: ApiError | null | undefined, file: Custome
   return error?.screen ? targetForScreen(error.screen, file) : route === MFI_ROUTES.NEW_CUSTOMER ? targetForScreen('NEW_CUSTOMER', file) : { route };
 };
 
+/**
+ * The message to show under a form field after a refused save. The server's `fields` first. Else by code only (a message's words
+ * are not a contract: "a different mobile or PAN" named both and neither): DUPLICATE_VOTER_ID is the Voter ID; DUPLICATE_LEAD is the
+ * mobile or the PAN, so a field only when just one of the two was sent. `sent` is the body of the failed call.
+ * Empty = no single input is at fault: the screen shows the message as a whole (SaveError).
+ */
+export const errorFields = (error: ApiError | null | undefined, sent: object): Record<string, string> => {
+  if (!error) return {};
+  if (error.fields) return error.fields;
+  const has = (key: string) => !!(sent as Record<string, unknown>)[key];
+  const identity = ['mobile', 'pan'].filter(has);
+  const key = hasCode(error, 'DUPLICATE_VOTER_ID') && has('voterId') ? 'voterId' : hasCode(error, 'DUPLICATE_LEAD') && identity.length === 1 ? identity[0] : null;
+  return key ? { [key]: error.message } : {};
+};
+
+/**
+ * 5's IDENTITY_MISMATCH: this agent already has the customer, with another mobile or PAN ("lead #6"). The id of that file, to open it:
+ * from the body when the server sends one, else the number in its sentence; null when neither is there.
+ */
+export const existingCustomerId = (error: ApiError | null | undefined): number | null => {
+  if (!hasCode(error, 'IDENTITY_MISMATCH')) return null;
+  const data = (error?.data ?? {}) as Record<string, unknown>;
+  const sent = [data.customerId, data.leadId, error?.details?.customerId, error?.details?.leadId].find(v => typeof v === 'number');
+  const inText = /#(\d+)/.exec(error?.message ?? '')?.[1];
+  return typeof sent === 'number' ? sent : inText ? Number(inText) : null;
+};
+
 /** Wrong OTP: API 8 says OTP_INCORRECT, API 10 says OTP_INVALID. Show error.triesLeft or offer Resend. */
 export const isWrongOtp = (error: ApiError | null | undefined) => hasCode(error, 'OTP_INCORRECT', 'OTP_INVALID', 'OTP_EXPIRED');
 

@@ -1,4 +1,4 @@
-/** Keyboard "Next" in the forms: text field -> next text field, or opens the next empty dropdown / calendar. */
+/** Keyboard "Next" in the forms: text field -> next text field. A dropdown or calendar never opens by itself; after a pick only a text field gets focus. */
 import ReactTestRenderer from 'react-test-renderer';
 import { Modal, Platform, TextInput } from 'react-native';
 import { App, fake, launch, settle } from './helpers/flow';
@@ -30,15 +30,23 @@ const pick = async (app: App, label: string) => {
   await act(() => onDismiss());
 };
 
-test('New customer: name, mobile, gender sheet, calendar, PAN, PIN, village', async () => {
+test('New customer: name, mobile; gender and calendar open only on a tap; then PAN, PIN, village', async () => {
   const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
   expect(await focusedBy(app, () => next(app, 'Full name'))).toBe('Mobile');
   expect(openSheet(app)).toBeUndefined();
 
-  await next(app, 'Mobile');
-  expect(app.see('Female')).toBe(true); // gender sheet
-  await pick(app, 'Female');
-  expect(app.see('Wed')).toBe(true); // calendar
+  // The gender dropdown follows: the keyboard closes, no sheet opens by itself.
+  expect(native(app, 'Mobile').props.returnKeyType).toBe('done');
+  expect(await focusedBy(app, () => next(app, 'Mobile'))).toBeNull();
+  expect(openSheet(app)).toBeUndefined();
+
+  await app.press('Select');
+  expect(await focusedBy(app, () => pick(app, 'Female'))).toBeNull();
+  expect(openSheet(app)).toBeUndefined(); // the calendar stays closed
+  expect(app.see('Wed')).toBe(false);
+
+  await app.press('DD/MM/YYYY');
+  expect(app.see('Wed')).toBe(true);
   const calendar = app.tree.root.findByType(CalendarModal).props;
   expect(await focusedBy(app, async () => {
     await act(() => { calendar.onSelect(new Date(1990, 0, 15)); calendar.onClose(); });
@@ -70,8 +78,7 @@ test('locked fields and dropdowns with a value are skipped; a correction does no
 test('the other onboarding forms: Personal, Address, Other KYC, Aadhaar OTP', async () => {
   const personal = await launch(R.PERSONAL_DETAILS);
   await next(personal, 'Mother’s name');
-  expect(openSheet(personal)).toBeDefined(); // education
-  await act(() => openSheet(personal)!.props.onRequestClose());
+  expect(openSheet(personal)).toBeUndefined(); // education waits for a tap
   expect(native(personal, 'Alternate mobile').props.returnKeyType).toBe('done');
   await personal.unmount();
 
@@ -94,14 +101,21 @@ test('the other onboarding forms: Personal, Address, Other KYC, Aadhaar OTP', as
   await aadhaar.unmount();
 });
 
-test('Android has no onDismiss: the next field follows after the sheet animation', async () => {
+test('Android has no onDismiss: after the sheet animation the calendar still stays closed, a text field gets focus', async () => {
   const os = jest.replaceProperty(Platform, 'OS', 'android');
   const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
-  await next(app, 'Mobile');
+  await app.press('Select');
   await app.press('Female', { exact: true });
-  expect(openSheet(app)).toBeUndefined();
   await app.wait(400);
-  expect(app.see('Wed')).toBe(true);
+  expect(openSheet(app)).toBeUndefined();
+  expect(app.see('Wed')).toBe(false);
+
+  await app.press('DD/MM/YYYY');
+  const calendar = app.tree.root.findByType(CalendarModal).props;
+  expect(await focusedBy(app, async () => {
+    await act(() => { calendar.onSelect(new Date(1990, 0, 15)); calendar.onClose(); });
+    await app.wait(400);
+  })).toBe('PAN');
   os.restore();
   await app.unmount();
 });

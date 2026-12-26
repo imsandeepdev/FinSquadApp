@@ -13,11 +13,13 @@ interface Props {
   description?: string;
   /** Underlined action under the text ("Edit Pooja"). */
   action?: { label: string; onPress: () => void };
+  /** Small X in the top right corner: the card can be put away. */
+  onClose?: () => void;
   children?: React.ReactNode;
 }
 
 /** Tinted info / warning / error card with an icon tile (rules, blocks, hints). */
-const Callout: React.FC<Props> = ({ tone = 'neutral', icon = 'info', title, description, action, children }) => {
+const Callout: React.FC<Props> = ({ tone = 'neutral', icon = 'info', title, description, action, onClose, children }) => {
   const { theme: { themeColor: c } } = useTheme();
   const t = c.tone[tone];
   return (
@@ -35,6 +37,11 @@ const Callout: React.FC<Props> = ({ tone = 'neutral', icon = 'info', title, desc
           </Pressable>
         ) : null}
       </View>
+      {onClose ? (
+        <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close this message">
+          <AppIcon name="x" size={16} color={c.textMuted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 };

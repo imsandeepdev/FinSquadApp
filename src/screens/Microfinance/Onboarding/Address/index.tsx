@@ -2,18 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { ActionBar, AppDropdown, AppTextInput, ChipGroup, ScreenLayout, SectionCard, StatusChip, Toggle } from '../../../../components';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
-import { fieldError, hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { fieldRules, visibleBody } from '../../../../reduxSaga/Helper/common/fieldHelper';
 import { isFullPincode, toDropdownOptions } from '../../../../reduxSaga/Helper/master/masterHelper';
 import { pinProblem } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { masterRequests } from '../../../../reduxSaga/Slice/master/masterSlice';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
-import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
-import { AddressBody } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { PIN_RE, stepSubtitle } from '../const';
 import FileGate from '../FileGate';
-import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
+import SaveError from '../SaveError';
+import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
 import { useFormDraft } from '../../useFormDraft';
@@ -25,7 +24,6 @@ import { styles } from './styles';
  * Post office, years and residence follow the file's `fields` (admin panel).
  */
 const AddressScreen = () => {
-  const onApiError = useApiError();
   const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const lookups = useAppSelector(s => s.master.lookups);
@@ -44,8 +42,8 @@ const AddressScreen = () => {
   const [sameAsCurrent, setSameAsCurrent] = useState(a?.sameAsCurrent ?? true);
   const [permanent, setPermanent] = useState(a?.permanent ?? '');
   const [tried, setTried] = useState(false);
-  const [serverError, setServerError] = useState<ApiError | null>(null);
   const values = { house, village, postOffice, pin, state, years, residence, sameAsCurrent, permanent };
+  const { fieldError: serverField, formError, clearErrors, dismiss, onError } = useSaveErrors(values);
   const dirty = useDirty(values);
   const { allowLeave } = useDiscardGuard(dirty);
   useFormDraft(file ? `address.${file.customer.id}` : null, values, dirty, d => {
@@ -69,7 +67,6 @@ const AddressScreen = () => {
 
   const states = lookups?.states.length ? toDropdownOptions(lookups.states) : STATES;
   const residences = lookups?.residence.length ? toDropdownOptions(lookups.residence) : RESIDENCE;
-  const serverField = (f: keyof AddressBody) => fieldError(serverError, f) || '';
   const pinChecked = pincode?.pincode === pin ? pincode : null;
   const pinServed = pin === a?.pin || (!!pinChecked && !pinProblem(pinChecked));
   const district = pin === a?.pin ? a?.district ?? '' : pinChecked?.district ?? '';
@@ -100,7 +97,7 @@ const AddressScreen = () => {
 
   const save = () => {
     setTried(true);
-    setServerError(null);
+    clearErrors();
     if (!(Object.values(ok).every(Boolean) && pinServed)) return;
     dispatch(onboardingRequests.saveAddress(
       {
@@ -112,10 +109,7 @@ const AddressScreen = () => {
           allowLeave();
           openNext(next);
         },
-        onError: e => {
-          setServerError(e);
-          onApiError(e);
-        },
+        onError: onError(values),
       },
     ));
   };
@@ -126,8 +120,8 @@ const AddressScreen = () => {
       subtitle={stepSubtitle(file.customer.name)}
       footer={
         <ActionBar
-          next="Other KYC & documents"
-          hint={blank}
+          next="KYC & Documents"
+          hint={formError ? <SaveError error={formError} onClose={dismiss} /> : blank}
           actions={[{ label: 'Save & continue', disabled: !!blank || !pinServed, loading: call('saveAddress').loading, onPress: save }]}
         />
       }>

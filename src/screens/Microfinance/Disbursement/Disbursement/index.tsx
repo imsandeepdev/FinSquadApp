@@ -103,7 +103,7 @@ const DisbursementScreen = () => {
 
   return (
     <ScreenLayout
-      title={finance ? 'Disbursement queue' : 'Track the payouts'}
+      title={finance ? 'Disbursement queue' : 'Track the disbursements'}
       subtitle={`Step 9 of ${TOTAL_STAGES} · ${BRANCH}`}
       stage={stageProps(9)}
       onRefresh={onRefresh}

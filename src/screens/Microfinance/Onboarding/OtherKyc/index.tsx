@@ -4,13 +4,11 @@ import { ActionBar, ActionBarAction, AppTextInput, Callout, ScreenLayout, Sectio
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { fieldError } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { missingDocuments } from '../../../../reduxSaga/Helper/common/documentHelper';
 import { fieldRules } from '../../../../reduxSaga/Helper/common/fieldHelper';
 import { applicationLocked, creditCheckDone } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
-import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { CustomerFile, KycIdsBody } from '../../../../reduxSaga/TypeRequest/onboarding';
 import DocumentList from '../../DocumentList';
 import { PAN_RE, stepSubtitle } from '../const';
@@ -18,7 +16,8 @@ import FileGate from '../FileGate';
 import { FormRow, formBody } from '../FormField';
 import { useDirty } from '../hooks';
 import MaskedInput from '../MaskedInput';
-import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
+import SaveError from '../SaveError';
+import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
 import { VOTER_RE, maskVoter } from './const';
 
 /**
@@ -28,7 +27,6 @@ import { VOTER_RE, maskVoter } from './const';
 const OtherKycScreen = () => {
   const navigation = useNavigation<any>();
   const toast = useToast();
-  const onApiError = useApiError();
   const openNext = useOpenNext();
   const { dispatch, file, customerId, call } = useOnboarding();
   const panMessage = useAppSelector(s => s.onboarding.panMessage);
@@ -37,12 +35,12 @@ const OtherKycScreen = () => {
 
   const [voter, setVoter] = useState(savedVoter);
   const [pan, setPan] = useState(savedPan);
-  const [serverError, setServerError] = useState<ApiError | null>(null);
+  const { fieldError: serverField, formError, clearErrors, dismiss, onError } = useSaveErrors({ voter, pan });
   // What the server still asks for after a save (nextAction.hint), shown as sent.
   const [serverHint, setServerHint] = useState<string | null>(null);
   const { allowLeave } = useDiscardGuard(useDirty({ voter, pan }));
 
-  if (!file || customerId === null) return <FileGate title="Other KYC & documents" />;
+  if (!file || customerId === null) return <FileGate title="KYC & Documents" />;
 
   const rules = fieldRules(file.fields);
   const locked = file.customer.locked.ids;
@@ -75,7 +73,7 @@ const OtherKycScreen = () => {
 
   // API 14 with only what changed, then the credit check when the server says it is next.
   const saveAndRun = () => {
-    setServerError(null);
+    clearErrors();
     const body: KycIdsBody = { ...(voter !== savedVoter ? { voterId: voter } : {}), ...(rules.shown('pan') && pan !== savedPan ? { pan } : {}) };
     if (!Object.keys(body).length) return goOn(file);
     dispatch(onboardingRequests.saveKycIds(body, {
@@ -83,27 +81,24 @@ const OtherKycScreen = () => {
         if (saved.panMessage) toast.show(saved.panMessage, { tone: 'warning' });
         goOn(saved);
       },
-      onError: e => {
-        setServerError(e);
-        onApiError(e);
-      },
+      onError: onError(body),
     }));
   };
 
-  const voterError = fieldError(serverError, 'voterId') || (voter.length === 10 && !voterOk ? 'This Voter ID is not valid. It is 3 letters, then 7 digits.' : '');
-  const panError = fieldError(serverError, 'pan') || (pan.length === 10 && !panOk ? 'PAN is 5 letters, 4 digits, 1 letter.' : '');
+  const voterError = serverField('voterId') || (voter.length === 10 && !voterOk ? 'This Voter ID is not valid. It is 3 letters, then 7 digits.' : '');
+  const panError = serverField('pan') || (pan.length === 10 && !panOk ? 'PAN is 5 letters, 4 digits, 1 letter.' : '');
   const action: ActionBarAction = checked
     ? { label: 'Back to application', onPress: () => navigation.navigate(MFI_ROUTES.APPLICATION_HUB, undefined, { pop: true }) }
     : { label: 'Run credit check', icon: 'gauge', disabled: !!blocker || call('uploadDocument').loading, loading: call('saveKycIds').loading, onPress: saveAndRun };
 
   return (
     <ScreenLayout
-      title="Other KYC & documents"
+      title="KYC & Documents"
       subtitle={stepSubtitle(file.customer.name)}
       footer={
         <ActionBar
           next={checked ? undefined : 'Credit check'}
-          hint={checked ? undefined : inputProblem || serverHint || fileHint || blocker || 'Needs internet · bureau by Aadhaar reference and Voter ID'}
+          hint={checked ? undefined : formError ? <SaveError error={formError} onClose={dismiss} /> : inputProblem || serverHint || fileHint || blocker || 'Needs internet · bureau by Aadhaar reference and Voter ID'}
           actions={[action]}
         />
       }>

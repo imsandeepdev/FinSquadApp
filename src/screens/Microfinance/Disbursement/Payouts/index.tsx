@@ -51,7 +51,7 @@ const PayoutsScreen = () => {
 
   return (
     <ScreenLayout
-      title="Payouts"
+      title="Disburse status"
       subtitle={`Steps ${STEP.predisb}–${STEP.disburse} of ${TOTAL_STAGES} · Operations pays on the web panel`}
       onRefresh={load}
       refreshing={read.loading && !!list}>

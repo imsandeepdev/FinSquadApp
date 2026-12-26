@@ -10,7 +10,8 @@ import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { stageProps, STEP } from '../../const';
-import { useApiError } from '../../Onboarding/useOnboarding';
+import SaveError from '../../Onboarding/SaveError';
+import { useFormError } from '../../Onboarding/useOnboarding';
 import { useGroupApi } from '../../useStageApi';
 
 /**
@@ -21,7 +22,7 @@ const ApiCreateGroup = () => {
   const navigation = useNavigation<any>();
   const centerId: number = useRoute<any>().params?.centerId;
   const toast = useToast();
-  const onApiError = useApiError();
+  const { formError, report, clearFormError } = useFormError();
   const { dispatch, call } = useGroupApi();
   const center = useAppSelector(s => (s.center.center?.id === centerId ? s.center.center : s.center.centers.find(c => c.id === centerId)));
   // The step bar only while a customer's loan is at its group step in this center; from the Centers menu there is none.
@@ -43,8 +44,9 @@ const ApiCreateGroup = () => {
           },
           onError: (e: ApiError) => {
             if (isSessionError(e)) return;
-            if (e.code === 'GROUP_NAME_TAKEN' || e.fields?.name) setError(e.fields?.name ?? e.message);
-            onApiError(e);
+            const atName = e.code === 'GROUP_NAME_TAKEN' || !!e.fields?.name;
+            if (atName) setError(e.fields?.name ?? e.message);
+            report(e, atName);
           },
         },
       ),
@@ -59,7 +61,7 @@ const ApiCreateGroup = () => {
       footer={
         <ActionBar
           next="Add members"
-          hint={name.trim() ? undefined : 'Enter the group name'}
+          hint={formError ? <SaveError error={formError} onClose={clearFormError} /> : name.trim() ? undefined : 'Enter the group name'}
           actions={[{ label: 'Create group', icon: 'users', disabled: !name.trim(), loading: creating.loading, onPress: create }]}
         />
       }>

@@ -130,7 +130,7 @@ const AadhaarKycScreen = () => {
       title="Aadhaar KYC"
       subtitle={stepSubtitle(file.customer.name)}
       banner={<OnboardingSteps current={2} />}
-      footer={<ActionBar next={verified ? 'Face match · live photo' : undefined} hint={hint} actions={duplicate ? [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }] : otpSent && !verified ? [{ label: 'Change number', onPress: () => changeAadhaar('') }, action] : [action]} />}>
+      footer={<ActionBar layout="row" next={verified ? 'Face match · live photo' : undefined} hint={hint} actions={duplicate ? [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }] : otpSent && !verified ? [{ label: 'Change number', onPress: () => changeAadhaar('') }, action] : [action]} />}>
       {duplicate ? <Callout tone="danger" icon="xOct" title="Already a LoanSetu customer" description={duplicate} /> : null}
       {verified ? null : (
         <Card padded={false} style={styles.consent}>

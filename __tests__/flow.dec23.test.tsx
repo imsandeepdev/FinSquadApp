@@ -7,7 +7,7 @@ import { App, fake, launch, settle } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
 import { MFI_ROUTES as R } from '../src/utils/const';
 import { ChipGroup, DenominationGrid } from '../src/components';
-import { keepPending } from '../src/reduxSaga/Config';
+import { keepPending, loadPending } from '../src/reduxSaga/Config';
 import { canCallNow, pendingFollowupKey, pendingPaymentKey } from '../src/reduxSaga/Helper/collect/collectHelper';
 import { nextTarget, targetForError } from '../src/reduxSaga/Helper/onboarding/onboardingHelper';
 
@@ -92,6 +92,19 @@ describe('overdue follow-up (73)', () => {
     await app.press('Save', { exact: true });
     expect(app.see('nothing is due on this loan: no follow-up is needed')).toBe(true);
     expect(sent('GET', /\/loans\/8$/).length).toBeGreaterThan(reads);
+    await app.unmount();
+  });
+
+  test('a kept entry is sent again even after nothing is due any more: one record, nothing left on the phone', async () => {
+    const kept = { clientRef: 'fu-kept-12345678', kind: 'VISIT' as const, outcome: 'NOT_HOME' };
+    await keepPending(pendingFollowupKey(fake.USER.id, 8), kept);
+    const app = await launch(R.LOAN_ACCOUNT, { loanId: 8 }, { setup: () => { money().loan.canFollowUp = false; } });
+    expect(app.see('Record a call or visit')).toBe(false);
+    await app.press('Send the last entry again');
+    expect(app.see('The last entry has no answer yet')).toBe(true);
+    await app.press('Send the same entry again');
+    expect(sent('POST', /\/followups$/).map(c => c.body.clientRef)).toEqual([kept.clientRef]);
+    expect(await loadPending(pendingFollowupKey(fake.USER.id, 8))).toBeNull();
     await app.unmount();
   });
 

@@ -31,7 +31,7 @@ describe('stage 2 · income assessment (17, 18)', () => {
     await hub.unmount();
 
     const app = await launch(R.CREDIT_CHECK);
-    await app.press('Continue to application');
+    await app.press('Continue', { exact: true });
     app.expectRoute(R.INCOME_ASSESSMENT);
     await app.press('Next: Expenses');
     expect(app.see('Choose the activity type for Agriculture.')).toBe(true);
@@ -145,6 +145,22 @@ describe('stage 3 · loan application (19, 20)', () => {
     app.expectRoute(R.LOAN_APPLICATION);
     expect(app.see('Choose the scheme and amount')).toBe(true); // back on part 1
     expect(app.see('Choose a longer tenure')).toBe(true);
+    await app.unmount();
+  });
+
+  test('a refused save that is about no input stays above Save (the same card as in onboarding) and can be closed', async () => {
+    const app = await launch(R.LOAN_APPLICATION, undefined, {
+      stage: 'applied',
+      setup: () => fake.api().failNext.set('PUT /mobile/customers/1649/application', [400, { error: 'The co-applicant is on the negative list', code: 'LEAD_BLOCKED' }]),
+    });
+    for (const part of ['People', 'Loan use', 'Review']) await app.press(`Next: ${part}`);
+    await app.press('Save & see the instalment');
+    app.expectRoute(R.LOAN_APPLICATION);
+    expect(app.see('Not saved')).toBe(true);
+    expect(app.see('The co-applicant is on the negative list')).toBe(true);
+    const close = app.tree.root.findAll(n => n.props.accessibilityLabel === 'Close this message' && typeof n.props.onPress === 'function')[0];
+    await ReactTestRenderer.act(async () => close.props.onPress());
+    expect(app.see('Not saved')).toBe(false);
     await app.unmount();
   });
 

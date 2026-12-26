@@ -7,7 +7,7 @@ interface FieldState {
   filled: boolean;
   /** Opens a sheet (dropdown, date) instead of the keyboard. */
   picker?: boolean;
-  /** Focus the input, or open the picker. */
+  /** Focus the input, or open the picker (a picker is opened only by the agent's tap). */
   focus: () => void;
 }
 interface Entry extends FieldState {
@@ -23,6 +23,7 @@ const FormFocusContext = createContext<FormOrder | null>(null);
 /**
  * Keyboard "Next" for a whole screen or sheet. Every AppTextInput, AppDropdown and AppDatePicker inside
  * registers itself, so a screen wires nothing: the order is the order on screen, also when fields come and go.
+ * Only text inputs get focus by themselves; dropdowns and calendars wait for a tap.
  */
 export const FormFocusProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const entries = useRef<Entry[]>([]).current;
@@ -47,8 +48,14 @@ const following = (entries: Entry[], from: Entry, wanted: (e: Entry) => boolean)
     .filter(e => e !== from && e.enabled && wanted(e) && isAfter(entries, from, e))
     .reduce<Entry | undefined>((first, e) => (!first || isAfter(entries, e, first) ? e : first), undefined);
 
-/** Where "Next" goes. A picker that already has a value is skipped: its sheet would only be in the way. */
-const nextOf = (entries: Entry[], from: Entry) => following(entries, from, e => !(e.picker && e.filled));
+/**
+ * Where "Next" goes: only ever a text input. A picker that has a value is passed over; an empty one ends the run
+ * (the keyboard closes), because a sheet that opens by itself is in the agent's way.
+ */
+const nextOf = (entries: Entry[], from: Entry) => {
+  const next = following(entries, from, e => !(e.picker && e.filled));
+  return next?.picker ? undefined : next;
+};
 
 export const useFormField = (state: FieldState) => {
   const form = useContext(FormFocusContext);
@@ -93,8 +100,8 @@ export const useFormField = (state: FieldState) => {
     if (!picked.current) return;
     picked.current = false;
     const next = registered() ? following(form!.entries, entry, () => true) : undefined;
-    // Correcting one value in a filled form must not pull the agent to another field.
-    if (next && !next.filled) next.focus();
+    // Correcting one value in a filled form must not pull the agent to another field; another picker never opens by itself.
+    if (next && !next.filled && !next.picker) next.focus();
   };
   /** A picker got its value: go on once its sheet is gone. */
   const onPicked = () => {

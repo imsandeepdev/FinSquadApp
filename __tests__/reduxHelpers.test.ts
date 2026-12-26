@@ -232,3 +232,29 @@ describe('loan slice · stale data', () => {
     expect(other.customerId).toBe(2);
   });
 });
+
+describe('errorFields: which input a refused save is about', () => {
+  const { errorFields, existingCustomerId } = require('../src/reduxSaga/Helper/onboarding/onboardingHelper');
+  const err = (code: string, message: string, extra: object = {}) => ({ status: 409, code, message, ...extra });
+  const MISMATCH = 'you already have lead #6 for this customer with a different mobile or PAN — open it and correct it there';
+  test('the server’s own fields win', () => {
+    expect(errorFields(err('VALIDATION', 'x', { fields: { dob: 'Select the date of birth' } }), { pan: 'A' })).toEqual({ dob: 'Select the date of birth' });
+  });
+  test('by code: the Voter ID; a duplicate lead only when one of mobile / PAN was sent', () => {
+    expect(errorFields(err('DUPLICATE_VOTER_ID', 'Belongs to another customer'), { voterId: 'ABC1111111', pan: 'P' })).toEqual({ voterId: 'Belongs to another customer' });
+    expect(errorFields(err('DUPLICATE_LEAD', 'With another agent'), { mobile: '9', pan: '' })).toEqual({ mobile: 'With another agent' });
+    expect(errorFields(err('DUPLICATE_LEAD', 'With another agent'), { pan: 'P' })).toEqual({ pan: 'With another agent' });
+    expect(errorFields(err('DUPLICATE_LEAD', 'With another agent'), { mobile: '9', pan: 'P' })).toEqual({});
+  });
+  test('never by the words of the message: "a different mobile or PAN" blames no input', () => {
+    expect(errorFields(err('IDENTITY_MISMATCH', MISMATCH), { mobile: '9812378788', pan: 'AGVPY4903D' })).toEqual({});
+    expect(errorFields(err('LEAD_BLOCKED', 'Negative list: mobile'), { mobile: '9', pan: 'P' })).toEqual({});
+    expect(errorFields(null, {})).toEqual({});
+  });
+  test('the file an IDENTITY_MISMATCH points at: the body’s id, else the number in the sentence', () => {
+    expect(existingCustomerId(err('IDENTITY_MISMATCH', MISMATCH))).toBe(6);
+    expect(existingCustomerId(err('IDENTITY_MISMATCH', MISMATCH, { data: { customerId: 9 } }))).toBe(9);
+    expect(existingCustomerId(err('IDENTITY_MISMATCH', 'Already yours'))).toBeNull();
+    expect(existingCustomerId(err('DUPLICATE_LEAD', 'lead #6'))).toBeNull();
+  });
+});

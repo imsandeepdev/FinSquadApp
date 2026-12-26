@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, Pressable, View } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -53,7 +53,8 @@ const TabItem: React.FC<{ tab: (typeof TABS)[number]; focused: boolean; onPress:
   );
 };
 
-const TabBar = ({ state, navigation }: BottomTabBarProps) => {
+// Exported for the edge-to-edge test.
+export const TabBar = ({ state, navigation }: BottomTabBarProps) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
   const insets = useSafeAreaInsets();
@@ -61,7 +62,8 @@ const TabBar = ({ state, navigation }: BottomTabBarProps) => {
   return (
     // The page colour behind the bar fills its rounded top corners (the navigator's own background is always light).
     <View style={{ backgroundColor: themeColor.background }}>
-    <View style={[styles.bar, { paddingBottom: Platform.OS === 'ios' ? insets.bottom : 0 }]} accessibilityRole="tablist">
+    {/* Android too: edge-to-edge (Android 15+) draws the system buttons over the app, insets.bottom is 0 where it does not. */}
+    <View style={[styles.bar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
       {state.routes.map((route, index) => {
         const tab = TABS.find(t => t.name === route.name)!;
         const focused = state.index === index;

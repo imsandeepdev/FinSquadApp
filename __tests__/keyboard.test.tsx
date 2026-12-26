@@ -3,6 +3,9 @@ import { Keyboard } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { KeyboardProvider, useKeyboard } from '../src/utils/provider/keyboardProvider';
 import { fake, launch } from './helpers/flow';
+import { TextInput } from 'react-native';
+import OtpInput from '../src/components/OtpInput';
+import { ThemeProvider } from '../src/utils/provider/themeProvider';
 
 jest.useFakeTimers();
 
@@ -89,4 +92,22 @@ describe('Login with the keyboard', () => {
     dismiss.mockRestore();
     await app.unmount();
   });
+});
+
+test('the OTP boxes tell the screen when they get focus (it scrolls them above the keyboard) and show a cursor', async () => {
+  let tick = -1;
+  const Probe = () => { tick = useKeyboard().focusTick; return null; };
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<ThemeProvider><KeyboardProvider><Probe /><OtpInput value="" onChange={() => undefined} /></KeyboardProvider></ThemeProvider>);
+  });
+  const before = tick;
+  await ReactTestRenderer.act(async () => tree.root.findByType(TextInput).props.onFocus());
+  expect(tick).toBe(before + 1);
+  // The hidden input has no visible cursor: the active box shows one while it has focus, and only then.
+  const cursors = () => tree.root.findAll(n => n.props.testID === 'otp-cursor' && typeof n.type === 'string').length;
+  expect(cursors()).toBe(1);
+  await ReactTestRenderer.act(async () => tree.root.findByType(TextInput).props.onBlur());
+  expect(cursors()).toBe(0);
+  await ReactTestRenderer.act(async () => tree.unmount());
 });

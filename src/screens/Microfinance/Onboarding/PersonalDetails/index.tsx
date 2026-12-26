@@ -4,16 +4,14 @@ import {
 } from '../../../../components';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { maskMobile } from '../../../../utils/format';
-import { fieldError } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { fieldRules, visibleBody } from '../../../../reduxSaga/Helper/common/fieldHelper';
 import { toDropdownOptions } from '../../../../reduxSaga/Helper/master/masterHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
-import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
-import { PersonalBody } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { GENDERS, MOBILE_RE, NAME_RE, stepSubtitle } from '../const';
 import FileGate from '../FileGate';
-import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
+import SaveError from '../SaveError';
+import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
 import { useFormDraft } from '../../useFormDraft';
@@ -25,7 +23,6 @@ import { styles } from './styles';
  * Which fields show, and which are required, comes from the file's `fields` (admin panel).
  */
 const PersonalDetailsScreen = () => {
-  const onApiError = useApiError();
   const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
   const lookups = useAppSelector(s => s.master.lookups);
@@ -45,8 +42,8 @@ const PersonalDetailsScreen = () => {
   const [household, setHousehold] = useState(saved?.household ?? least('household'));
   const [earning, setEarning] = useState(saved?.earning ?? least('earning'));
   const [tried, setTried] = useState(false);
-  const [serverError, setServerError] = useState<ApiError | null>(null);
   const values = { gender, marital, relation, relativeName, mother, education, occupation, alternate, household, earning };
+  const { fieldError: serverField, formError, clearErrors, dismiss, onError } = useSaveErrors(values);
   const dirty = useDirty(values);
   const { allowLeave } = useDiscardGuard(dirty);
   useFormDraft(file ? `personal.${file.customer.id}` : null, values, dirty, d => {
@@ -72,7 +69,6 @@ const PersonalDetailsScreen = () => {
   const occupations = lookups?.occupation.length ? toDropdownOptions(lookups.occupation) : OCCUPATIONS;
   const relations = lookups?.relation.length ? toDropdownOptions(lookups.relation) : RELATIONS;
   const householdMax = lookups?.limits.householdMax ?? HOUSEHOLD_MAX;
-  const serverField = (f: keyof PersonalBody) => fieldError(serverError, f) || '';
 
   const relativeOk = NAME_RE.test(relativeName.trim());
   const motherOk = !rules.shown('mother') || (!mother.trim() && !rules.needed('mother')) || NAME_RE.test(mother.trim());
@@ -89,7 +85,7 @@ const PersonalDetailsScreen = () => {
 
   const save = () => {
     setTried(true);
-    setServerError(null);
+    clearErrors();
     if (!(relativeOk && motherOk && alternateOk)) return;
     dispatch(onboardingRequests.savePersonal(
       {
@@ -101,10 +97,7 @@ const PersonalDetailsScreen = () => {
           allowLeave();
           openNext(next);
         },
-        onError: e => {
-          setServerError(e);
-          onApiError(e);
-        },
+        onError: onError(values),
       },
     ));
   };
@@ -116,7 +109,7 @@ const PersonalDetailsScreen = () => {
       footer={
         <ActionBar
           next="Address"
-          hint={blank ?? 'Needs internet'}
+          hint={formError ? <SaveError error={formError} onClose={dismiss} /> : blank ?? 'Needs internet'}
           actions={[{ label: 'Save & continue', disabled: !!blank, loading: call('savePersonal').loading, onPress: save }]}
         />
       }>

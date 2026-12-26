@@ -68,7 +68,7 @@ try {
     await tap('Save & continue');
     await tap('Save & continue');
     await tap('Run credit check');
-    await tap('Continue to application');
+    await tap('Continue');
     await see('Step 2 of 10');
   });
 

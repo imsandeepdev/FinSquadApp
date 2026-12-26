@@ -763,6 +763,11 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     if (!body.name?.trim()) fields.name = 'Enter the full name';
     if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
     if (body.mobile === '9999999999') return err(409, 'DUPLICATE_LEAD', 'This customer is with another agent');
+    // The server's real sentence: the agent's own customer 1, entered with another mobile or PAN. It names no field.
+    if (body.pan === 'AAAAA0000A') {
+      const mine = [...state.customers.values()][0];
+      return err(409, 'IDENTITY_MISMATCH', `you already have lead #${mine?.id ?? 1} for this customer with a different mobile or PAN — open it and correct it there`);
+    }
     const existing = [...state.customers.values()].find(r => r.mobile === body.mobile);
     if (existing) return [200, { ...fileOf(existing), resumed: true }];
     const r = seedCustomer('captured', { name: body.name, mobile: body.mobile, gender: body.gender, dob: body.dob, pin: body.pin, village: body.village });

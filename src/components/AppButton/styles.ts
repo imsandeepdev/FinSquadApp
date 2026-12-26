@@ -25,7 +25,7 @@ StyleSheet.create({
   },
 });
 
-export type ButtonVariant = 'primary' | 'secondary' | 'tonal' | 'ghost' | 'danger' | 'dangerSolid' | 'onInk';
+export type ButtonVariant = 'primary' | 'secondary' | 'tonal' | 'ghost' | 'danger' | 'dangerSolid' | 'onInk' | 'outlineOnInk';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const SIZES = {
@@ -50,6 +50,8 @@ export const getVariantStyles = (
     danger: {bg: 'transparent', fg: c.tone.danger.fg, border: c.tone.danger.border},
     dangerSolid: {bg: c.tone.danger.solid, fg: c.white, border: 'transparent'},
     onInk: {bg: c.white, fg: c.ink, border: 'transparent'},
+    // A side action on a graphite bar: white outline and text, no fill.
+    outlineOnInk: {bg: 'transparent', fg: c.white, border: 'rgba(255,255,255,0.55)'},
   }[variant];
   const off = disabled && variant !== 'ghost';
   const bg = off ? c.surface3 : look.bg;

@@ -1,5 +1,5 @@
-import { CATEGORIES, INCOME_CAP, LOAN_ROI_PERCENT, LOAN_TENURE_MONTHS, MAX_DPD, MAX_LENDERS, MFI_DEBT_CAP, OBLIGATION_CAP } from './const';
-import { Activity, Assessment, AssessmentInput, Category, LineDef, Values } from './types';
+import { CATEGORIES, CHILDREN, INCOME_CAP, LOAN_ROI_PERCENT, LOAN_TENURE_MONTHS, MAX_DPD, MAX_LENDERS, MFI_DEBT_CAP, OBLIGATION_CAP } from './const';
+import { Activity, Assessment, AssessmentInput, Category, Earner, LineDef, Values } from './types';
 
 export const num = (s?: string) => parseFloat(s ?? '') || 0;
 
@@ -23,6 +23,7 @@ const GROSS: Record<Category, (v: Values, share: number) => number> = {
   manufacturing: (v, share) => Math.round(num(v.sales) * share),
   trading: (v, share) => Math.round((num(v.dailySales) * num(v.workingDays) * num(v.margin) * share) / 100),
   service: (v, share) => Math.round(num(v.dailyEarnings) * num(v.workingDays) * share),
+  salary: v => Math.round(num(v.salary)),
 };
 
 export const activityTotals = (a: Activity) => {
@@ -30,6 +31,13 @@ export const activityTotals = (a: Activity) => {
   const gross = GROSS[a.category](a.values, share) + Math.round(extras(a.values, 'in') * share);
   const expenses = sumLines(CATEGORIES[a.category].expenseLines, a.values, share) + Math.round(extras(a.values, 'ex') * share);
   return { gross, expenses, net: gross - expenses };
+};
+
+/** Only a husband or wife and unmarried children count for the loan; the rest is saved ("Recorded only"). */
+export const earnerCounts = (e: Earner, relations: { code: string; counted?: boolean }[] = []) => {
+  const known = relations.find(r => r.code === e.relation);
+  const counted = known ? known.counted !== false : ['SPOUSE', ...CHILDREN].includes(e.relation);
+  return counted && (!CHILDREN.includes(e.relation) || e.unmarried === 'yes');
 };
 
 /** Reducing-balance EMI, unrounded. */
@@ -49,8 +57,11 @@ const loanForEmi = (maxEmi: number) => {
 /** The running figures while the agent types (spec M16-M20); after a check the server's result replaces them. */
 export const assess = (i: AssessmentInput): Assessment => {
   const netBusiness = i.activities.reduce((t, a) => t + activityTotals(a).net, 0);
-  const otherIncome = sumValues(i.otherIncome);
-  const householdIncome = netBusiness + otherIncome;
+  // Like the server's otherHouseholdIncome: with the earners that count.
+  const counted = (e: Earner) => (earnerCounts(e, i.relations) ? num(e.monthlyIncome) : 0);
+  const coApplicantIncome = counted(i.coApplicant);
+  const otherIncome = sumValues(i.otherIncome) + i.members.reduce((t, m) => t + counted(m), 0);
+  const householdIncome = netBusiness + coApplicantIncome + otherIncome;
   const householdExpenses = sumValues(i.household);
   const existingEmi = i.bureau.reduce((t, b) => t + b.emi, 0) + num(i.notInBureau);
   const surplus = householdIncome - householdExpenses - existingEmi;
@@ -72,6 +83,7 @@ export const assess = (i: AssessmentInput): Assessment => {
 
   return {
     netBusiness,
+    coApplicantIncome,
     otherIncome,
     householdIncome,
     householdExpenses,

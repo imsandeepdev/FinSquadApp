@@ -3,6 +3,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { ActionBar, AppDatePicker, AppDropdown, AppTextInput, Callout, NextStepCard, ScreenLayout, SectionCard } from '../../../../components';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { apiDateToDate, fromApiDate, toApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { cgtMode } from '../../../../reduxSaga/Helper/group/groupHelper';
 import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
@@ -39,7 +40,8 @@ const ApiGrtRequest = () => {
     return <FileGate title="Request GRT" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the group" onRetry={() => dispatch(groupRequests.fetchGroup(groupId))} />;
   }
 
-  const notReady = g.cgt.done < 3 ? `Finish CGT ${g.cgt.done + 1} first` : g.pledge.signed < g.pledge.total ? 'Every member must sign the pledge first' : undefined;
+  // Only a branch that requires the training waits for its three sessions (29 `cgt.mode`).
+  const notReady = cgtMode(g) === 'REQUIRED' && g.cgt.done < 3 ? `Finish CGT ${g.cgt.done + 1} first` : g.pledge.signed < g.pledge.total ? 'Every member must sign the pledge first' : undefined;
   const send = () =>
     dispatch(
       groupRequests.requestGrt(

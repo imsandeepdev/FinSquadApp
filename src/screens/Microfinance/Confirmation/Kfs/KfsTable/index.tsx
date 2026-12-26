@@ -13,11 +13,10 @@ interface Props {
   readAloud: boolean;
   onReadAloud: (v: boolean) => void;
   /** Hindi, or a thumb impression: the server refuses the confirmation without it. */
-  readAloudRequired: boolean;
 }
 
 /** Part 1: the KFS of API 36 in the chosen language (a new language reads 36 again), drawn from the server's own rows, and the schedule. */
-const KfsTable: React.FC<Props> = ({ view, language, onLanguage, readAloud, onReadAloud, readAloudRequired }) => {
+const KfsTable: React.FC<Props> = ({ view, language, onLanguage, readAloud, onReadAloud }) => {
   const [schedule, setSchedule] = useState(false);
   const { kfs, kfsText } = view;
   const langLabel = view.languages.find(l => l.value === language)?.label ?? language;
@@ -62,7 +61,7 @@ const KfsTable: React.FC<Props> = ({ view, language, onLanguage, readAloud, onRe
         description={`Every line, in ${langLabel}`}
         value={readAloud}
         onValueChange={onReadAloud}
-        error={readAloudRequired && !readAloud ? 'Required' : undefined}
+        error={readAloud ? undefined : 'Required'}
       />
       <ScheduleSheet
         visible={schedule}
@@ -70,6 +69,7 @@ const KfsTable: React.FC<Props> = ({ view, language, onLanguage, readAloud, onRe
         amount={kfs?.loan?.amount}
         tenureMonths={kfs?.loan?.tenureMonths}
         schedule={kfs?.schedule ?? []}
+        dueDates={view.dueDates}
         labels={kfsText?.schedule}
       />
     </>

@@ -3,6 +3,8 @@ import { ThemeColorType } from "../../res/colors/theme.types";
 import { responsiveSize } from "../../res";
 
 export const YEAR_ROW_HEIGHT = responsiveSize(50);
+/** Years side by side in the year picker. */
+export const YEARS_PER_ROW = 4;
 
 export const getStyles = (themeColor: ThemeColorType) =>
   StyleSheet.create({
@@ -145,20 +147,15 @@ export const getStyles = (themeColor: ThemeColorType) =>
     },
 
     monthCell: {
-      width: `${100 / 3}%`,
-      paddingVertical: responsiveSize(14),
+      width: `${100 / YEARS_PER_ROW}%`,
+      height: YEAR_ROW_HEIGHT,
       alignItems: "center",
       justifyContent: "center",
     },
 
-    monthCellActive: {
-      backgroundColor: themeColor.transparent_SecAppColor,
-      borderRadius: responsiveSize(14),
-    },
-
     monthText: {
-      fontSize: responsiveSize(15),
-      fontWeight: "600",
+      fontSize: responsiveSize(16),
+      fontWeight: "500",
       color: themeColor.primaryText,
     },
 
@@ -171,10 +168,26 @@ export const getStyles = (themeColor: ThemeColorType) =>
       maxHeight: responsiveSize(320),
     },
 
-    yearRow: {
+    yearGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+    },
+
+    yearCell: {
+      width: `${100 / YEARS_PER_ROW}%`,
       height: YEAR_ROW_HEIGHT,
       alignItems: "center",
       justifyContent: "center",
+    },
+
+    yearPill: {
+      paddingHorizontal: responsiveSize(12),
+      paddingVertical: responsiveSize(7),
+      borderRadius: responsiveSize(12),
+    },
+
+    yearPillActive: {
+      backgroundColor: themeColor.transparent_SecAppColor,
     },
 
     yearText: {
@@ -186,7 +199,6 @@ export const getStyles = (themeColor: ThemeColorType) =>
     yearTextActive: {
       color: themeColor.appColor,
       fontWeight: "800",
-      fontSize: responsiveSize(18),
     },
   });
 

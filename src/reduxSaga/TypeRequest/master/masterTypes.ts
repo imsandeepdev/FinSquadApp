@@ -26,6 +26,8 @@ export interface LookupLimits {
   /** Most days late allowed in the last 24 months. */
   maxDpd?: number;
   debtCap: number;
+  /** The group rules of the agent's own branch (Credit policy > Group rules), for help texts. On a group's screen its own values (29) win. */
+  group?: { memberDistanceKm: number; sizeMin: number; sizeMax: number; cgtDistanceKm: number; cgtMinutes: number; /** 2 required, 1 optional, 0 hidden: for help text only. */ cgtMode?: number };
 }
 
 /** Forms send the `label` ("Female"), never the code. */
@@ -55,6 +57,10 @@ export interface IncomeLookups {
   otherIncome: LookupOption[];
   householdExpenses: LookupOption[];
   periods: string[];
+  /** Of an earner at home or the co-applicant. `counted`: the income is part of the household (a son or daughter only while unmarried). */
+  relations?: (Omit<LookupOption, 'labelHi'> & { labelHi?: string | null; counted?: boolean })[];
+  /** Most other earners of one household (5). */
+  maxMembers?: number;
 }
 
 export interface Pincode {

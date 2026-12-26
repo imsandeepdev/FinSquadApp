@@ -9,6 +9,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 
 import { ThemeProvider, useTheme } from '../src/utils/provider/themeProvider';
+import { keepPending } from '../src/reduxSaga/Config';
+import { PHONE_KNOWN } from '../src/reduxSaga/Helper/auth/authHelper';
 import { RoleProvider } from '../src/utils/provider/roleProvider';
 import { MFI_SCREENS } from '../src/appNavigator/microfinanceRoutes';
 import BottomTabs from '../src/components/BottomTabs';
@@ -28,6 +30,9 @@ const ThemeSpy = () => {
   toggle = useTheme().toggleTheme;
   return null;
 };
+
+// A phone that was used before: Splash goes to Login (this file's navigator has no Register screen).
+beforeAll(() => keepPending(PHONE_KNOWN, true));
 
 const render = async (name: string, Component: React.ComponentType<any>) => {
   let tree!: ReactTestRenderer.ReactTestRenderer;

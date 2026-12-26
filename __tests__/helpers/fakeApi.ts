@@ -8,9 +8,12 @@
  */
 import { handleMoney, resetMoney } from './fakeMoney';
 
-export const AGENT = { mobile: '9810000018', password: 'Fake@1234' };
+export const AGENT = { staffId: 'EMP0019', branchId: 'LKO01', mobile: '9810000018', password: 'Fake@1234' };
+/** The OTP the fake server sends for a registration or a forgotten password. */
+export const REGISTER_OTP = '482913';
+export const MANAGER = { name: 'Ramesh Kumar', mobile: '9810000001' };
 /** First login: answers passwordChangeRequired. */
-export const NEW_AGENT = { mobile: '9810000019', password: 'Temp@1234' };
+export const NEW_AGENT = { staffId: 'EMP0020', mobile: '9810000019', password: 'Temp@1234' };
 export const OTP = '123456';
 export const AADHAAR = '234764294821';
 
@@ -18,6 +21,7 @@ export const USER = {
   id: 19, name: 'Pinky Sharma', empCode: 'EMP0019', role: 'Field Officer', branch: 'Lucknow Branch', branchCode: 'LKO01',
   phoneModel: 'Test Phone', appVersion: '2.4.0', lastLoginAt: '2026-12-13T09:51:19.947Z',
   product: { code: 'MF01', name: 'Microfinance (JLG)' }, permissions: ['leads:read', 'leads:write', 'kyc:write'],
+  branchManager: MANAGER,
 };
 
 const opt = (label: string, labelHi = label) => ({ code: label.toUpperCase().replace(/\W+/g, '_'), label, labelHi });
@@ -49,6 +53,11 @@ const VOTER_DOCS = [
   doc('voterBack', 'Voter ID · back', { note: 'The side with the address', kyc: true }),
 ];
 /** What the schemes ask. */
+/** Both sides of the co-applicant's and the nominee's Aadhaar card (schemes[].peopleDocuments). */
+const side = (who: string, label: string, s: string) => doc(`${who}_AADHAAR_${s.toUpperCase()}`, `${label} Aadhaar (${s})`, { note: 'Cover the first 8 digits', category: 'KYC', formats: ['JPEG', 'PNG'] });
+const CO_AADHAAR_DOCS = ['front', 'back'].map(s => side('CO_APPLICANT', 'Co-applicant', s));
+const NOMINEE_AADHAAR_DOCS = ['front', 'back'].map(s => side('NOMINEE', 'Nominee', s));
+
 const SCHEME_DOCS = [
   doc('BANK_PASSBOOK', 'Bank Passbook', { note: 'First page: name, account number and IFSC', category: 'Banking' }),
   doc('HOUSE_PHOTO', 'House Photo (geo-tagged)', { note: 'Front of the house', category: 'Property', required: false, formats: ['JPEG', 'PNG'], geoTagged: true }),
@@ -90,6 +99,7 @@ export interface Rec {
   application?: { id: number; applicationNo: string; status: string };
   /** 18: the saved assessment (with result). */
   income?: any;
+  ver?: Record<string, number>;
   /** 20: the saved form and its quote. */
   loan?: { form: any; quote: any };
   /** Why 19 asks to save the form again. */
@@ -209,6 +219,7 @@ const buildFile = (r: Rec) => {
       dob: r.dob, dobLabel: dobLabel(r.dob), age: age(r.dob), pan: r.pan || null, pin: r.pin, village: r.village,
       branch: 'Lucknow Branch', officer: USER.name, capturedAt: NOW, kycStatus: r.aadhaarAt ? 'VERIFIED' : 'PENDING',
       locked: { mobile: !!r.consentAt, nameAndDob: !!r.aadhaarAt, ids: !!r.creditCheck, pan: !!r.application && r.application.status !== 'Draft' },
+      addressLock: addressLock(r),
     },
     steps,
     doneCount,
@@ -238,13 +249,25 @@ const buildFile = (r: Rec) => {
     fields: state.fields,
     creditCheck: r.creditCheck ?? null,
     income: r.income ?? null,
+    versions: versionsOf(r),
+    // Who did what, oldest first; a line without `at` is still to come.
+    trail: r.application
+      ? [
+          { key: 'filed', title: 'Customer onboarded', role: 'Field officer', by: USER.name, at: NOW },
+          ...(r.decision?.outcome === 'SENT_BACK' ? [{ key: 'returned', title: 'Sent back', role: 'Credit team', by: 'Amit Joshi', at: NOW, note: r.decision.reason }] : []),
+          { key: 'credit', title: 'Credit decision', role: 'Credit team', by: null, at: null },
+        ]
+      : null,
     application: r.declined || r.decision?.outcome === 'REJECTED' ? null : r.application ? { ...r.application, cycle: r.repeat ? 2 : 1, repeat: !!r.repeat } : null,
     loanApplication: r.loan && !r.declined ? { ...savedForm(r), instalment: r.loan.quote.instalment } : null,
     center: r.centerId ? { id: r.centerId, name: state.centers.get(r.centerId)?.name, meetingFrequency: state.centers.get(r.centerId)?.meetingFrequency } : null,
     group: r.groupId ? { id: r.groupId, name: state.groups.get(r.groupId)?.name, status: state.groups.get(r.groupId)?.status } : null,
     confirmation: r.confirmedAt ? { acceptedAt: r.confirmedAt } : null,
     loanAccountId: r.loanAccountId ?? null,
-    decision: r.declined ? { outcome: 'DECLINED', applicationNo: r.application?.applicationNo, at: NOW, by: null, reason: 'Instalment too high' } : r.decision ?? null,
+    decision: r.declined ? { outcome: 'DECLINED', applicationNo: r.application?.applicationNo, at: NOW, by: null, reason: 'Instalment too high' } : r.decision?.fixes
+      // A rejected paper is a fix of its own, with the reason of the rejection.
+      ? { ...r.decision, fixes: [...r.decision.fixes, ...docsOut(r, SCHEME_DOCS).filter(d => d.status === 'rejected').map(d => ({ code: 'DOCUMENT', type: d.type, title: d.name, screen: 'LOAN_APPLICATION', required: true, done: false, at: null, note: d.reason }))] }
+      : r.decision ?? null,
     vendorMode: 'mock',
   };
 };
@@ -265,10 +288,17 @@ interface State {
   tokens: Set<string>;
   changeTokens: Set<string>;
   loginMisses: number;
+  /** This phone at the branch (25 Dec 2026): only an approved phone gets a token. */
+  phone: 'approved' | 'none' | 'pending' | 'rejected' | 'other' | 'blocked';
+  registerTokens: Set<string>;
   /** Next live photo does not match (one-shot). */
   faceMismatchNext: boolean;
   /** Next call to this path answers with this (one-shot), e.g. a 500 or a network error. */
   failNext: Map<string, Reply | 'network'>;
+  /** The request is handled and saved, then the answer is lost on the way ("METHOD /path", once). */
+  loseNext: Set<string>;
+  /** Idempotency-Key of every saved record -> the id it answered with. */
+  saved: Map<string, number>;
   centers: Map<number, any>;
   groups: Map<number, any>;
   nextCenterId: number;
@@ -281,12 +311,12 @@ interface State {
   clashes: [number, number][];
 }
 let state: State;
-export const calls: { method: string; path: string; body: any; auth?: string; query?: string; form?: Record<string, any> }[] = [];
+export const calls: { method: string; path: string; body: any; auth?: string; query?: string; form?: Record<string, any>; key?: string; baseVersion?: string }[] = [];
 
 export const reset = () => {
   resetMoney();
   state = {
-    customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, faceMismatchNext: false, failNext: new Map(),
+    customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, phone: 'approved', registerTokens: new Set(), faceMismatchNext: false, failNext: new Map(), loseNext: new Set(), saved: new Map(),
     centers: new Map(), groups: new Map(), nextCenterId: 1, nextGroupId: 1,
     fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)), clashes: [],
   };
@@ -333,7 +363,12 @@ export const seedCustomer = (
 // ---------------- income, application, center, group, confirmation (17 to 39) ----------------
 
 export const INCOME_LOOKUPS = {
-  categories: ['Agriculture', 'Manufacturing', 'Trading', 'Service'],
+  categories: ['Agriculture', 'Manufacturing', 'Trading', 'Service', 'Salary'],
+  relations: [
+    { code: 'SPOUSE', label: 'Husband / wife', counted: true }, { code: 'SON', label: 'Son', counted: true }, { code: 'DAUGHTER', label: 'Daughter', counted: true },
+    { code: 'FATHER', label: 'Father', counted: false }, { code: 'OTHER', label: 'Other', counted: false },
+  ],
+  maxMembers: 5,
   activityTypes: [{ code: 'CROP_DAIRY', label: 'Crop farming + dairy' }, { code: 'DAIRY', label: 'Dairy' }, { code: 'KIRANA', label: 'Kirana / trading' }, { code: 'TAILORING', label: 'Tailoring / service' }],
   placesOfBusiness: [{ code: 'HOME', label: 'At home' }, { code: 'FIELD', label: 'Farm / field' }, { code: 'SHOP', label: 'Own shop' }],
   seasonality: [{ code: 'STEADY', label: 'Steady through the year' }, { code: 'SEASONAL_2', label: 'Seasonal (2 crops / yr)' }],
@@ -358,6 +393,7 @@ const SCHEME_FIELDS = {
   coApplicant: 'required', nominee: 'required', 'utilisation.assetOrActivity': 'required', 'utilisation.quotationAmount': 'required',
   'utilisation.ownContribution': 'optional', 'utilisation.supplierName': 'optional', 'utilisation.expectedExtraIncome': 'hidden',
   'coApplicant.mobile': 'optional', 'coApplicant.occupation': 'optional', 'nominee.mobile': 'hidden',
+  'coApplicant.aadhaar': 'optional', 'nominee.aadhaar': 'optional',
 };
 const NO_USE = Object.fromEntries(Object.keys(SCHEME_FIELDS).filter(k => k.startsWith('utilisation')).map(k => [k, 'hidden']));
 
@@ -396,8 +432,13 @@ const sum = (o: Record<string, number> = {}) => Object.values(o).reduce((a, b) =
 const saveIncome = (r: Rec, body: any) => {
   const lines = body.activities.flatMap((a: any) => a.lines);
   const net = lines.reduce((t: number, l: any) => t + (EXPENSE_CODES.has(l.item) ? -monthly(l) : monthly(l)), 0);
-  const other = sum(body.otherIncome);
-  const income = net + other;
+  // Only a husband or wife and unmarried children count; the rest is recorded.
+  const earner = (e: any) => ({ ...e, counted: e.relation === 'SPOUSE' || (['SON', 'DAUGHTER'].includes(e.relation) && e.unmarried === true) });
+  const members = (body.members ?? []).map(earner);
+  const coApplicant = body.coApplicant ? earner(body.coApplicant) : null;
+  const counted = (e: any) => (e?.counted ? e.monthlyIncome : 0);
+  const other = sum(body.otherIncome) + members.reduce((t: number, m: any) => t + counted(m), 0);
+  const income = net + counted(coApplicant) + other;
   const expenses = sum(body.householdExpenses);
   const obligation = BUREAU_EMI + (body.declaredOtherEmi ?? 0);
   const surplus = income - expenses - obligation;
@@ -412,9 +453,9 @@ const saveIncome = (r: Rec, body: any) => {
   if (!failedRules.length && eligibleLoanAmount < 10000) failedRules.push({ code: 'ELIGIBLE_BELOW_MINIMUM', message: 'The income does not reach any scheme minimum' });
   r.income = {
     version: (r.income?.version ?? 0) + 1, assessedAt: NOW, assessedBy: USER.name,
-    activities: body.activities, otherIncome: body.otherIncome ?? {}, householdExpenses: body.householdExpenses, declaredOtherEmi: body.declaredOtherEmi ?? 0,
+    activities: body.activities, members, coApplicant, otherIncome: body.otherIncome ?? {}, householdExpenses: body.householdExpenses, declaredOtherEmi: body.declaredOtherEmi ?? 0,
     result: {
-      netBusinessIncome: net, otherHouseholdIncome: other, householdIncomeMonthly: income, householdExpenses: expenses,
+      netBusinessIncome: net, coApplicantIncome: counted(coApplicant), otherHouseholdIncome: other, householdIncomeMonthly: income, householdExpenses: expenses,
       existingObligationMonthly: BUREAU_EMI, declaredOtherEmi: body.declaredOtherEmi ?? 0, monthlySurplus: surplus,
       annualHouseholdIncome: annual, incomeCap: 300000, incomeCapOk: annual <= 300000,
       obligationRatioPercent: income ? Math.round((obligation / income) * 10000) / 100 : null, obligationCapPercent: 50, obligationCapOk: obligation <= income * 0.5,
@@ -453,7 +494,7 @@ const savedForm = (r: Rec) => {
   const co = f.coApplicant;
   const n = f.nominee;
   return {
-    ...f, purposeNote: f.purposeNote ?? null, insurance: !!f.insurance, borrowerMobile: masked(r.mobile),
+    ...f, purposeNote: f.purposeNote ?? null, insurance: !!f.insurance || (!!f.insuranceCover && f.insuranceCover !== 'NONE'), insuranceCover: f.insuranceCover ?? (f.insurance ? 'SINGLE' : 'NONE'), borrowerMobile: masked(r.mobile),
     coApplicant: co ? { name: co.name, relation: co.relation, dob: iso(co.dob), mobile: co.mobile ? masked(co.mobile) : null, sharesBorrowerMobile: !co.mobile, occupation: co.occupation ?? null } : null,
     nominee: !n ? null : n.sameAsCoApplicant !== false
       ? { sameAsCoApplicant: true, name: co?.name, relation: co?.relation, dob: iso(co?.dob), mobile: null }
@@ -491,6 +532,7 @@ const groupOut = (g: any) => {
     return {
       customerId: id, name: r.name, role: g.leaderId === id ? 'Leader' : g.secretaryId === id ? 'Secretary' : 'Member',
       amount: r.loan?.form.amount ?? 0, frequency: r.loan?.form.frequency ?? 'WEEKLY', pledgeSigned: g.pledges[id] ?? null, distanceM: 120,
+      application: r.application ?? null,
       verify: [
         { key: 'aadhaar', label: 'Aadhaar KYC', status: 'passed', detail: null, screen: null },
         { key: 'credit', label: 'Credit check', status: 'warning', detail: 'Report older than 30 days', screen: 'CREDIT_CHECK' },
@@ -510,13 +552,13 @@ const groupOut = (g: any) => {
     : members.length < 4 ? 'add_members'
     : checks.some(c => c.status !== 'passed' && c.key !== 'pledge') ? 'fix_checks'
     : signed < members.length ? 'pledge'
-    : g.cgtDone < 3 ? 'cgt'
+    : g.cgtDone < 3 && (g.cgtMode ?? 'REQUIRED') === 'REQUIRED' ? 'cgt'
     : 'request_grt';
   return {
     id: g.id, code: g.code, name: g.name, status: g.status, statusText: g.status, center: { id: g.centerId, name: state.centers.get(g.centerId)?.name, officer: state.centers.get(g.centerId)?.officer ?? null },
     size: { min: 4, max: 10, members: members.length }, members, checks, noRelativesAttested: g.noRelativesAttested,
     pledge: { version: 'pledge-v1', text: { en: 'We stand together for each other’s loans.', hi: 'हम एक दूसरे के ऋण के लिए साथ खड़े हैं।' }, signed, total: members.length },
-    cgt: { sessions: g.sessions, done: g.cgtDone, next: g.cgtDone < 3 ? g.cgtDone + 1 : null, topics: [{ code: 'JLG', label: 'Joint liability' }, { code: 'RATES', label: 'Interest and fees' }], minMinutes: 45, grtDueBy: g.cgtDone >= 3 ? '2026-12-28' : null },
+    cgt: { ...(g.cgtMode ? { mode: g.cgtMode } : {}), sessions: g.sessions, done: g.cgtDone, next: g.cgtDone < 3 ? g.cgtDone + 1 : null, topics: [{ code: 'JLG', label: 'Joint liability' }, { code: 'RATES', label: 'Interest and fees' }], minMinutes: 45, grtDueBy: g.cgtDone >= 3 ? '2026-12-28' : null },
     grt: g.status === 'GRT requested' || g.status === 'Active' ? { attempt: 1, status: g.status === 'Active' ? 'Passed' : 'Requested', proposedFor: g.grtFor } : null,
     nextAction: { key: nextKey, text: nextKey.replace('_', ' '), ...(nextKey === 'wait_grt' ? { waitingOn: 'branch_manager' } : {}) },
   };
@@ -547,7 +589,13 @@ const groupOf = (r: Rec) => (r.groupId ? state.groups.get(r.groupId) : undefined
 
 /** Credit sends the application back to the agent: a Draft again, to confirm again. */
 export const sendBack = (r: Rec, reason: string) => {
-  r.decision = { outcome: 'SENT_BACK', applicationNo: r.application!.applicationNo, at: NOW, by: 'Amit Joshi', reason };
+  r.decision = {
+    outcome: 'SENT_BACK', applicationNo: r.application!.applicationNo, at: NOW, by: 'Amit Joshi', reason,
+    fixes: [
+      { code: 'INCOME', title: 'Household income', screen: 'INCOME_ASSESSMENT', required: true, done: false, at: null, note: null },
+      { code: 'APPLICATION', title: 'Loan application', screen: 'LOAN_APPLICATION', required: true, done: true, at: NOW, note: null },
+    ],
+  };
   r.application = { ...r.application!, status: 'Draft' };
   r.confirmedAt = undefined;
 };
@@ -581,6 +629,8 @@ const confirmationOf = (r: Rec, language: string) => {
   const co = form?.coApplicant ? { name: form.coApplicant.name, relation: 'Husband' } : null;
   return {
     customerId: r.id, application: r.application, ready: !errors.length && (!r.confirmedAt || revised), errors,
+    // One per instalment of kfs.schedule; the first one is moved by a holiday.
+    dueDates: q ? q.schedule.map(() => ({ date: '2027-01-07', movedFrom: '2027-01-06' })) : [],
     revised: revised ? { askedAmount: r.loan!.form.amount, askedTenureMonths: form.tenureMonths, amount: form.amount, tenureMonths: form.tenureMonths } : null,
     kfs: q
       ? {
@@ -599,7 +649,7 @@ const confirmationOf = (r: Rec, language: string) => {
       ? {
           language, version: `mf-kfs-text-${language}-v1`, title: language === 'hi' ? 'मुख्य तथ्य विवरण (KFS)' : 'Key Fact Statement', notice: null,
           sections: [{ title: language === 'hi' ? 'ऋण' : 'Lender and loan', rows: [{ label: language === 'hi' ? 'ऋण की राशि' : 'Loan amount', value: `₹${q.amount.toLocaleString('en-IN')}.00`, strong: true }] }],
-          schedule: { title: language === 'hi' ? 'किस्तों की सूची' : 'Repayment schedule', columns: ['No.', 'Instalment', 'Principal', 'Interest', 'Balance'] },
+          schedule: { title: language === 'hi' ? 'किस्तों की सूची' : 'Repayment schedule', columns: ['No.', 'Instalment', 'Principal', 'Interest', 'Balance'], dueColumn: 'Due on' },
         }
       : null,
     sentBack: r.decision?.outcome === 'SENT_BACK' ? { reason: r.decision.reason, at: NOW } : null,
@@ -643,6 +693,17 @@ const runBureau = (r: Rec) => {
 const err = (status: number, code: string, error: string, extra: object = {}): Reply => [status, { error, code, ...extra }];
 const masked = (m: string) => `XXXXXX${m.slice(-4)}`;
 
+/** The version of each form: it changes with every save of it, by anyone. */
+const SECTIONS = ['personal', 'address', 'ids', 'income'] as const;
+const versionsOf = (r: Rec) => Object.fromEntries(SECTIONS.map(s => [s, `${s}-v${r.ver?.[s] ?? 0}`]));
+/** Someone else (the branch, on the web panel) saved this form meanwhile. */
+export const changedElsewhere = (r: Rec, section: (typeof SECTIONS)[number]) => {
+  r.ver = { ...r.ver, [section]: (r.ver?.[section] ?? 0) + 1 };
+};
+
+/** The address can be corrected until the loan goes to credit (the real server: or until the GRT is requested). */
+const addressLock = (r: Rec) => (r.application && r.application.status !== 'Draft' ? 'The loan is with the credit team: the address can no longer change.' : null);
+
 const listItem = (r: Rec) => {
   const f = fileOf(r);
   const next = f.nextAction;
@@ -667,18 +728,62 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
   // -------- auth (1, change-password, 2, logout) --------
   if (route === 'POST /mobile/auth/login') {
     if (state.loginMisses >= 3) return err(429, 'RATE_LIMITED', 'Too many wrong passwords. Try again in 15 minutes.', { retryAfterSec: 900 });
-    if (body.mobile === NEW_AGENT.mobile && body.password === NEW_AGENT.password) {
+    const who = body.staffId ?? body.mobile;
+    if ((who === NEW_AGENT.staffId || who === NEW_AGENT.mobile) && body.password === NEW_AGENT.password) {
       const t = 'chg-1';
       state.changeTokens.add(t);
       return [200, { passwordChangeRequired: true, changeToken: t }];
     }
-    if (body.mobile !== AGENT.mobile || body.password !== AGENT.password) {
+    if ((who !== AGENT.staffId && who !== AGENT.mobile) || body.password !== AGENT.password) {
       state.loginMisses += 1;
       if (state.loginMisses >= 3) return err(429, 'RATE_LIMITED', 'Too many wrong passwords. Try again in 15 minutes.', { retryAfterSec: 900 });
-      return err(401, 'INVALID_CREDENTIALS', 'Mobile number or password is incorrect', { attemptsLeft: 3 - state.loginMisses });
+      return err(401, 'INVALID_CREDENTIALS', 'Staff ID or password is incorrect', { attemptsLeft: 3 - state.loginMisses });
     }
     state.loginMisses = 0;
+    // The password is right; the phone must be approved too.
+    if (state.phone === 'none') return err(403, 'NOT_REGISTERED', 'This phone is not registered for you yet.');
+    if (state.phone === 'pending') return err(403, 'DEVICE_PENDING', 'This phone is waiting for your Branch Manager.', { requestedAt: NOW, branchManager: MANAGER });
+    if (state.phone === 'rejected') return err(403, 'DEVICE_REJECTED', 'Your Branch Manager did not approve this phone.', { rejectReason: 'Not the office phone' });
+    if (state.phone === 'other') return err(409, 'DEVICE_OTHER', 'You are logged in on another phone.', { device: { name: 'Redmi Note 12', since: NOW, waiting: false }, changeToken: 'dev-1' });
+    if (state.phone === 'blocked') return err(403, 'AGENT_BLOCKED', 'Your login is stopped by the branch.', { blockReason: 'Cash not deposited', until: null, branchManager: MANAGER });
     return [200, { token: issueToken(), user: USER }];
+  }
+
+  // -------- this phone's registration (79 to 83), forgotten password (84 to 86) --------
+  const staff = { staffId: AGENT.staffId, name: USER.name, branch: 'Lucknow Branch', mobile: masked(AGENT.mobile) };
+  const registering = () => !!auth && state.registerTokens.has(auth.replace('Bearer ', ''));
+  const startRegister = (): Reply => {
+    state.registerTokens.add('reg-1');
+    return [200, { registerToken: 'reg-1', staff }];
+  };
+  if (route === 'POST /mobile/auth/register/start') {
+    if (body.staffId !== AGENT.staffId || body.branchId !== AGENT.branchId) return err(404, 'STAFF_NOT_FOUND', 'We could not find this Staff ID in this branch.');
+    if (state.phone === 'approved') return err(409, 'ALREADY_REGISTERED', 'This phone is already registered. Please log in.');
+    if (state.phone === 'pending') return err(409, 'DEVICE_PENDING', 'This phone is waiting for your Branch Manager.', { requestedAt: NOW, branchManager: MANAGER });
+    return startRegister();
+  }
+  if (route === 'POST /mobile/auth/forgot-password/start') {
+    if (body.staffId !== AGENT.staffId) return err(404, 'STAFF_NOT_FOUND', 'We could not find this Staff ID.');
+    if (state.phone !== 'approved') return err(403, 'NOT_THIS_PHONE', 'A password can be changed only on your approved phone.');
+    return startRegister();
+  }
+  if (/^POST \/mobile\/auth\/(register\/otp|register|forgot-password\/otp|forgot-password)$/.test(route)) {
+    if (!registering()) return err(401, 'TOKEN_INVALID', 'invalid or expired token');
+    if (!body.password || body.password.length < 8) return err(400, 'WEAK_PASSWORD', 'Use at least 8 characters', { fields: { password: 'Use at least 8 characters' } });
+    if (route.endsWith('/otp')) return [200, { sentTo: staff.mobile, expiresInSeconds: 300, resendAfterSec: 30 }];
+    if (body.otp !== REGISTER_OTP) return err(400, 'OTP_INCORRECT', 'That OTP is not correct', { triesLeft: 2 });
+    if (route.endsWith('forgot-password')) return [200, { changed: true }];
+    state.phone = 'pending';
+    return [201, { status: 'PENDING', requestedAt: NOW, branchManager: MANAGER }];
+  }
+  if (route === 'POST /mobile/auth/register/status') {
+    const status = { pending: 'PENDING', approved: 'APPROVED', rejected: 'REJECTED' }[state.phone as string] ?? 'NONE';
+    return [200, { status, requestedAt: NOW, rejectReason: status === 'REJECTED' ? 'Not the office phone' : null, branchManager: MANAGER }];
+  }
+  if (route === 'POST /mobile/auth/device-change') {
+    if (auth !== 'Bearer dev-1') return err(401, 'TOKEN_INVALID', 'invalid or expired token');
+    state.phone = 'none';
+    return [200, { registerAgain: true }];
   }
   if (route === 'POST /mobile/auth/change-password') {
     // With the login token (More > Change password) the same login goes on.
@@ -975,6 +1080,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       return [200, fileOf(r)];
     case 'PUT address':
       if (!r.personal) return outOfOrder('PERSONAL_DETAILS');
+      if (addressLock(r)) return err(409, 'ADDRESS_LOCKED', addressLock(r)!);
       r.address = { ...body, district: PINS[body.pin]?.district ?? 'Lucknow', fromAadhaar: true, saved: true };
       return [200, fileOf(r)];
     case 'PUT kyc-ids':
@@ -1004,7 +1110,14 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       if (!body.activities?.length || body.activities.length > 3) fields.activities = 'Add 1 to 3 business activities';
       body.activities?.forEach((a: any, i: number) => {
         if (!a.lines?.some((l: any) => !EXPENSE_CODES.has(l.item) && l.amount > 0)) fields[`activities.${i}.lines`] = 'Enter at least one income line';
+        if (a.category === 'Salary' && !a.employerName) fields[`activities.${i}.employerName`] = 'Enter the employer';
       });
+      if (body.members?.length > 5) fields.members = 'At most 5 other earners';
+      body.members?.forEach((m: any, i: number) => {
+        if (['SON', 'DAUGHTER'].includes(m.relation) && typeof m.unmarried !== 'boolean') fields[`members.${i}.unmarried`] = 'Say whether married or unmarried';
+      });
+      const spouse = [...(body.members ?? []), body.coApplicant].some((e: any) => e?.relation === 'SPOUSE');
+      if (spouse && body.otherIncome?.SPOUSE_EARNINGS) fields['otherIncome.SPOUSE_EARNINGS'] = 'The husband or wife is already an earner';
       if (!(body.householdExpenses?.FOOD > 0)) fields['householdExpenses.FOOD'] = 'Enter the food cost';
       if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
       saveIncome(r, body);
@@ -1017,7 +1130,11 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       return [200, {
         customerId: r.id, application: r.application, incomeEligible: true, eligibleLoanAmount: res.eligibleLoanAmount,
         maxAffordableInstalment: res.maxAffordableInstalment, loanCycle: 1,
-        schemes: state.schemes.map(sc => ({ ...sc, eligibleAmount: sc.startsOn ? 0 : sc.eligibleAmount ?? res.eligibleLoanAmount, documents: docsOut(r, SCHEME_DOCS) })),
+        schemes: state.schemes.map(sc => ({ ...sc, eligibleAmount: sc.startsOn ? 0 : sc.eligibleAmount ?? res.eligibleLoanAmount, documents: docsOut(r, SCHEME_DOCS),
+          insuranceCovers: sc.insuranceCovers ?? [{ cover: 'SINGLE', percent: sc.insurancePercent, amount: sc.insuranceAmount }],
+          peopleDocuments: { coApplicant: sc.fields['coApplicant.aadhaar'] === 'hidden' ? [] : docsOut(r, CO_AADHAAR_DOCS), nominee: sc.fields['nominee.aadhaar'] === 'hidden' ? [] : docsOut(r, NOMINEE_AADHAAR_DOCS) },
+        })),
+        incomeCoApplicant: r.income.coApplicant ? { name: r.income.coApplicant.name, relation: r.income.coApplicant.relation, occupation: r.income.coApplicant.occupation } : null,
         relations: ['HUSBAND', 'SPOUSE', 'FATHER', 'MOTHER', 'SON', 'DAUGHTER', 'OTHER'],
         form: r.loan ? savedForm(r) : null, previous: r.loan ? null : r.previous ?? null, problems: r.problems ?? [], quote: r.loan?.quote ?? null,
       }];
@@ -1032,7 +1149,10 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       else if (body.amount < sc.minAmount || body.amount > r.income.result.eligibleLoanAmount) fields.amount = `Between ₹${sc.minAmount} and ₹${r.income.result.eligibleLoanAmount}`;
       if (sc && !sc.tenures.includes(body.tenureMonths)) fields.tenureMonths = 'Choose a tenure of the scheme';
       if ((needs('coApplicant') || body.coApplicant) && !body.coApplicant?.name?.trim()) fields['coApplicant.name'] = 'Enter the co-applicant name';
-      if ((needs('nominee') || body.insurance) && !body.nominee) fields['nominee.name'] = 'Insurance needs a nominee';
+      const insured = body.insurance || (body.insuranceCover && body.insuranceCover !== 'NONE');
+      if ((needs('nominee') || insured) && !body.nominee) fields['nominee.name'] = 'Insurance needs a nominee';
+      if (body.insuranceCover === 'DOUBLE' && !body.coApplicant) fields.insuranceCover = 'Double insurance needs a co-applicant';
+      if (sc && needs('coApplicant.aadhaar') && body.coApplicant && !/^\d{4}$/.test(body.coApplicant.aadhaarLast4 ?? '')) fields['coApplicant.aadhaarLast4'] = 'Enter the last 4 digits';
       if (sc && needs('utilisation.assetOrActivity') && !body.utilisation?.assetOrActivity) fields['utilisation.assetOrActivity'] = 'Enter the asset or activity';
       if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
       const center = r.centerId ? state.centers.get(r.centerId) : null;
@@ -1042,6 +1162,8 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
       saveLoan(r, body);
       const u = body.utilisation;
       const flags = u && body.amount > (u.quotationAmount ?? 0) - (u.ownContribution ?? 0) ? [{ code: 'UTILISATION_GAP', message: 'The loan is more than the quotation less the own contribution' }] : [];
+      const named = r.income.coApplicant?.name;
+      if (named && body.coApplicant && body.coApplicant.name !== named) flags.push({ code: 'CO_APPLICANT_DIFFERS', message: `The household income names ${named} as the co-applicant` });
       return [200, { ...fileOf(r), quote: r.loan!.quote, flags }];
     }
     // -------- 26: customer's center --------
@@ -1102,7 +1224,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
   if (m) {
     if (m[1] === 'GET') return r.docs[m[2]] ? [200, 'PNG'] : err(404, 'NOT_FOUND', 'No file');
     const type = m[2];
-    if (![...onboardingDocs(), ...SCHEME_DOCS].some(d => d.type === type)) return err(400, 'VALIDATION', 'Unknown document type');
+    if (![...onboardingDocs(), ...SCHEME_DOCS, ...CO_AADHAAR_DOCS, ...NOMINEE_AADHAAR_DOCS].some(d => d.type === type)) return err(400, 'VALIDATION', 'Unknown document type');
     if (r.application && r.application.status !== 'Draft') return err(409, 'APPLICATION_SUBMITTED', 'The application is with the credit team');
     if (m[1] === 'DELETE') {
       if (r.docs[m[2]]?.status) return err(409, 'DOCUMENT_REVIEWED', 'A reviewed document stays on record. Upload a new one.');
@@ -1130,7 +1252,26 @@ const fakeFetch = async (url: string, init: RequestInit = {}) => {
   const known = !!auth && state.tokens.has(auth.replace('Bearer ', ''));
   const money = forced || !known ? null : handleMoney(method, path, u.searchParams, formValues ?? body);
   if (money === 'lost') throw new TypeError('Network request failed');
-  const [status, payload] = forced ?? money ?? handle(method, path, u.searchParams, body, auth);
+  // 25 Dec 2026: the repeat-safe saves. A key seen before answers `repeated` and saves nothing; a form changed by someone else is refused.
+  const headers = (init.headers ?? {}) as Record<string, string>;
+  const key = headers['Idempotency-Key'];
+  const form = /^\/mobile\/customers\/(\d+)\/(personal|address|kyc-ids|income)$/.exec(path);
+  const section = form ? (form[2] === 'kyc-ids' ? 'ids' : form[2]) : null;
+  const rec = form ? state.customers.get(Number(form[1])) : undefined;
+  calls[calls.length - 1].key = key;
+  calls[calls.length - 1].baseVersion = headers['X-Base-Version'];
+  const again = !forced && known && key && state.saved.has(key);
+  const conflict = !forced && known && !again && method === 'PUT' && rec && section && headers['X-Base-Version'] && headers['X-Base-Version'] !== versionsOf(rec)[section];
+  const [status, payload] = forced
+    ?? (again ? ([200, { repeated: true, id: state.saved.get(key)! }] as Reply) : null)
+    ?? (conflict ? err(409, 'VERSION_CONFLICT', 'this was changed on the server after it was loaded on the phone', { section, version: versionsOf(rec!)[section!] }) : null)
+    ?? money ?? handle(method, path, u.searchParams, body, auth);
+  if (status >= 200 && status < 300 && !again) {
+    if (rec && section && method === 'PUT') changedElsewhere(rec, section as (typeof SECTIONS)[number]);
+    const id = (payload as any)?.customer?.id ?? (payload as any)?.id;
+    if (key && typeof id === 'number') state.saved.set(key, id);
+  }
+  if (state.loseNext.delete(`${method} ${path}`)) throw new TypeError('Network request failed');
   return {
     ok: status >= 200 && status < 300,
     status,

@@ -33,5 +33,7 @@ export const useOpenCustomer = () => {
   const open = (item: CustomerListItem) => load(item.id, file => targetForCustomer(item, file));
   /** Only the id (Home's activity): the file's next step. */
   const openById = (id: number) => load(id, nextTarget);
-  return { open, openById, opening: loading ? opening : null };
+  /** Her file, then one given screen (a notification's "Application status"). */
+  const openAt = (id: number, route: string) => load(id, () => ({ route }));
+  return { open, openById, openAt, opening: loading ? opening : null };
 };

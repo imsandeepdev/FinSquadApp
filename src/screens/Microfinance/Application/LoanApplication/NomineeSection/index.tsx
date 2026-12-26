@@ -32,7 +32,7 @@ const NomineeSection: React.FC<Props> = ({ asks, onSameChange, values, onChange,
   const { rules, same, coGiven, nomineeNeeded: required } = asks;
   const age = ageOn(values.dob, today);
   const error = (key: string) => {
-    const message = errorOf(`nominee.${key}`);
+    const message = errorOf(`nominee.${key}`) ?? (key === 'aadhaarLast4' ? errorOf('nominee.aadhaar') : undefined);
     return { isError: !!message, errorMessage: message };
   };
 
@@ -102,6 +102,19 @@ const NomineeSection: React.FC<Props> = ({ asks, onSameChange, values, onChange,
               onChangeText={t => onChange({ mobile: t.replace(/\D/g, '') })}
               {...error('mobile')}
             />
+          ) : null}
+          {asks.nomineeAadhaar ? (
+        <AppTextInput
+          title="Aadhaar · last 4 digits"
+          {...rules.label('nominee.aadhaar')}
+          placeholder="Last 4 digits only"
+          keyboardType="number-pad"
+          maxLength={4}
+          value={values.aadhaarLast4}
+          onChangeText={t => onChange({ aadhaarLast4: t.replace(/\D/g, '') })}
+          helperText="Never the whole number. The card's photo comes below, with the first 8 digits covered."
+          {...error('aadhaarLast4')}
+        />
           ) : null}
         </>
       )}

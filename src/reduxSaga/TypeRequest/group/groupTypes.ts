@@ -26,6 +26,8 @@ export interface GroupMember {
   pledgeSigned: Record<string, unknown> | null;
   distanceM: number | null;
   verify?: MemberCheck[];
+  /** Her loan application: Draft until she confirms the loan (KFS, 36 to 38), then it is with the credit team. */
+  application?: { id: number; applicationNo: string; status: string } | null;
 }
 
 /** A customer who may join the group, or why not. Those who can come first. */
@@ -38,7 +40,7 @@ export interface Candidate {
   frequencyText: string | null;
   /** KYC done. */
   verified: boolean;
-  /** Live photo to center; more than 1,000 m is a warning, not a refusal. */
+  /** Live photo to center; more than the list's maxDistanceM is a warning, not a refusal. */
   distanceM: number | null;
   canJoin: boolean;
   code: string | null;
@@ -49,6 +51,8 @@ export interface Candidate {
 
 export interface CandidateList {
   size: { min: number; max: number; members: number };
+  /** A member living farther from the center than this gets the yellow chip (the branch's group rules). */
+  maxDistanceM?: number;
   /** More than the 200 shown. */
   more: boolean;
   items: Candidate[];
@@ -60,6 +64,9 @@ export interface GroupCheck {
   status: CheckStatus;
   detail: string | null;
 }
+
+/** REQUIRED: three sessions before the GRT. OPTIONAL: the GRT does not wait for them. HIDDEN: nothing of the training is shown. */
+export type CgtMode = 'REQUIRED' | 'OPTIONAL' | 'HIDDEN';
 
 /** One CGT session held (29 `cgt.sessions`): the group's training log. */
 export interface CgtSessionRecord {
@@ -77,6 +84,8 @@ export interface CgtSessionRecord {
   conductedBy: string | null;
   /** Recorded from a test build with a made-up place. */
   testLocation?: boolean;
+  /** When the form was really filled in: the Branch Manager sees it before the GRT. */
+  entered?: { at: string; receivedAt?: string; offline?: boolean; warnings?: string[] } | null;
 }
 
 export interface CgtTopic {
@@ -91,7 +100,8 @@ export interface Group {
   name: string;
   status: GroupStatus;
   statusText: string;
-  center: Record<string, unknown>;
+  /** The group's center; its place is there for the checks the phone makes before a save (CGT distance). */
+  center: { id?: number; code?: string; name?: string; latitude?: number | null; longitude?: number | null; officer?: { id?: number | string; name?: string } | null } | null;
   size: { min: number; max: number; members: number };
   members: GroupMember[];
   /** The seven formation checks. */
@@ -99,11 +109,16 @@ export interface Group {
   noRelativesAttested: boolean;
   pledge: { version: string; text: { en: string; hi: string }; signed: number; total: number };
   cgt: {
+    /** Set on the panel (Credit policy > Group rules). Missing (older server, data kept on the phone) = REQUIRED. */
+    mode?: CgtMode;
     sessions: CgtSessionRecord[];
     done: number;
     next: number | null;
     topics: CgtTopic[];
+    /** From the branch's group rules. */
     minMinutes: number;
+    /** How far from the center a session may be saved, in metres. */
+    maxDistanceM?: number;
     grtDueBy: string | null;
   };
   grt: {
@@ -163,6 +178,8 @@ export interface CgtBody {
   latitude: number;
   longitude: number;
   isMockLocation?: boolean;
+  /** Debug builds only, for a simulator's made-up place: the test server takes it, the real one refuses (TEST_LOCATION). */
+  testLocation?: boolean;
   notes?: string;
 }
 

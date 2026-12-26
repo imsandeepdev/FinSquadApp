@@ -42,7 +42,7 @@ const AddActivitySheet: React.FC<Props> = ({ visible, onClose, activities, nameO
       onClose={onClose}
       title="Add activity"
       meta={`${activities.length + 1} of ${MAX_ACTIVITIES}`}
-      footer={<AppButton variant="primary" title="Add activity" disabled={!type} onPress={() => onAdd({ category, type })} />}>
+      footer={<AppButton variant="primary" title="Add activity" disabled={category !== 'salary' && !type} onPress={() => onAdd({ category, type })} />}>
       {activities.map((a, i) => (
         <Card key={a.id} variant="well" padded={false}>
           <ListRow
@@ -55,9 +55,11 @@ const AddActivitySheet: React.FC<Props> = ({ visible, onClose, activities, nameO
         </Card>
       ))}
       <CategoryTabs value={category} onChange={setCategory} />
-      <Field label="Activity type" required style={styles.first}>
-        <ChipGroup options={types.map(t => ({ label: t.label, value: t.code }))} value={type} onChange={setType} />
-      </Field>
+      {category === 'salary' ? null : (
+        <Field label="Activity type" required style={styles.first}>
+          <ChipGroup options={types.map(t => ({ label: t.label, value: t.code }))} value={type} onChange={setType} />
+        </Field>
+      )}
       <InfoNote>Business details, income and expenses for this activity come next · totals add up</InfoNote>
     </BottomSheet>
   );

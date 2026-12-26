@@ -17,6 +17,7 @@ import FileGate from '../FileGate';
 import { useApiError, useOnboarding, useOpenNext } from '../useOnboarding';
 import JourneyChain from './JourneyChain';
 import { styles } from './styles';
+import AddressCard from '../AddressCard';
 
 const STEP_STATUS: Record<StepStatus, TimelineStatus> = {
   done: 'done', current: 'current', pending: 'pending', failed: 'failed', blocked: 'locked',
@@ -130,6 +131,7 @@ const CustomerOnboardingScreen = () => {
           }))}
         />
       </SectionCard>
+      <AddressCard file={file} />
     </ScreenLayout>
   );
 };

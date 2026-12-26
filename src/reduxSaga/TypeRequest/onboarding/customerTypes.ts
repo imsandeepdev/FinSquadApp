@@ -89,6 +89,8 @@ export interface Customer {
   kycStatus: string;
   /** true: that field is read-only in the form. */
   locked: CustomerLocks;
+  /** null: the saved address can still be changed (13). A text: why not any more (GRT requested, loan with credit); show it. */
+  addressLock?: string | null;
 }
 
 export interface ApplicationRef {
@@ -107,6 +109,29 @@ export interface ApplicationRef {
 export type DecisionOutcome = 'SENT_BACK' | 'SANCTIONED' | 'REJECTED' | 'DECLINED';
 
 /** What the credit team decided on the web panel (stage 7); null in the file before that. */
+/** One thing credit asked to fix on a sent-back loan (`decision.fixes`): its own line, its state and the screen that fixes it. */
+export interface DecisionFix {
+  code: 'INCOME' | 'APPLICATION' | 'DOCUMENT' | (string & {});
+  /** DOCUMENT: which one. */
+  type?: string;
+  title: string;
+  screen: string;
+  required: boolean;
+  done: boolean;
+  at: string | null;
+  note: string | null;
+}
+
+/** One line of the approval trail (`trail`); `at` null = still to come. */
+export interface TrailStep {
+  key: 'filed' | 'grt' | 'kfs' | 'returned' | 'submitted' | 'sanctioned' | 'credit' | (string & {});
+  title: string;
+  role: string;
+  by?: string | null;
+  at: string | null;
+  note?: string | null;
+}
+
 export interface CreditDecision {
   outcome: DecisionOutcome;
   applicationNo: string;
@@ -115,6 +140,8 @@ export interface CreditDecision {
   by: string | null;
   /** SENT_BACK: credit's note. REJECTED: what the customer was told. */
   reason: string | null;
+  /** SENT_BACK: everything credit asked to fix. */
+  fixes?: DecisionFix[];
   // SANCTIONED only
   requestedAmount?: number;
   requestedTenureMonths?: number;
@@ -129,6 +156,10 @@ export interface CreditDecision {
 /** GET /customers/:id and every onboarding save return this. Steps not done yet are null. */
 export interface CustomerFile {
   customer: Customer;
+  /** The version of each form on the server: sent back as X-Base-Version with 12, 13, 14 and 18, so another person's change is not overwritten. */
+  versions?: { personal?: string; address?: string; ids?: string; income?: string } | null;
+  /** Who did what and when, oldest first; null before an application exists. */
+  trail?: TrailStep[] | null;
   steps: OnboardingStep[];
   doneCount: number;
   totalSteps: number;

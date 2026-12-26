@@ -45,7 +45,7 @@ const UtilisationSection: React.FC<Props> = ({ values, onChange, rules, loanAmou
     <SectionCard title="Loan utilisation" icon="target" bodyStyle={styles.body}>
       {shown('assetOrActivity') ? (
         <AppTextInput
-          title="Asset / activity"
+          title="Details of the purpose"
           placeholder="What she will buy or do"
           value={values.assetOrActivity}
           onChangeText={assetOrActivity => onChange({ assetOrActivity })}

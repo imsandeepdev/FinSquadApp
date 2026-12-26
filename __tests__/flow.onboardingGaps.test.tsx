@@ -95,7 +95,7 @@ describe('stage 1 · onboarding gaps', () => {
     const app = await launch('Login', undefined, {
       setup: () => fake.api().failNext.set('POST /mobile/auth/login', [200, { passwordChangeRequired: true, changeToken: 'chg-1', reason: 'expired' }]),
     });
-    await app.type('10-digit mobile', fake.AGENT.mobile);
+    await app.type('Staff ID, for example EMP0019', fake.AGENT.staffId);
     await app.type('Password', fake.AGENT.password);
     await app.press('Log in');
     expect(app.see('Your password is 90 days old: choose a new one.')).toBe(true);
@@ -119,6 +119,36 @@ test('the customer file reads the server once per visit, not again after every a
   await app.unmount();
 });
 
+describe('address after saving (25 Dec 2026)', () => {
+  test('"Change address" on the customer screen saves with 13 and comes back, not on to the next step', async () => {
+    const app = await launch(R.CUSTOMER_ONBOARDING, undefined, { stage: 'checked' });
+    await app.press('Change address');
+    app.expectRoute(R.ADDRESS);
+    expect(app.see('Change address')).toBe(true);
+    await act(() => input(app, 'House no. / ward').props.onChangeText('H-99'));
+    await app.press('Save address');
+    expect(lastCall('PUT', /\/address$/)!.body).toEqual(expect.objectContaining({ house: 'H-99' }));
+    app.expectRoute(R.CUSTOMER_ONBOARDING);
+    expect(app.see('H-99')).toBe(true);
+    await app.unmount();
+  });
+
+  test('once the loan is with credit the card shows the server reason and no button; 409 ADDRESS_LOCKED stays on the form', async () => {
+    const app = await launch(R.CUSTOMER_ONBOARDING, undefined, { stage: 'applied' });
+    await app.press('Change address');
+    fake.api().customers.get(ID)!.application!.status = 'Submitted';
+    await app.press('Save address');
+    app.expectRoute(R.ADDRESS);
+    expect(app.see('The loan is with the credit team: the address can no longer change.')).toBe(true);
+    await act(() => store.dispatch(onboardingRequests.getCustomer(ID)));
+    await expect(app.press('Save address')).rejects.toThrow(/disabled/);
+    await app.back();
+    expect(app.see('Change address')).toBe(false);
+    expect(app.see('The loan is with the credit team: the address can no longer change.')).toBe(true);
+    await app.unmount();
+  });
+});
+
 describe('stage 2 · income gaps', () => {
   test('before a passed credit check, 17 answers STEP_OUT_OF_ORDER and the gate opens the credit check', async () => {
     const app = await launch(R.INCOME_ASSESSMENT, undefined, { stage: 'kyc' });
@@ -131,8 +161,8 @@ describe('stage 2 · income gaps', () => {
     const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'eligible' }, {
       setup: () => fake.api().failNext.set(`PUT /mobile/customers/${ID}/income`, [400, { error: 'Enter at least one income line', code: 'VALIDATION', fields: { 'activities.0.lines': 'Enter at least one income line' } }]),
     });
+    await app.press('Next: Co-applicant');
     await app.press('Next: Expenses');
-    await app.press('Next: Household');
     await app.press('Check eligibility');
     expect(app.see('Tell us how she earns')).toBe(true); // back on the activity part
     expect(app.see('Enter at least one income line')).toBe(true);
@@ -141,15 +171,15 @@ describe('stage 2 · income gaps', () => {
 
   test('the result lists the eligible amount per scheme; a submitted application makes the income read-only', async () => {
     const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'eligible' });
+    await app.press('Next: Co-applicant');
     await app.press('Next: Expenses');
-    await app.press('Next: Household');
     await app.press('Check eligibility');
     expect(app.see('Income Generation · up to 24 mo')).toBe(true);
     expect(app.see('Emergency · up to 12 mo')).toBe(true);
     // The application went to credit (e.g. on another phone): 18 would answer APPLICATION_SUBMITTED.
     fake.api().customers.get(ID)!.application!.status = 'Submitted';
     await act(() => store.dispatch(onboardingRequests.getCustomer(ID)));
-    await app.press('Household', { exact: true }); // the part stepper
+    await app.press('Expenses', { exact: true }); // the part stepper
     expect(app.see('Application already submitted · the income can no longer change')).toBe(true);
     await expect(app.press('Check eligibility')).rejects.toThrow(/disabled/);
     await app.unmount();

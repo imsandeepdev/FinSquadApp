@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import {
-  AppButton, AppText, Callout, Card, EmptyState, ScreenLayout, SearchBar, SegmentedControl, SkeletonList, StatusChip,
+  ActionBar, AppButton, AppText, Callout, Card, EmptyState, ScreenLayout, SearchBar, SegmentedControl, SkeletonList, StatusChip,
 } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { responsiveSize as rs } from '../../../../res';
@@ -10,7 +10,7 @@ import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { formatMoney } from '../../../../utils/format';
 import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
 import { PayoutItem, PayoutTab } from '../../../../reduxSaga/TypeRequest/payout';
-import { STEP, TOTAL_STAGES } from '../../const';
+import { goToTab, STEP, TABS, TOTAL_STAGES } from '../../const';
 import { usePayoutApi } from '../../useStageApi';
 
 const WITH: Record<string, string> = { operations: 'With Operations', credit: 'With the credit team', customer: 'With the customer', bank: 'With the bank' };
@@ -49,9 +49,23 @@ const PayoutsScreen = () => {
       ? navigation.navigate(MFI_ROUTES.LOAN_ACCOUNT, { loanId: p.loanAccountId })
       : navigation.navigate(MFI_ROUTES.PRE_DISBURSEMENT, { customerId: p.customerId });
 
+  // Next step: the officer's own pending papers first; with none, the money is with others and collections is what is left.
+  const todo = tab === 'pending' ? list?.items.find(p => p.owner === 'officer' && p.state !== 'PAID') : undefined;
+
   return (
     <ScreenLayout
       title="Disburse status"
+      footer={
+        <ActionBar
+          layout="row"
+          actions={[
+            { label: 'Home', icon: 'home', onPress: () => goToTab(navigation, TABS.HOME) },
+            todo
+              ? { label: `Open ${todo.name.split(' ')[0]}’s papers`, onPress: () => open(todo) }
+              : { label: 'Go to collections', icon: 'banknote', onPress: () => goToTab(navigation, TABS.COLLECT) },
+          ]}
+        />
+      }
       subtitle={`Steps ${STEP.predisb}–${STEP.disburse} of ${TOTAL_STAGES} · Operations pays on the web panel`}
       onRefresh={load}
       refreshing={read.loading && !!list}>
@@ -90,7 +104,10 @@ const PayoutsScreen = () => {
             </View>
             <AppText variant="xs" style={{ marginVertical: rs(8) }}>{p.state === 'PAID' ? [p.text, fromApiDate(p.paidAt)].filter(Boolean).join(' · ') : p.text}</AppText>
             {p.state === 'PAID' ? (
-              <StatusChip size="sm" label="Paid" tone="success" icon="check" />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <StatusChip size="sm" label="Paid" tone="success" icon="check" />
+                {p.loanAccountId ? <AppButton size="sm" variant="tonal" title="Open the loan" onPress={() => open(p)} /> : null}
+              </View>
             ) : mine ? (
               <AppButton size="sm" variant="tonal" title="Open the papers" onPress={() => open(p)} />
             ) : (

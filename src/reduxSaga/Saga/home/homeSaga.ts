@@ -1,9 +1,9 @@
-import { call, put, takeLatest } from 'redux-saga/effects';
+import { call, put, takeLatest, takeLeading } from 'redux-saga/effects';
 import { homeApi } from '../../Request/home/homeApi';
 import { sessionCleared } from '../../Slice/auth/authSlice';
 import { homeActions, homeRequests } from '../../Slice/home/homeSlice';
 import { ApiRequestAction } from '../../TypeRequest/common/apiTypes';
-import { HomeData } from '../../TypeRequest/home/homeTypes';
+import { HomeData, NotificationList } from '../../TypeRequest/home/homeTypes';
 import { runApi } from '../common/apiSaga';
 
 function* fetchHome(action: ApiRequestAction<void, HomeData>) {
@@ -16,6 +16,24 @@ function* fetchHome(action: ApiRequestAction<void, HomeData>) {
   });
 }
 
+function* fetchNotifications(action: ApiRequestAction<void, NotificationList>) {
+  yield* runApi(homeActions, 'fetchNotifications', action.meta, function* () {
+    const list: NotificationList = yield call(homeApi.notifications);
+    yield put(homeActions.notificationsLoaded(list));
+    return list;
+  });
+}
+
+function* readNotifications(action: ApiRequestAction<number, { upTo: number }>) {
+  yield* runApi(homeActions, 'readNotifications', action.meta, function* () {
+    const res: { upTo: number } = yield call(homeApi.readNotifications, action.payload);
+    yield put(homeActions.unreadCounted(0));
+    return res;
+  });
+}
+
 export default function* homeSaga() {
+  yield takeLatest(homeRequests.fetchNotifications.type, fetchNotifications);
+  yield takeLeading(homeRequests.readNotifications.type, readNotifications);
   yield takeLatest([homeRequests.fetchHome.type, sessionCleared.type], fetchHome);
 }

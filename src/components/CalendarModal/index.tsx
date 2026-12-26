@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Modal, View, Text, Pressable, FlatList } from "react-native";
+import { Modal, View, Text, Pressable, ScrollView } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../../utils/provider/themeProvider";
-import { getStyles, YEAR_ROW_HEIGHT } from "./styles";
+import { getStyles, YEAR_ROW_HEIGHT, YEARS_PER_ROW } from "./styles";
 
 export interface CalendarModalProps {
   visible: boolean;
@@ -237,17 +237,23 @@ const CalendarModal: React.FC<CalendarModalProps> = ({
                       setViewMonth(idx);
                       setMode("day");
                     }}
-                    style={[styles.monthCell, active && styles.monthCellActive]}
+                    accessibilityRole="button"
+                    accessibilityLabel={m}
+                    accessibilityState={{ selected: active, disabled }}
+                    style={styles.monthCell}
                   >
-                    <Text
-                      style={[
-                        styles.monthText,
-                        active && styles.monthTextActive,
-                        disabled && styles.dayTextDisabled,
-                      ]}
-                    >
-                      {m.slice(0, 3)}
-                    </Text>
+                    {/* The same pill as the year picker: four a row, the chosen one tinted. */}
+                    <View style={[styles.yearPill, active && styles.yearPillActive]}>
+                      <Text
+                        style={[
+                          styles.monthText,
+                          active && styles.monthTextActive,
+                          disabled && styles.dayTextDisabled,
+                        ]}
+                      >
+                        {m.slice(0, 3)}
+                      </Text>
+                    </View>
                   </Pressable>
                 );
               })}
@@ -258,27 +264,31 @@ const CalendarModal: React.FC<CalendarModalProps> = ({
         {mode === "year" && (
           <View style={styles.yearListWrap}>
             <Text style={styles.pickerTitle}>Select Year</Text>
-            <FlatList
-              data={years}
-              keyExtractor={y => String(y)}
-              initialScrollIndex={Math.max(0, years.indexOf(viewYear))}
-              getItemLayout={(_, index) => ({ length: YEAR_ROW_HEIGHT, offset: YEAR_ROW_HEIGHT * index, index })}
+            {/* Four years a row: a quarter of the scrolling of one a row. It opens with the chosen year's row in view. */}
+            <ScrollView
               showsVerticalScrollIndicator={false}
-              renderItem={({ item }) => {
+              contentOffset={{ x: 0, y: Math.max(0, Math.floor(years.indexOf(viewYear) / YEARS_PER_ROW) - 2) * YEAR_ROW_HEIGHT }}
+              contentContainerStyle={styles.yearGrid}>
+              {years.map(item => {
                 const active = item === viewYear;
                 return (
                   <Pressable
+                    key={item}
                     onPress={() => {
                       setViewYear(item);
                       setMode("day");
                     }}
-                    style={styles.yearRow}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={styles.yearCell}
                   >
-                    <Text style={[styles.yearText, active && styles.yearTextActive]}>{item}</Text>
+                    <View style={[styles.yearPill, active && styles.yearPillActive]}>
+                      <Text style={[styles.yearText, active && styles.yearTextActive]}>{item}</Text>
+                    </View>
                   </Pressable>
                 );
-              }}
-            />
+              })}
+            </ScrollView>
           </View>
         )}
       </View>

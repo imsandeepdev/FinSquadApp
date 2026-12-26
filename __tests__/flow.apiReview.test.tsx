@@ -5,10 +5,11 @@ import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
 import { MFI_ROUTES as R } from '../src/utils/const';
-import { DenominationGrid } from '../src/components';
+import { AppButton, DenominationGrid } from '../src/components';
 import { store } from '../src/reduxSaga/Store';
 import { centerActions } from '../src/reduxSaga/Slice/center/centerSlice';
-import { loanRequests } from '../src/reduxSaga/Slice/loan/loanSlice';
+import { groupRequests } from '../src/reduxSaga/Slice/group/groupSlice';
+import { loanActions, loanRequests } from '../src/reduxSaga/Slice/loan/loanSlice';
 import { onboardingRequests } from '../src/reduxSaga/Slice/onboarding/onboardingSlice';
 import { keepPending } from '../src/reduxSaga/Config';
 import { pendingDepositKey, pendingPaymentKey } from '../src/reduxSaga/Helper/collect/collectHelper';
@@ -93,12 +94,50 @@ describe('center, group and confirmation (26 to 39)', () => {
     await app.unmount();
   });
 
+  test('a group short of its minimum says how many more, and offers "Onboard a new customer" and Home, also in the Add sheet', async () => {
+    const seed = { stage: null, setup: () => { fake.seedGroup(fake.seedCenter({}).id); } };
+    const app = await launch(R.GROUP, { groupId: 1 }, seed);
+    expect(app.see('4 more members needed')).toBe(true); // the size comes from the group (29), not from the app
+    await app.press('Onboard a new customer');
+    app.expectRoute(R.NEW_CUSTOMER);
+    await app.back();
+    app.expectRoute(R.GROUP);
+    await app.press('Add members');
+    expect(app.see('Not in this list?')).toBe(true);
+    await app.unmount();
+
+    const again = await launch(R.GROUP, { groupId: 1 }, seed);
+    await again.press('Home', { exact: true });
+    again.expectRoute('Home');
+    await again.unmount();
+  });
+
+  test('after the GRT the main action is the next loan to confirm, not "Refresh"; when all are confirmed it is Home', async () => {
+    const app = await launch(R.GROUP, { groupId: 1 }, { stage: 'grouped' });
+    expect(app.text()).toMatch(/\d of \d loans to confirm · next: Sunita Devi/);
+    expect(app.see('To confirm')).toBe(true);
+    await expect(app.press('Refresh')).rejects.toThrow('No pressable');
+    await app.press('Continue to confirmation');
+    app.expectRoute(R.KFS);
+    await app.back();
+    // Every member confirmed: her application is with credit.
+    for (const r of fake.api().customers.values()) if (r.application) r.application.status = 'Submitted';
+    await act(() => store.dispatch(groupRequests.fetchGroup(1)));
+    expect(app.see('Every loan is confirmed and with the credit team.')).toBe(true);
+    expect(app.see('To confirm')).toBe(false);
+    await app.press('Home', { exact: true });
+    app.expectRoute('Home');
+    await app.unmount();
+  });
+
   test('another officer’s group: no Add members', async () => {
     const app = await launch(R.GROUP, { groupId: 1 }, {
       stage: null,
       setup: () => { fake.seedGroup(fake.seedCenter({ officer: { id: 99, name: 'Arvind Kumar' } }).id); },
     });
     await stuck(app, 'Add members');
+    expect(app.see('more members needed')).toBe(false); // not his to change: no way offered
+    expect(app.see('Only Arvind Kumar can change this group’s members.') || app.see("Only Arvind Kumar can change this group's members.")).toBe(true); // the grey button says why
     await app.unmount();
   });
 
@@ -126,6 +165,48 @@ describe('center, group and confirmation (26 to 39)', () => {
       expect(app.see('Step 5 of 10')).toBe(false);
       await app.unmount();
     }
+  });
+
+  test('24 Dec 2026: a sent-back loan lists what credit asked (decision.fixes) with Fix, and the approval trail says who did what', async () => {
+    const app = await launch(R.APPLICATION_STATUS, undefined, { stage: 'grouped' });
+    const r = fake.api().customers.get(ID)!;
+    fake.sendBack(r, 'Quotation is not readable');
+    r.docs.BANK_PASSBOOK = { fileName: 'p.jpg', uploadedAt: '2026-12-20T10:00:00.000Z', status: 'rejected', reason: 'Not readable' };
+    await act(() => store.dispatch(onboardingRequests.getCustomer(ID)));
+    expect(['Household income', 'To fix', 'Loan application', 'Done', 'Bank Passbook', 'To fix · Not readable'].every(t => app.see(t))).toBe(true);
+    expect(app.tree.root.findAll(n => n.type === AppButton && n.props.title === 'Fix')).toHaveLength(2); // nothing to fix on the line that is done
+    expect(['Approval trail', 'Customer onboarded', 'Field officer · Pinky Sharma', 'Sent back', 'Credit team · Amit Joshi', 'Credit decision', 'Waiting'].every(t => app.see(t))).toBe(true);
+    await ReactTestRenderer.act(async () => { app.tree.root.findAll(n => n.type === AppButton && n.props.title === 'Fix')[0].props.onPress(); await settle(); });
+    app.expectRoute(R.INCOME_ASSESSMENT);
+    await app.unmount();
+  });
+
+  test('24 Dec 2026: the KFS schedule shows the day of every instalment (dueDates), a holiday with both days', async () => {
+    const app = await launch(R.KFS, undefined, { stage: 'grouped' });
+    await app.press('Repayment schedule');
+    expect(app.see('Due on')).toBe(true);
+    expect(app.see('06 Jan 27')).toBe(true); // the day it would have been, struck
+    expect(app.see('07 Jan 27')).toBe(true); // moved by a holiday
+    await app.unmount();
+  });
+
+  test('back on the KFS after fixing a blocker elsewhere: it is read again, not left on the loading skeleton', async () => {
+    const app = await launch(R.KFS, undefined, { stage: 'grouped' });
+    const r = fake.api().customers.get(ID)!;
+    r.problems = ['Business Photo is missing'];
+    await act(() => store.dispatch(loanRequests.fetchConfirmation()));
+    await app.press('Business Photo is missing'); // the blocker opens its screen
+    app.expectRoute(R.LOAN_APPLICATION);
+    // She adds the paper and saves the application: the stored KFS is dropped (new terms).
+    r.problems = [];
+    await act(() => store.dispatch(loanActions.confirmationClosed()));
+    const before = fake.calls.filter(c => /\/confirmation$/.test(c.path)).length;
+    await app.back();
+    app.expectRoute(R.KFS);
+    expect(fake.calls.filter(c => /\/confirmation$/.test(c.path)).length).toBe(before + 1);
+    expect(app.see('Key Fact Statement')).toBe(true);
+    expect(app.see('Not ready to confirm yet')).toBe(false);
+    await app.unmount();
   });
 
   test('sent back while something is still open: credit’s reason above the blockers', async () => {

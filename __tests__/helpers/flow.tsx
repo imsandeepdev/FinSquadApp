@@ -27,8 +27,10 @@ import { MFI_SCREENS } from '../../src/appNavigator/microfinanceRoutes';
 import BottomTabs from '../../src/components/BottomTabs';
 import Splash from '../../src/screens/Splash';
 import Login from '../../src/screens/Login';
+import Register from '../../src/screens/Register';
 import { MFI_ROUTES } from '../../src/utils/const';
-import { saveAuthToken } from '../../src/reduxSaga/Config';
+import { keepPending, saveAuthToken } from '../../src/reduxSaga/Config';
+import { PHONE_KNOWN, REMEMBERED_LOGIN } from '../../src/reduxSaga/Helper/auth/authHelper';
 import { authActions, sessionCleared } from '../../src/reduxSaga/Slice/auth/authSlice';
 import { masterActions } from '../../src/reduxSaga/Slice/master/masterSlice';
 import { onboardingActions } from '../../src/reduxSaga/Slice/onboarding/onboardingSlice';
@@ -55,6 +57,10 @@ const STAGE_FOR: Record<string, fake.Stage> = {
 export interface LaunchOptions {
   /** Logged in with a valid token (default: true except on Splash / Login). */
   session?: boolean;
+  /** Who logged in on this phone last: Login opens as "welcome back". */
+  remembered?: { staffId: string; name: string; branch?: string | null };
+  /** Nobody has registered or logged in on this phone yet: Splash opens Register. */
+  firstOpen?: boolean;
   /** Only a valid token saved in the keychain from an earlier login (what Splash restores); the store starts empty. */
   savedToken?: boolean;
   /** Runs on the fresh fake server before the app mounts (e.g. fake.api().failNext.set(...)). */
@@ -95,7 +101,11 @@ async function prepare(initial: string, opts: LaunchOptions) {
   fake.install();
   opts.setup?.();
   store.dispatch(sessionCleared());
-  const session = opts.session ?? (!opts.savedToken && !['Splash', 'Login'].includes(initial));
+  const session = opts.session ?? (!opts.savedToken && !['Splash', 'Login', 'Register'].includes(initial));
+  // Most tests are on a phone that was used before; `firstOpen` is the very first opening of the app.
+  await keepPending(PHONE_KNOWN, opts.firstOpen ? null : true);
+  // The phone remembers nobody unless the test says so: Login is the full form.
+  await keepPending(REMEMBERED_LOGIN, opts.remembered ?? null);
   await saveAuthToken(session || opts.savedToken ? fake.issueToken() : null);
   if (!session) return;
   store.dispatch(authActions.loggedIn(fake.USER as any));
@@ -129,6 +139,7 @@ export async function launch(initial: string = 'MainApp', params?: object, opts:
                   <Stack.Screen name="MainApp" component={BottomTabs} />
                   <Stack.Screen name="Splash" component={Splash} />
                   <Stack.Screen name="Login" component={Login} />
+                  <Stack.Screen name="Register" component={Register} initialParams={initial === 'Register' ? params : undefined} />
                   {MFI_SCREENS.map(s => (
                     <Stack.Screen key={s.name} name={s.name} component={s.component} initialParams={s.name === initial ? params : undefined} />
                   ))}
@@ -149,10 +160,12 @@ export async function launch(initial: string = 'MainApp', params?: object, opts:
   // including the fake API's answers (promise chains, no timers) to the requests the tap started.
   const act = (fn: () => unknown) => ReactTestRenderer.act(async () => { fn(); await settle(); });
   await act(() => undefined); // requests the first screen made on mount
+  // A tab that is not open shows only its icon: it goes by its accessibility label, as a screen reader says it.
+  const nameOf = (n: ReactTestInstance) => textOf(n) || (n.props.accessibilityRole === 'tab' ? String(n.props.accessibilityLabel ?? '') : '');
   const pressables = (label: string, exact?: boolean) =>
     tree.root
-      .findAll(n => typeof n.props.onPress === 'function' && (exact ? textOf(n).trim() === label : textOf(n).includes(label)))
-      .sort((a, b) => textOf(a).length - textOf(b).length);
+      .findAll(n => typeof n.props.onPress === 'function' && (exact ? nameOf(n).trim() === label : nameOf(n).includes(label)))
+      .sort((a, b) => nameOf(a).length - nameOf(b).length);
 
   return {
     tree,
@@ -165,8 +178,8 @@ export async function launch(initial: string = 'MainApp', params?: object, opts:
       if (!all.length) {
         throw new Error(`No pressable with text "${label}" on route ${ref.getCurrentRoute()?.name}`);
       }
-      const min = textOf(all[0]).length;
-      const best = all.filter(n => textOf(n).length === min).pop()!; // last = top of the stack
+      const min = nameOf(all[0]).length;
+      const best = all.filter(n => nameOf(n).length === min).pop()!; // last = top of the stack
       if (best.props.disabled) {
         throw new Error(`"${label}" is disabled on route ${ref.getCurrentRoute()?.name}`);
       }

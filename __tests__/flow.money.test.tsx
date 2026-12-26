@@ -92,15 +92,26 @@ describe('payout papers (47 to 57)', () => {
     expect(app.see('Sunita must sign')).toBe(true);
     await app.press('Resend link');
     expect(app.see('the link was sent less than a minute ago')).toBe(true);
-    await app.press('Refresh');
+    // "Open on this phone" shows the signing page inside the app; closing it asks the server for the news (54), like Refresh.
+    const page = () => app.tree.root.findAll(n => (n.type as unknown) === 'WebView');
+    expect(page()).toHaveLength(0);
+    await app.press('Open on this phone');
+    expect(page()[0].props.source).toEqual({ uri: 'https://sign.test/1' });
+    expect(page()[0].props.sharedCookiesEnabled).toBe(true);
+    const asked = fake.calls.length;
+    await ReactTestRenderer.act(async () => { app.tree.root.findAll(n => n.props.accessibilityLabel === 'Close this page' && typeof n.props.onPress === 'function')[0].props.onPress(); await settle(); });
+    expect(page()).toHaveLength(0);
+    expect(fake.calls.length).toBeGreaterThan(asked);
     expect(app.see('Everyone has signed the agreement')).toBe(true);
-    await app.back();
+    // A finished paper has a way on: back to the checklist, which has the next task.
+    await app.press('Continue with the payout papers');
+    app.expectRoute(R.PRE_DISBURSEMENT);
 
     // 49, 52
     await app.press('Autopay');
     expect(sent('PUT', /repayment-mode$/)[0].body).toEqual({ mode: 'AUTOPAY' });
     // 56, 57: the leader must be there, the text read out, then signed.
-    await app.press('Sign the center declaration');
+    await app.press('Sign the declaration');
     app.expectRoute(R.CENTRE_DECLARATION);
     await stuck(app, 'Save the declaration');
     await app.press('I read the points out to the members');
@@ -117,8 +128,14 @@ describe('payout papers (47 to 57)', () => {
     expect(sent('POST', /\/mandate$/)[0].body).toEqual({ mandateType: 'UPI_AUTOPAY', vpa: 'sunita@oksbi' });
     await app.press('Refresh');
     expect(app.see('Autopay is approved')).toBe(true);
-    await app.back();
+    expect(app.see('Nothing more for you here · operations pays out next')).toBe(true);
+    await app.press('Back to the payout papers');
+    app.expectRoute(R.PRE_DISBURSEMENT);
     expect(app.see('All papers are done: Operations pays the loan')).toBe(true);
+    // Nothing left for the officer: the main button leads to the next stage's list, with Refresh beside it.
+    expect(app.see('Refresh')).toBe(true);
+    await app.press('See the disburse status');
+    app.expectRoute(R.PAYOUTS);
     await app.unmount();
   }, 30000); // the whole of stage 8 in one walk
 
@@ -185,6 +202,9 @@ describe('payout papers (47 to 57)', () => {
     await app.back();
     await app.press('Completed');
     expect(app.see('UTR MOCK952208755923')).toBe(true);
+    // Next step: nothing of the officer's is waiting here, so the footer leads to collections.
+    await app.press('Go to collections');
+    app.expectRoute('Collect');
     await app.unmount();
   });
 });
@@ -211,6 +231,7 @@ describe('collection (59 to 63)', () => {
 
   test('cash must match the notes, and at most `most`; the receipt shows and the screen takes the loan of the answer', async () => {
     const app = await openSheet();
+    expect(sent('GET', /\/mobile\/cash$/)).toHaveLength(0); // no cash receipt waits yet: the cash is not asked for
     await stuck(app, 'Save ₹364');
     expect(app.see('Count the notes to match the amount')).toBe(true);
     await act(() => app.tree.root.findAll(n => n.props.title === 'Amount received' && n.props.onChangeText).pop()!.props.onChangeText('547'));
@@ -224,7 +245,25 @@ describe('collection (59 to 63)', () => {
     expect(app.see('RCT-00000203')).toBe(true);
     expect(app.see('Nothing due today')).toBe(true);
     expect(sent('GET', /\/loans\/8$/)).toHaveLength(reads); // not read again
+    // Received and waiting for the branch, nothing due: no button to take the same money again.
+    expect(app.see('Collect payment')).toBe(false);
+    expect(app.see('Collect in advance')).toBe(false);
+    // The cash is still in hand: the next step is the deposit, with who takes it at the branch (64).
+    expect(app.text()).toMatch(/Next: deposit ₹[\d,.]+ cash/);
+    expect(app.text()).toMatch(/Hand it to .*Rajesh Tiwari · Branch Manager/);
+    expect(app.see('Deposit cash')).toBe(true);
     expect(await loadPending(pendingPaymentKey(fake.USER.id, LOAN))).toBeNull();
+    await app.unmount();
+  });
+
+  test('the cash could not be read after a cash payment: no deposit step from an old amount', async () => {
+    const app = await openSheet({ setup: () => fake.api().failNext.set('GET /mobile/cash', 'network') });
+    await count(app, { '100': '3', coins: '64' });
+    await app.press('Save ₹364');
+    expect(app.see('Nothing due today')).toBe(true);
+    expect(sent('GET', /\/mobile\/cash$/)).toHaveLength(1);
+    expect(app.text()).not.toMatch(/Next: deposit/);
+    expect(app.see('Deposit cash')).toBe(false);
     await app.unmount();
   });
 

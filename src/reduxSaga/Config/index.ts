@@ -34,6 +34,15 @@ export const ENDPOINTS = {
   ME: '/mobile/me',
   LOGOUT: '/mobile/auth/logout',
   PUSH_TOKEN: '/mobile/auth/push-token',
+  // This phone's registration (79 to 83) and a forgotten password (84 to 86)
+  REGISTER_START: '/mobile/auth/register/start',
+  REGISTER_OTP: '/mobile/auth/register/otp',
+  REGISTER: '/mobile/auth/register',
+  REGISTER_STATUS: '/mobile/auth/register/status',
+  DEVICE_CHANGE: '/mobile/auth/device-change',
+  FORGOT_START: '/mobile/auth/forgot-password/start',
+  FORGOT_OTP: '/mobile/auth/forgot-password/otp',
+  FORGOT: '/mobile/auth/forgot-password',
   // Master data (3, 4, 6)
   LOOKUPS: '/mobile/lookups',
   PINCODE: (code: string) => `/mobile/pincodes/${encodeURIComponent(code)}`,
@@ -111,6 +120,8 @@ export const ENDPOINTS = {
   // Overdue follow-up (73), Home (74) and repeat loan (75, 76)
   LOAN_FOLLOWUPS: (loanId: number) => `/mobile/loans/${loanId}/followups`,
   HOME: '/mobile/home',
+  NOTIFICATIONS: '/mobile/notifications',
+  NOTIFICATIONS_READ: '/mobile/notifications/read',
   LOAN_REPEAT: (loanId: number) => `/mobile/loans/${loanId}/repeat`,
 } as const;
 

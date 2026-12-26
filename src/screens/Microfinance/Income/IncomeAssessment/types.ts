@@ -1,9 +1,10 @@
 import type { IconName } from '../../../../components';
 import type { Person } from '../../mock';
 
-export type Category = 'agriculture' | 'manufacturing' | 'trading' | 'service';
+export type Category = 'agriculture' | 'manufacturing' | 'trading' | 'service' | 'salary';
 export type Scenario = 'eligible' | 'incomeOverCap' | 'obligationOverCap';
-export type Section = 'activity' | 'expenses' | 'household' | 'result';
+/** Income (her earnings, other earners, other income) -> co-applicant -> expenses (business and home) -> result. */
+export type Section = 'activity' | 'coApplicant' | 'expenses' | 'result';
 
 /** Raw digits as typed ("18000", "0.5"); amounts are formatted only for display. */
 export type Values = Record<string, string>;
@@ -17,6 +18,9 @@ export interface Details {
   workers: string;
   /** Months a year the activity runs; '' = 12. */
   months: string;
+  /** Salary only. */
+  employer: string;
+  job: string;
 }
 export type DetailKey = keyof Details;
 
@@ -28,6 +32,20 @@ export interface Activity {
   values: Values;
 }
 export type Draft = Pick<Activity, 'details' | 'values'>;
+
+/** Another earner at home, or the co-applicant, as typed. */
+export interface Earner {
+  id: number;
+  name: string;
+  /** lookups.income.relations code. */
+  relation: string;
+  /** Asked for a son or daughter only. */
+  unmarried: '' | 'yes' | 'no';
+  incomeType: '' | 'SALARY' | 'BUSINESS';
+  /** lookups.occupation code. */
+  occupation: string;
+  monthlyIncome: string;
+}
 
 export interface LineDef {
   key: string;
@@ -65,6 +83,8 @@ export interface BureauRow {
 export interface ScenarioSeed {
   person: Person;
   activities: Activity[];
+  members: Earner[];
+  coApplicant: Earner;
   otherIncome: Values;
   household: Values;
   bureau: BureauRow[];
@@ -73,6 +93,10 @@ export interface ScenarioSeed {
 
 export interface AssessmentInput {
   activities: Activity[];
+  members: Earner[];
+  coApplicant: Earner;
+  /** lookups.income.relations: which relations count. Without it: husband or wife, son, daughter. */
+  relations?: { code: string; counted?: boolean }[];
   otherIncome: Values;
   household: Values;
   bureau: BureauRow[];
@@ -83,6 +107,7 @@ export interface AssessmentInput {
 
 export interface Assessment {
   netBusiness: number;
+  coApplicantIncome: number;
   otherIncome: number;
   householdIncome: number;
   householdExpenses: number;

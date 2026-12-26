@@ -21,6 +21,8 @@ const money = (app: App, key: string, value: string) =>
   act(() => app.tree.root.findAll(n => n.props.line?.key === key && typeof n.props.onChange === 'function').pop()!.props.onChange(key, value));
 const pickDate = (app: App, value: string) => act(() => app.tree.root.findAllByType(AppDatePicker).pop()!.props.onChange(value));
 const typeOtp = (app: App, value: string) => act(() => hosts(app, p => p.textContentType === 'oneTimeCode').pop()!.props.onChangeText(value));
+/** The first customer of a fresh fake server. */
+const ID = 1649;
 const lastCall = (method: string, path: RegExp) => [...fake.calls].reverse().find(c => c.method === method && path.test(c.path));
 
 describe('stage 2 · income assessment (17, 18)', () => {
@@ -33,14 +35,14 @@ describe('stage 2 · income assessment (17, 18)', () => {
     const app = await launch(R.CREDIT_CHECK);
     await app.press('Continue', { exact: true });
     app.expectRoute(R.INCOME_ASSESSMENT);
-    await app.press('Next: Expenses');
+    await app.press('Next: Co-applicant');
     expect(app.see('Choose the activity type for Agriculture.')).toBe(true);
     await choose(app, 'Activity type', 'DAIRY');
-    await app.press('Next: Expenses');
+    await app.press('Next: Co-applicant');
     expect(app.see('Enter the income for Dairy.')).toBe(true);
     await money(app, 'milk', '20000');
+    await app.press('Next: Co-applicant');
     await app.press('Next: Expenses');
-    await app.press('Next: Household');
     await money(app, 'FOOD', '5000');
     await app.press('Check eligibility');
     expect(lastCall('PUT', /\/income$/)!.body).toEqual({
@@ -55,15 +57,15 @@ describe('stage 2 · income assessment (17, 18)', () => {
     expect(app.see('Seasonality')).toBe(false);
     await choose(app, 'Activity type', 'DAIRY');
     await money(app, 'milk', '20000');
-    await app.press('Next: Expenses');
+    await app.press('Next: Co-applicant');
     expect(app.see('Fill workers for Dairy.')).toBe(true);
     await app.unmount();
   });
 
   test('the form saves lookup codes, the server result decides, and Continue opens the loan application', async () => {
     const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'eligible' });
+    await app.press('Next: Co-applicant');
     await app.press('Next: Expenses');
-    await app.press('Next: Household');
     await app.press('Check eligibility');
 
     const body = lastCall('PUT', /\/income$/)!.body;
@@ -72,7 +74,9 @@ describe('stage 2 · income assessment (17, 18)', () => {
       expect.arrayContaining([{ item: 'KHARIF_SALE', amount: 18000, period: 'SEASON', timesPerYear: 1 }, { item: 'MILK_LIVESTOCK', amount: 6000, period: 'MONTH' }]),
     );
     expect(body.householdExpenses).toEqual(expect.objectContaining({ FOOD: 5000, EDUCATION: 1500 }));
-    expect(body.otherIncome).toEqual({ SPOUSE_EARNINGS: 9000, PENSION_SCHEMES: 1000 });
+    // The husband is the co-applicant now (25 Dec 2026), not a line of other income.
+    expect(body.otherIncome).toEqual({ PENSION_SCHEMES: 1000 });
+    expect(body.coApplicant).toEqual({ name: 'Husband', relation: 'SPOUSE', incomeType: 'BUSINESS', occupation: 'FARMING', monthlyIncome: 9000 });
 
     expect(app.see('Eligible · assessment saved')).toBe(true);
     expect(app.see('₹37,000')).toBe(true); // the server's eligible amount
@@ -83,22 +87,96 @@ describe('stage 2 · income assessment (17, 18)', () => {
 
   test('a refusal still saves (200): the card names the rule and the only way on is Re-check', async () => {
     const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'incomeOverCap' });
+    await app.press('Next: Co-applicant');
     await app.press('Next: Expenses');
-    await app.press('Next: Household');
     await app.press('Check eligibility');
     expect(fake.api().customers.values().next().value!.income.result.eligible).toBe(false);
     expect(app.see('Cannot be a microfinance loan')).toBe(true);
     expect(app.see('Assessment saved · not eligible')).toBe(true);
     expect(app.see('Continue to loan application')).toBe(false);
     await app.press('Re-check entries');
-    expect(app.see('Next: Expenses')).toBe(true);
+    expect(app.see('Next: Co-applicant')).toBe(true);
+    await app.unmount();
+  });
+
+  test('4 steps (25 Dec 2026): a salary, a married son and the co-applicant go in one save; "Recorded only" is shown; no Spouse earnings line', async () => {
+    const app = await launch(R.INCOME_ASSESSMENT);
+    expect(['Income', 'Co-applicant', 'Expenses', 'Result'].every(part => app.see(part))).toBe(true);
+    expect(app.see('SPOUSE_EARNINGS')).toBe(false); // the fake lookups label a code with itself
+    expect(app.see('PENSION_SCHEMES')).toBe(true);
+
+    await app.press('Salary', { exact: true });
+    expect(app.see('Activity type')).toBe(false);
+    await app.press('Next: Co-applicant');
+    expect(app.see('Enter the employer for the salary.')).toBe(true);
+    await app.type('Where she works', 'Rampur School');
+    await app.type('For example Cook', 'Cook');
+    await money(app, 'salary', '6000');
+
+    await app.press('Add an earner at home');
+    await app.type('Full name', 'Amit Yadav');
+    await choose(app, 'Relation to her', 'SON');
+    await choose(app, 'Work', 'DAILY_WAGE');
+    await app.type('₹ a month', '4000');
+    await app.press('Business', { exact: true });
+    await app.press('Next: Co-applicant');
+    expect(app.see('Earner 1: Say if married or unmarried')).toBe(true); // a son: asked before going on
+    await app.press('Married', { exact: true });
+    expect(app.see('Recorded only')).toBe(true);
+    await app.press('Unmarried', { exact: true });
+    expect(app.see('Counts for the loan')).toBe(true);
+    await app.press('Married', { exact: true });
+
+    await app.press('Next: Co-applicant');
+    expect(app.see('What does the co-applicant earn?')).toBe(true);
+    await app.type('Full name', 'Ramesh Yadav');
+    await app.press('Next: Expenses');
+    expect(app.see('Co-applicant: Choose the relation')).toBe(true); // started, so it must be complete
+    await choose(app, 'Relation to her', 'SPOUSE');
+    await choose(app, 'Work', 'FARMING');
+    await app.type('₹ a month', '8000');
+    await app.press('Business', { exact: true });
+    await app.press('Next: Expenses');
+    expect(app.see('Household expenses')).toBe(true); // business and home costs are one step; a salary has no costs
+    expect(app.see('Cook expenses')).toBe(false);
+    expect(fake.calls.some(c => c.method === 'PUT')).toBe(false); // nothing is saved before the end of step 3
+    await money(app, 'FOOD', '4000');
+    await app.press('Check eligibility');
+
+    expect(lastCall('PUT', /\/income$/)!.body).toEqual({
+      activities: [{ category: 'Salary', employerName: 'Rampur School', jobTitle: 'Cook', lines: [{ item: 'SALARY', amount: 6000 }] }],
+      members: [{ name: 'Amit Yadav', relation: 'SON', unmarried: false, incomeType: 'BUSINESS', occupation: 'DAILY_WAGE', monthlyIncome: 4000 }],
+      coApplicant: { name: 'Ramesh Yadav', relation: 'SPOUSE', incomeType: 'BUSINESS', occupation: 'FARMING', monthlyIncome: 8000 },
+      otherIncome: {}, householdExpenses: { FOOD: 4000 }, declaredOtherEmi: 0,
+    });
+    // The married son's 4,000 is saved but not counted: 6,000 + 8,000.
+    const saved = fake.api().customers.values().next().value!.income;
+    expect(saved.result).toEqual(expect.objectContaining({ householdIncomeMonthly: 14000, coApplicantIncome: 8000 }));
+    expect(saved.members[0].counted).toBe(false);
+    expect(app.see('+ Co-applicant income')).toBe(true);
+    expect(app.see('Monthly Income Eligibility')).toBe(true);
+    await app.unmount();
+  });
+
+  test.each([
+    ['members.0.unmarried', 'Tell us how she earns'],
+    ['coApplicant.name', 'What does the co-applicant earn?'],
+    ['householdExpenses.FOOD', 'What do the business and the household spend?'],
+  ])('a server error on %s opens its step with the message', async (field, title) => {
+    const app = await launch(R.INCOME_ASSESSMENT, { scenario: 'eligible' }, {
+      setup: () => fake.api().failNext.set(`PUT /mobile/customers/${ID}/income`, [400, { error: 'Not right', code: 'VALIDATION', fields: { [field]: 'Not right' } }]),
+    });
+    await app.press('Next: Co-applicant');
+    await app.press('Next: Expenses');
+    await app.press('Check eligibility');
+    expect(app.see(title)).toBe(true);
+    expect(app.see('Not right')).toBe(true);
     await app.unmount();
   });
 
   test('a saved assessment pre-fills the form and opening without a passed credit check shows the server error', async () => {
     const saved = await launch(R.INCOME_ASSESSMENT, undefined, { stage: 'income' });
-    await saved.press('Next: Expenses');
-    expect(hosts(saved, p => typeof p.onChangeText === 'function' && p.value === '10,000')).toHaveLength(1); // spouse earnings from the saved assessment
+    expect(hosts(saved, p => typeof p.onChangeText === 'function' && p.value === '10,000')).toHaveLength(1); // spouse earnings saved before 25 Dec 2026: still shown, on step 1
     await saved.unmount();
 
     const early = await launch(R.INCOME_ASSESSMENT, undefined, { stage: 'kyc' });
@@ -113,19 +191,22 @@ describe('stage 3 · loan application (19, 20)', () => {
     const app = await launch(R.LOAN_APPLICATION);
     expect(lastCall('GET', /\/application$/)).toBeTruthy();
     expect(app.see('Income Generation')).toBe(true);
+    expect(['Scheme & use', 'People', 'Documents'].every(step => app.see(step))).toBe(true);
     await app.press('Emergency'); // no loan-use block for this scheme
+    expect(app.see('Emergency needs no loan-use details.')).toBe(true);
+    await stuck(app, 'Next: People'); // no tenure is chosen for the agent
+    expect(app.see('Choose the tenure')).toBe(true);
+    await app.press('12 mo');
     await app.press('Next: People');
-    await stuck(app, 'Next: Loan use');
+    await stuck(app, 'Next: Documents');
     expect(app.see('Still needed: Co-applicant name, Co-applicant date of birth')).toBe(true);
     await app.type('Co-applicant name', 'Ramesh Yadav');
     await pickDate(app, '01/01/1985');
-    await app.press('Next: Loan use');
-    expect(app.see('Emergency needs no loan-use details.')).toBe(true);
-    await app.press('Next: Review');
+    await app.press('Next: Documents');
     await app.press('Save & see the instalment');
 
     const body = lastCall('PUT', /\/application$/)!.body;
-    expect(body).toEqual(expect.objectContaining({ productId: 3, amount: 10000, frequency: 'MONTHLY', coApplicant: expect.objectContaining({ name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985' }) }));
+    expect(body).toEqual(expect.objectContaining({ productId: 3, amount: 10000, tenureMonths: 12, frequency: 'MONTHLY', insuranceCover: 'SINGLE', coApplicant: expect.objectContaining({ name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985' }) }));
     expect(body.utilisation).toBeUndefined();
     expect(app.see('She gets in hand')).toBe(true);
     expect(app.see('APR')).toBe(true);
@@ -140,7 +221,7 @@ describe('stage 3 · loan application (19, 20)', () => {
       stage: 'applied',
       setup: () => fake.api().failNext.set('PUT /mobile/customers/1649/application', [400, { error: 'Choose a longer tenure', code: 'VALIDATION', fields: { tenureMonths: 'Choose a longer tenure' } }]),
     });
-    for (const part of ['People', 'Loan use', 'Review']) await app.press(`Next: ${part}`);
+    for (const part of ['People', 'Documents']) await app.press(`Next: ${part}`);
     await app.press('Save & see the instalment');
     app.expectRoute(R.LOAN_APPLICATION);
     expect(app.see('Choose the scheme and amount')).toBe(true); // back on part 1
@@ -153,7 +234,7 @@ describe('stage 3 · loan application (19, 20)', () => {
       stage: 'applied',
       setup: () => fake.api().failNext.set('PUT /mobile/customers/1649/application', [400, { error: 'The co-applicant is on the negative list', code: 'LEAD_BLOCKED' }]),
     });
-    for (const part of ['People', 'Loan use', 'Review']) await app.press(`Next: ${part}`);
+    for (const part of ['People', 'Documents']) await app.press(`Next: ${part}`);
     await app.press('Save & see the instalment');
     app.expectRoute(R.LOAN_APPLICATION);
     expect(app.see('Not saved')).toBe(true);
@@ -176,12 +257,39 @@ describe('stage 3 · loan application (19, 20)', () => {
     await act(() => store.dispatch(loanRequests.fetchApplication()));
     expect(app.see('Supplier name is now required')).toBe(true);
     await app.press('Next: People');
-    await app.press('Next: Loan use');
+    await app.press('Next: Documents');
     expect(app.see('1 of 2 uploaded')).toBe(true);
     await app.press('Upload');
     await app.press('Take a photo');
     expect(lastCall('POST', /\/documents\/HOUSE_PHOTO$/)).toBeTruthy();
     expect(app.see('2 of 2 uploaded')).toBe(true);
+    await app.unmount();
+  });
+
+  test('25 Dec 2026: only the last 4 digits of the Aadhaar are typed, its two photos sit under the person, insurance is No or Single', async () => {
+    const app = await launch(R.LOAN_APPLICATION, undefined, { setup: () => { fake.api().schemes[1].fields = { ...fake.api().schemes[1].fields, 'coApplicant.aadhaar': 'required' }; } });
+    await app.press('Emergency');
+    await app.press('12 mo');
+    expect(app.see('Single · ₹150')).toBe(true); // 1.5 % of ₹10,000, from the scheme's insuranceCovers
+    expect(app.see('Double')).toBe(false); // the panel has no price for both
+    await app.press('No', { exact: true });
+    await app.press('Next: People');
+    await app.type('Co-applicant name', 'Ramesh Yadav');
+    await pickDate(app, '01/01/1985');
+    await stuck(app, 'Next: Documents');
+    expect(app.see('Still needed: Co-applicant Aadhaar (last 4 digits)')).toBe(true);
+    await app.type('Last 4 digits only', '67');
+    await stuck(app, 'Next: Documents');
+    await app.type('Last 4 digits only', '6789');
+    expect(app.see('Co-applicant Aadhaar (front)')).toBe(true);
+    expect(app.see('cover the first 8 digits')).toBe(true);
+    expect(app.see('Nominee Aadhaar (front)')).toBe(false); // she is the nominee too
+    await app.press('Next: Documents');
+    await app.press('Save & see the instalment');
+    const body = lastCall('PUT', /\/application$/)!.body;
+    expect(body).toEqual(expect.objectContaining({ insuranceCover: 'NONE', coApplicant: expect.objectContaining({ aadhaarLast4: '6789' }), nominee: { sameAsCoApplicant: true } }));
+    expect(body).not.toHaveProperty('insurance');
+    expect(JSON.stringify(body)).not.toMatch(/\d{12}/); // never a whole Aadhaar number
     await app.unmount();
   });
 
@@ -280,6 +388,9 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     app.expectRoute(R.KFS);
     expect(app.see('Key Fact Statement')).toBe(true); // the server's own rows (kfsText)
     expect(app.see('Loan amount₹30,000.00')).toBe(true);
+    // English too: no consents until the officer ticks that he read it out.
+    await stuck(app, 'Next: Consents');
+    await app.press('I read the KFS out to the customer');
     await app.press('Next: Consents');
     await stuck(app, 'Send OTP');
     for (const c of fake.LOAN_CONSENTS) await app.press(c.title);
@@ -335,6 +446,7 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     await early.unmount();
 
     const app = await launch(R.KFS);
+    await app.press('I read the KFS out to the customer');
     await app.press('Next: Consents');
     for (const c of fake.LOAN_CONSENTS) await app.press(c.title);
     await app.press('Send OTP');
@@ -371,6 +483,7 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
 
   test('another language is another KFS: ticks, OTP and signatures start over, and 37 / 38 carry that language', async () => {
     const app = await launch(R.KFS);
+    await app.press('I read the KFS out to the customer');
     await app.press('Next: Consents');
     await app.press(fake.LOAN_CONSENTS[0].title);
     expect(app.see('1 of 3 agreed')).toBe(true);
@@ -398,6 +511,7 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     app.expectRoute(R.KFS);
     expect(app.see('Sent back by credit')).toBe(true);
     await app.type('Credit reads this', 'New photo of the quotation');
+    await app.press('I read the KFS out to the customer');
     await readyToConfirm(app);
     await app.press('Confirm & send');
     expect(lastCall('POST', /\/confirmation$/)!.body.fixNote).toBe('New photo of the quotation');
@@ -418,6 +532,7 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     await app.press('Customer accepts the revised KFS');
     app.expectRoute(R.KFS);
     expect(app.see('Credit approved other terms')).toBe(true);
+    await app.press('I read the KFS out to the customer');
     await readyToConfirm(app);
     await app.press('Confirm & send');
     await app.wait(0);

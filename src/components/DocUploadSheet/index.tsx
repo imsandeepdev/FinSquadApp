@@ -32,6 +32,13 @@ const PICKER_OPTIONS = {
   maxHeight: 1280,
 };
 
+/**
+ * TEMP, REMOVE BEFORE RELEASE (added 26 Dec 2026 for testing): a geo-tagged photo must be taken live, but the simulator has no
+ * camera, so a debug build also offers the gallery for it. Never true in a release build or under jest. To remove: delete this
+ * constant and the row that uses it below.
+ */
+const GALLERY_FOR_TESTING = __DEV__ && typeof jest === 'undefined';
+
 // The native module is missing until the app is rebuilt after installing the dependency: calling it throws.
 const NATIVE_MODULE_MISSING_MSG = "Upload isn't wired into this build yet. Rebuild the app (pod install, then a full native build).";
 
@@ -90,6 +97,9 @@ const DocUploadSheet: React.FC<Props> = ({ visible, onClose, docName, onPicked, 
         {cameraOnly ? null : (
           <ListRow divider icon="image" title="Choose from gallery" subtitle="Pick a clear photo from this phone" onPress={() => pick('gallery')} />
         )}
+        {cameraOnly && GALLERY_FOR_TESTING ? (
+          <ListRow divider icon="image" tone="warning" title="Choose from gallery (testing only)" subtitle="Debug builds only · remove before release" onPress={() => pick('gallery')} />
+        ) : null}
         {pdf && !cameraOnly ? <ListRow divider icon="file" title="Choose a PDF" subtitle="A PDF file saved on this phone" onPress={() => pick('pdf')} /> : null}
         {onRemove ? (
           <ListRow

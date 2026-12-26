@@ -109,6 +109,12 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
     dispatch(collectRequests.fetchLoan(loanId));
   }, [dispatch, loanId]);
   useFocusEffect(load);
+  // A cash receipt the branch has not checked yet: it is checked only after the cash is deposited and counted (65).
+  const cashWaits = !!loan?.receipts.some(r => r.mode === 'CASH' && r.status !== 'Reversed' && r.approval?.status === 'PENDING');
+  // Only then: cash in hand and who takes it at the branch (64), the step after a cash payment.
+  useEffect(() => {
+    if (cashWaits) dispatch(collectRequests.fetchCash());
+  }, [cashWaits, dispatch]);
 
   // From the Overdue list: Call (after the dialer) or Record opens the sheet once the loan is here.
   const ready = !!loan;
@@ -173,14 +179,21 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
 
   // Nothing more may be taken and nothing blocks it: the next instalment is already paid.
   const paidAhead = !loan.blocked && loan.most <= 0;
-  const canCollect = loan.canCollect && loan.most > 0 && !pending;
+  // Nothing is due and the last payment still waits for the branch: no Collect button, or the officer takes the same money twice.
+  const justReceived = loan.dueNow <= 0 && (loan.pendingAmount ?? 0) > 0;
+  const canCollect = loan.canCollect && loan.most > 0 && !pending && !justReceived;
   // Pay off sits under Collect, lighter (the ActionBar's side link); alone it is the main button.
   const actions: ActionBarAction[] = [
     ...(loan.canPayOff && !pending ? [{ label: 'Pay off loan', icon: 'checkCircle' as const, loading: call('fetchPayoff').loading, onPress: askPayoff }] : []),
-    ...(canCollect ? [{ label: 'Collect payment', icon: 'wallet' as const, onPress: () => setCollecting(true) }] : []),
+    ...(canCollect ? [{ label: loan.dueNow > 0 ? 'Collect payment' : 'Collect in advance', icon: 'wallet' as const, onPress: () => setCollecting(true) }] : []),
     ...(loan.canRepeat ? [{ label: 'Repeat loan', icon: 'repeat' as const, onPress: () => navigation.navigate(MFI_ROUTES.REPEAT_LOAN, { loanId }) }] : []),
   ];
   const pendingMoney = loan.pendingAmount ?? 0;
+  // A cash amount that could not be read again just now may be an old one: no deposit step from it.
+  const cash = call('fetchCash').error ? null : collect.cash;
+  const toDeposit = cashWaits && cash && cash.cashInHand > 0 ? cash : null;
+  const openCash = () => navigation.navigate(MFI_ROUTES.CASH);
+  if (toDeposit) actions.push({ label: 'Deposit cash', icon: 'banknote', onPress: openCash });
   // A call or visit without an answer is settled the same day, also once nothing is due (it would come back weeks later, locked).
   const followPending = !!collect.pendingFollowup;
   const canRecord = !!loan.canFollowUp || followPending;
@@ -224,6 +237,17 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
       ) : (
         <NextStepCard state="done" title="Nothing due today" description={loan.next ? `Next ${formatMoney(loan.next.amount)} on ${fromApiDate(loan.next.date)}` : undefined} />
       )}
+      {toDeposit ? (
+        <Callout
+          tone="warning"
+          icon="banknote"
+          title={`Next: deposit ${formatMoney(toDeposit.cashInHand)} cash`}
+          description={`${toDeposit.cashiers.length ? `Hand it to ${toDeposit.cashiers.map(c => [c.name, c.role].filter(Boolean).join(' · ')).join(', ')}, or deposit it in the bank` : 'Deposit it in the bank: nobody at your branch takes cash in the app now'}. The branch approves cash payments only after it has counted the cash.`}
+          action={{ label: 'Deposit cash', onPress: openCash }}
+        />
+      ) : cashWaits && cash && cash.waiting > 0 ? (
+        <Callout tone="info" icon="clock" title={`${formatMoney(cash.waiting)} cash deposited`} description="The branch counts it, then checks and approves the cash payments." />
+      ) : null}
       {autopayFailed ? (
         <Callout
           tone="danger"

@@ -74,7 +74,7 @@ try {
 
   await step('stage 2 · loan application (4 parts)', async () => {
     await tap('Fill loan application');
-    for (const part of ['People', 'Loan use', 'Review']) await tap(`Next: ${part}`);
+    for (const part of ['People', 'Documents']) await tap(`Next: ${part}`);
     await tap('Save & continue');
     await see('Assess income');
   });
@@ -95,10 +95,11 @@ try {
 
   await step('stage 5-7 · income, KFS (OTP + two signatures), status', async () => {
     await tap('Assess income');
+    await tap('Next: Co-applicant');
     await tap('Next: Expenses');
-    await tap('Next: Household');
     await tap('See result');
     await tap('Save assessment');
+    await tap('I read the KFS out to the customer');
     await tap('Next: Consents');
     await tap('I accept joint liability');
     await tap('Send OTP');

@@ -33,7 +33,36 @@ export interface HomeActivity {
   groupId?: number | null;
 }
 
+export type NotificationKind = 'CREDIT' | 'PAYOUT' | 'PAYMENT' | 'PAPERS' | 'CASH' | 'GROUP';
+
+/** One line of 77: what someone else did with this officer's customer, group or cash. */
+export interface AgentNotification {
+  id: number;
+  at: string;
+  /** For the icon. */
+  kind: NotificationKind | (string & {});
+  tone: 'success' | 'info' | 'warning' | 'danger';
+  title: string;
+  name: string | null;
+  detail: string | null;
+  read: boolean;
+  /** The screen a tap opens, with the id it needs. */
+  opens?: 'APPLICATION' | 'CUSTOMER' | 'LOAN' | 'GROUP' | 'CASH' | (string & {}) | null;
+  customerId?: number | null;
+  loanId?: number | null;
+  groupId?: number | null;
+}
+
+/** 77: the last `days` days, newest first. */
+export interface NotificationList {
+  unread: number;
+  days: number;
+  items: AgentNotification[];
+}
+
 export interface HomeData {
+  /** The bell's count; nothing is drawn at 0. */
+  notifications?: { unread: number };
   today: string;
   updatedAt: string;
   counts: { kycPending: number; grtToday: number; withCredit: number; payoutsPending: number; sentBack: number };

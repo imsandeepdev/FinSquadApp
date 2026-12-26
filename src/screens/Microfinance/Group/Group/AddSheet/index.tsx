@@ -19,15 +19,18 @@ interface Props {
   onAdded: (customerIds: number[]) => void;
   /** Her file is not ready for a group: open it. */
   onOpenCustomer: (customerId: number) => void;
+  /** She is not a customer yet: start her onboarding. */
+  onNewCustomer: () => void;
 }
 
+/** Until the list (31) brings the branch's own distance. */
 const FAR_M = 1000;
 
 /**
  * Add members: the server's list of who can join and why the others cannot. One row ticked greys the ones who cannot join together
  * with her (same household, close relative). All ticked customers go in one call: all join, or none.
  */
-const AddSheet: React.FC<Props> = ({ visible, group, onClose, onAdded, onOpenCustomer }) => {
+const AddSheet: React.FC<Props> = ({ visible, group, onClose, onAdded, onOpenCustomer, onNewCustomer }) => {
   const { theme: { themeColor } } = useTheme();
   const toast = useToast();
   const { dispatch, file, group: state, call } = useGroupApi();
@@ -130,10 +133,10 @@ const AddSheet: React.FC<Props> = ({ visible, group, onClose, onAdded, onOpenCus
               {why || problem ? <AppText variant="xs" tone="danger" bold>{problem ?? why}</AppText> : null}
               <View style={styles.chips}>
                 <StatusChip size="sm" label={c.verified ? 'Verified' : 'KYC pending'} tone={c.verified ? 'success' : 'warning'} icon={c.verified ? 'shieldCheck' : 'clock'} />
-                {c.distanceM != null && c.distanceM > FAR_M ? (
+                {c.distanceM != null && c.distanceM > (list?.maxDistanceM ?? FAR_M) ? (
                   <StatusChip size="sm" keepCase label={`${(c.distanceM / 1000).toFixed(1)} km from the center`} tone="warning" icon="mapPin" />
                 ) : null}
-                {c.code === 'MEMBER_NOT_READY' ? <AppButton size="sm" variant="tonal" title="Open her file" onPress={() => onOpenCustomer(c.customerId)} /> : null}
+                {c.code === 'MEMBER_NOT_READY' || c.code === 'SAME_HOUSEHOLD' ? <AppButton size="sm" variant="tonal" title="Open her file" onPress={() => onOpenCustomer(c.customerId)} /> : null}
               </View>
             </View>
           </View>
@@ -143,6 +146,15 @@ const AddSheet: React.FC<Props> = ({ visible, group, onClose, onAdded, onOpenCus
         <AppText variant="sm" tone="muted">{items.length ? 'No match.' : 'No customers yet: fill their loan application first.'}</AppText>
       ) : null}
       {list?.more ? <AppText variant="xs" tone="muted">Only the first 200 customers are shown.</AppText> : null}
+      {list ? (
+        <Callout
+          tone="neutral"
+          icon="userPlus"
+          title="Not in this list?"
+          description="Only your customers with a saved loan application show here. Onboard her first, then add her to this group."
+          action={{ label: 'Onboard a new customer', onPress: onNewCustomer }}
+        />
+      ) : null}
     </BottomSheet>
   );
 };

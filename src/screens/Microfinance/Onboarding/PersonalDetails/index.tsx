@@ -11,7 +11,7 @@ import { useAppSelector } from '../../../../reduxSaga/Store';
 import { GENDERS, MOBILE_RE, NAME_RE, stepSubtitle } from '../const';
 import FileGate from '../FileGate';
 import SaveError from '../SaveError';
-import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
+import { useOnboarding, useOpenNext, useSaveErrors, useBaseVersion } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
 import { useFormDraft } from '../../useFormDraft';
@@ -25,6 +25,7 @@ import { styles } from './styles';
 const PersonalDetailsScreen = () => {
   const openNext = useOpenNext();
   const { dispatch, file, call } = useOnboarding();
+  useBaseVersion(file, 'personal');
   const lookups = useAppSelector(s => s.master.lookups);
   const saved = file?.personal;
   const rules = fieldRules(file?.fields);
@@ -59,7 +60,7 @@ const PersonalDetailsScreen = () => {
     setEarning(d.earning);
   });
 
-  if (!file) return <FileGate title="Personal & household" />;
+  if (!file) return <FileGate title="Personal details" />;
   const { customer } = file;
 
   // Lists from the lookups (API 3); the built-in lists only until they arrive.
@@ -104,7 +105,7 @@ const PersonalDetailsScreen = () => {
 
   return (
     <ScreenLayout
-      title="Personal & household"
+      title="Personal details"
       subtitle={stepSubtitle(customer.name)}
       footer={
         <ActionBar

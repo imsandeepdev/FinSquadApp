@@ -9,7 +9,7 @@ import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlic
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { TABS } from '../../const';
 import QuickActions from '../Home/QuickActions';
-import { MenuItem, ROLE_VIEWS, SECTIONS, SHORTCUTS, Target } from './const';
+import { MenuItem, ROLE_VIEWS, SHORTCUTS, Target, sections } from './const';
 import PasswordSheet from './PasswordSheet';
 import { getStyles } from './styles';
 
@@ -100,7 +100,7 @@ const MoreScreen = () => {
       }>
       <QuickActions items={SHORTCUTS.map(sc => ({ label: sc.label, icon: sc.icon, tone: sc.tone, onPress: () => open(sc.to) }))} />
 
-      {SECTIONS.map(sec => (
+      {sections(home).map(sec => (
         <View key={sec.title} style={s.section}>
           <Eyebrow>{sec.title}</Eyebrow>
           <ListCard items={rows(sec.items)} />

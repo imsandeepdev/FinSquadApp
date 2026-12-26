@@ -84,11 +84,14 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
     />
   );
 
+  const coApplicantRow = r.coApplicantIncome ? [{ label: '+ Co-applicant income', value: r.coApplicantIncome }] : [];
+
   if (!r.incomeOk) {
     return (
       <>
         {ledger([
           { label: `Net business income · ${businessLabel}`, value: r.netBusiness },
+          ...coApplicantRow,
           { label: '+ Other household income', value: r.otherIncome },
           { label: '= Household income / month', value: r.householdIncome, bold: true },
         ])}
@@ -112,7 +115,7 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
           { label: 'Household income / month', value: r.householdIncome },
           { label: '− Household expenses', value: r.householdExpenses, deduct: true },
           { label: `− Existing EMIs · ${lenders} lender${lenders === 1 ? '' : 's'}${bothPeople ? ', both people' : ''}`, value: r.existingEmi, deduct: true },
-          { label: 'Monthly surplus', value: r.surplus, total: true },
+          { label: 'Monthly Income Eligibility', value: r.surplus, total: true },
         ])}
         <Card>{obligationMeter}</Card>
         <Callout
@@ -151,11 +154,12 @@ const ResultSection: React.FC<Props> = ({ r, bureau, businessLabel, failedRules,
     <>
       {ledger([
         { label: 'Net business income', value: r.netBusiness },
-        { label: '+ Other household income', value: r.otherIncome },
+        ...coApplicantRow,
+          { label: '+ Other household income', value: r.otherIncome },
         { label: '= Household income / month', value: r.householdIncome, bold: true },
         { label: '− Household expenses', value: r.householdExpenses, deduct: true },
         { label: '− Existing EMI', value: r.existingEmi, deduct: true },
-        { label: 'Monthly surplus', value: r.surplus, total: true },
+        { label: 'Monthly Income Eligibility', value: r.surplus, total: true },
       ])}
       <Card style={s.meters}>
         {incomeMeter}

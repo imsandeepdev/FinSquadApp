@@ -78,13 +78,15 @@ export interface KfsText {
   /** A warning to show on top; null when there is none. */
   notice: string | null;
   sections: { title: string; rows: { label: string; value: string; strong: boolean }[] }[];
-  /** columns: no, instalment, principal, interest, balance. */
-  schedule: { title: string; columns: string[] };
+  /** columns: no, instalment, principal, interest, balance; dueColumn: the name of the date column. */
+  schedule: { title: string; columns: string[]; dueColumn?: string };
 }
 
 /** 36. ready is true once the group has passed its GRT and nothing else is open. */
 export interface ConfirmationView {
   customerId: number;
+  /** The day of every instalment, in the order of `kfs.schedule`, "if the money is paid today"; movedFrom = a holiday moved it. */
+  dueDates?: { date: string; movedFrom?: string | null }[];
   application: ApplicationRef;
   ready: boolean;
   /** Set while the customer must accept credit's other terms: show both, take the OTP and signatures again. */

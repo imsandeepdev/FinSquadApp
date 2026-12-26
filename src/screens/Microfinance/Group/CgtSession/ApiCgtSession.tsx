@@ -7,8 +7,9 @@ import {
 } from '../../../../components';
 import { formatDate, parseDate } from '../../../../components/AppDatePicker';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { getLocation } from '../../../../utils/location';
-import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { getLocation, metresApart, placeFlags } from '../../../../utils/location';
+import { fromApiDate, hasCode, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { cgtMode } from '../../../../reduxSaga/Helper/group/groupHelper';
 import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { TIMES } from '../../Center/CenterForm/const';
@@ -19,7 +20,8 @@ import { useGroupApi } from '../../useStageApi';
 
 /** A held session may be written down up to this many days later. */
 const LATE_DAYS = 7;
-const LENGTHS = [45, 60, 75, 90, 120];
+/** Lengths offered for a session written down afterwards: the branch's minimum (29 `cgt.minMinutes`) and longer. */
+const lengthsFrom = (min: number) => [...new Set([min, ...[45, 60, 75, 90, 120].filter(n => n > min)])];
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -59,12 +61,15 @@ const ApiCgtSession = () => {
     return <FileGate title="CGT session" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the group" onRetry={() => dispatch(groupRequests.fetchGroup(groupId))} />;
   }
 
-  const minSeconds = (g.cgt.minMinutes || 45) * 60;
+  const minSeconds = g.cgt.minMinutes * 60;
+  const lengths = lengthsFrom(g.cgt.minMinutes);
+  // The length typed for a held session is never under the branch's minimum.
+  const heldMinutes = Math.max(Number(minutes), g.cgt.minMinutes);
   // The session being saved: the running one, or the one written down afterwards.
   const day = parseDate(date);
   const [hh, mm] = start.split(':').map(Number);
   const from = held ? (day ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm) : null) : startedAt;
-  const to = held ? (from ? new Date(from.getTime() + Number(minutes) * 60000) : null) : new Date();
+  const to = held ? (from ? new Date(from.getTime() + heldMinutes * 60000) : null) : new Date();
   const heldProblem = !from || !to ? 'Choose the day of the session' : to.getTime() > Date.now() ? 'The session must be over already' : undefined;
   const earliest = new Date(startedAt.getFullYear(), startedAt.getMonth(), startedAt.getDate() - LATE_DAYS);
   const short = !held && seconds < minSeconds;
@@ -83,6 +88,17 @@ const ApiCgtSession = () => {
       return;
     }
     setLocating(false);
+    const flags = placeFlags(fix.mocked);
+    // Checked on the phone, while the officer is still in the village (29 `center` and `cgt.maxDistanceM`). A test build's
+    // place is made up, so it is left to the server.
+    const center = g.center;
+    if (!flags.testLocation && g.cgt.maxDistanceM && center?.latitude != null && center.longitude != null) {
+      const away = metresApart(fix, { latitude: center.latitude, longitude: center.longitude });
+      if (away > g.cgt.maxDistanceM) {
+        setError(`You are ${away} m from the center. Save the session within ${g.cgt.maxDistanceM} m of it.`);
+        return;
+      }
+    }
     dispatch(
       groupRequests.recordCgt(
         {
@@ -92,7 +108,7 @@ const ApiCgtSession = () => {
           attendance: g.members.map(m => ({ customerId: m.customerId, present: !absent.includes(m.customerId) })),
           latitude: fix.latitude,
           longitude: fix.longitude,
-          ...(fix.mocked ? { isMockLocation: true } : {}),
+          ...flags,
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
         {
@@ -104,6 +120,13 @@ const ApiCgtSession = () => {
           },
           onError: (e: ApiError) => {
             if (isSessionError(e)) return;
+            // The panel hid the training meanwhile: say so and show the group as it is now.
+            if (hasCode(e, 'CGT_SWITCHED_OFF')) {
+              toast.show(e.message, { tone: 'warning' });
+              dispatch(groupRequests.fetchGroup(groupId));
+              navigation.goBack();
+              return;
+            }
             setError(e.message);
             onApiError(e);
           },
@@ -112,6 +135,13 @@ const ApiCgtSession = () => {
     );
   };
 
+  if (cgtMode(g) === 'HIDDEN') {
+    return (
+      <ScreenLayout title="CGT" subtitle={g.name}>
+        <Callout tone="info" icon="alert" title="This branch does not hold the training" description="After the pledge, request the GRT." />
+      </ScreenLayout>
+    );
+  }
   if (!sessionNo) {
     return (
       <ScreenLayout title="CGT" subtitle={g.name}>
@@ -129,11 +159,14 @@ const ApiCgtSession = () => {
       stage={isMember ? stageProps(STEP.group) : undefined}
       footer={
         <ActionBar
-          hint={held ? heldProblem ?? `${minutes} minutes on ${date}` : short ? `At least ${g.cgt.minMinutes} minutes · ${clock(seconds)} so far` : `Session ${clock(seconds)}`}
+          hint={held ? heldProblem ?? `${heldMinutes} minutes on ${date}` : short ? `At least ${g.cgt.minMinutes} minutes · ${clock(seconds)} so far` : `Session ${clock(seconds)}`}
           actions={[{ label: held ? 'Save session' : 'Finish session', icon: 'check', disabled: short || (held && !!heldProblem), loading: locating || call('recordCgt').loading, onPress: finish }]}
         />
       }>
-      <NextStepCard title="Train the group" description="Cover every topic with every member present. The GPS is taken when you finish: stay at the center." />
+      <NextStepCard
+        title="Train the group"
+        description={`Cover every topic with every member present. The GPS is taken when you finish: stay ${g.cgt.maxDistanceM ? `within ${g.cgt.maxDistanceM} m of` : 'at'} the center. The Branch Manager sees when it was filled in.`}
+      />
       <SegmentedControl
         options={[{ label: 'Now', value: 'now' }, { label: 'Already held', value: 'held' }]}
         value={held ? 'held' : 'now'}
@@ -147,8 +180,8 @@ const ApiCgtSession = () => {
             title="Length"
             required
             sheetTitle="Length"
-            value={minutes}
-            options={LENGTHS.filter(n => n >= g.cgt.minMinutes).map(n => ({ label: `${n} minutes`, value: String(n) }))}
+            value={String(heldMinutes)}
+            options={lengths.map(n => ({ label: `${n} minutes`, value: String(n) }))}
             onSelect={setMinutes}
           />
           <AppText variant="xs" tone="muted">{`Up to ${LATE_DAYS} days back (from ${formatDate(earliest)}). Save it at the center: the GPS is checked.`}</AppText>

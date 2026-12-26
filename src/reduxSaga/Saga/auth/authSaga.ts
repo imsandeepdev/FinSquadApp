@@ -19,6 +19,13 @@ import {
   LoginResponse,
   MeResponse,
   PasswordChanged,
+  RegisterFinish,
+  RegisterFinishPayload,
+  RegisterOtpPayload,
+  RegisterOtpSent,
+  RegisterStart,
+  RegisterStartPayload,
+  RegisterStatus,
 } from '../../TypeRequest/auth/authTypes';
 import { clientError, runApi } from '../common/apiSaga';
 
@@ -26,10 +33,10 @@ const resetToLogin = () => {
   if (navigationRef.isReady()) navigationRef.reset({ index: 0, routes: [{ name: NAVIGATE_NAME.LOGIN }] });
 };
 
-function* clearSession() {
+function* clearSession(reason?: string) {
   yield call(saveAuthToken, null);
   yield call(clearOpenedFiles);
-  yield put(sessionCleared());
+  yield put(sessionCleared(reason));
 }
 
 /** Login and password change answer the same way: a token, or a request to change the password. */
@@ -124,13 +131,62 @@ function* logout(action: ApiRequestAction<void, unknown>) {
   });
 }
 
+// 79 to 86 run before a login: `false` keeps their 401 (the 15-minute registerToken ran out) from ending a session.
+
+function* registerStart(action: ApiRequestAction<RegisterStartPayload, RegisterStart>) {
+  yield* runApi(authActions, 'registerStart', action.meta, function* () {
+    const { staffId, branchId = '', forgot } = action.payload;
+    const device: DeviceFields = yield call(getDeviceFields);
+    const res: RegisterStart = forgot
+      ? yield call(authApi.forgotStart, { staffId, deviceId: device.deviceId })
+      : yield call(authApi.registerStart, { staffId, branchId, ...device });
+    return res;
+  }, false);
+}
+
+function* registerOtp(action: ApiRequestAction<RegisterOtpPayload, RegisterOtpSent>) {
+  yield* runApi(authActions, 'registerOtp', action.meta, function* () {
+    const { password, registerToken, forgot } = action.payload;
+    const res: RegisterOtpSent = yield call(authApi.registerOtp, password, registerToken, forgot);
+    return res;
+  }, false);
+}
+
+function* registerFinish(action: ApiRequestAction<RegisterFinishPayload, RegisterFinish>) {
+  yield* runApi(authActions, 'registerFinish', action.meta, function* () {
+    const { otp, password, registerToken, forgot } = action.payload;
+    if (forgot) {
+      const changed: RegisterFinish = yield call(authApi.forgotPassword, { otp, password }, registerToken);
+      return changed;
+    }
+    const { deviceName, platform, appVersion }: DeviceFields = yield call(getDeviceFields);
+    const res: RegisterFinish = yield call(authApi.register, { otp, password, deviceName, platform, appVersion }, registerToken);
+    return res;
+  }, false);
+}
+
+function* registerStatus(action: ApiRequestAction<string, RegisterStatus>) {
+  yield* runApi(authActions, 'registerStatus', action.meta, function* () {
+    const device: DeviceFields = yield call(getDeviceFields);
+    const res: RegisterStatus = yield call(authApi.registerStatus, { staffId: action.payload, deviceId: device.deviceId });
+    return res;
+  }, false);
+}
+
+function* deviceChange(action: ApiRequestAction<string, { registerAgain: boolean }>) {
+  yield* runApi(authActions, 'deviceChange', action.meta, function* () {
+    const res: { registerAgain: boolean } = yield call(authApi.deviceChange, action.payload);
+    return res;
+  }, false);
+}
+
 /** The doc: dropdown lookups (3) load once after login, for every form. */
 function* loadLookups() {
   yield put(masterRequests.fetchLookups());
 }
 
-function* onSessionExpired() {
-  yield* clearSession();
+function* onSessionExpired(action: ReturnType<typeof sessionExpired>) {
+  yield* clearSession(action.payload);
   yield call(resetToLogin);
 }
 
@@ -142,6 +198,11 @@ export default function* authSaga() {
   yield takeLeading(authRequests.restoreSession.type, restoreSession);
   yield takeLatest(authRequests.registerPushToken.type, registerPushToken);
   yield takeLeading(authRequests.logout.type, logout);
+  yield takeLeading(authRequests.registerStart.type, registerStart);
+  yield takeLeading(authRequests.registerOtp.type, registerOtp);
+  yield takeLeading(authRequests.registerFinish.type, registerFinish);
+  yield takeLeading(authRequests.registerStatus.type, registerStatus);
+  yield takeLeading(authRequests.deviceChange.type, deviceChange);
   yield takeLeading(sessionExpired.type, onSessionExpired);
   yield takeLatest(authActions.loggedIn.type, loadLookups);
   yield takeLatest(authActions.loggedIn.type, startPush);

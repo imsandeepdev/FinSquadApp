@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ActionBar, AppDropdown, AppIcon, AppText, AppTextInput, Callout, Card, ChipGroup, InfoNote, NextStepCard, PartStepper, ScreenLayout,
-  SegmentedControl, Toggle,
+  SegmentedControl,
 } from '../../../../components';
 import { KeyValueItem } from '../../../../components/KeyValueList';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
@@ -19,10 +19,11 @@ import { applicationLocked } from '../../../../reduxSaga/Helper/onboarding/onboa
 import { loanRequests } from '../../../../reduxSaga/Slice/loan/loanSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
-import { ApplicationSaveResponse, ApplicationView } from '../../../../reduxSaga/TypeRequest/loan';
+import { ApplicationSaveResponse, ApplicationView, InsuranceCover } from '../../../../reduxSaga/TypeRequest/loan';
 import { CustomerFile } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { stageProps, STEP, TOTAL_STAGES } from '../../const';
 import DocumentList from '../../DocumentList';
+import AddressCard from '../../Onboarding/AddressCard';
 import FileGate from '../../Onboarding/FileGate';
 import FormField from '../../Onboarding/FormField';
 import { useDirty } from '../../Onboarding/hooks';
@@ -38,7 +39,7 @@ import QuoteResult from './QuoteResult';
 import Review from './Review';
 import SchemeCard from './SchemeCard';
 import UtilisationSection from './UtilisationSection';
-import { DOCUMENTS_PART, FREQUENCIES, FREQUENCY_HINT, LEADS_TO, OTHER, PART_CARD, PART_LABELS, QUOTE_LABEL } from './const';
+import { COVER_LABEL, DOCUMENTS_PART, FREQUENCIES, FREQUENCY_HINT, LEADS_TO, OTHER, PART_CARD, PART_LABELS, QUOTE_LABEL } from './const';
 import { allowedFrequencies, applicationBody, initialForm, loanAsks, ownMobile, partBlockers, partOfField, peopleProblems } from './form';
 import { LoanForm } from './types';
 import { Frequency, amountOptions, buildQuote, monthlyOf } from './utils';
@@ -94,12 +95,12 @@ const summaryOf = (form: LoanForm, view: ApplicationView) => {
       { label: 'Nominee', value: !asks.nomineeGiven ? 'None' : asks.same ? `${form.coApplicant.name} (co-applicant)` : person(form.nominee.name, form.nominee.relation) },
     ] as KeyValueItem[],
     use: [
-      { label: 'Purpose', value: form.purpose === OTHER ? `${OTHER} · ${form.purposeNote}` : form.purpose },
-      ...(asks.rules.shown('utilisation.assetOrActivity') && use.assetOrActivity ? [{ label: 'Asset / activity', value: use.assetOrActivity }] : []),
+      { label: 'Purpose of loan', value: form.purpose === OTHER ? `${OTHER} · ${form.purposeNote}` : form.purpose },
+      ...(asks.rules.shown('utilisation.assetOrActivity') && use.assetOrActivity ? [{ label: 'Details of the purpose', value: use.assetOrActivity }] : []),
       ...(asks.rules.shown('utilisation.quotationAmount') && use.quotationAmount ? [{ label: 'Quotation', value: money(use.quotationAmount) }] : []),
       ...(asks.rules.shown('utilisation.ownContribution') && use.ownContribution ? [{ label: 'Own contribution', value: money(use.ownContribution) }] : []),
       ...(asks.rules.shown('utilisation.supplierName') && use.supplierName ? [{ label: 'Supplier', value: use.supplierName }] : []),
-      ...(asks.premium !== null ? [{ label: 'Insurance', value: asks.insured ? formatINR(asks.premium) : 'Not taken' }] : []),
+      ...(asks.premium !== null ? [{ label: 'Insurance', value: asks.insured ? `${COVER_LABEL[form.insuranceCover]} · ${formatINR(asks.premium)}` : 'Not taken' }] : []),
     ] as KeyValueItem[],
   };
 };
@@ -130,7 +131,8 @@ const SentApplication: React.FC<{ file: CustomerFile; view: ApplicationView }> =
 };
 
 /**
- * Four guided parts: 1 Scheme · 2 People · 3 Loan use and documents · 4 Review. The chosen scheme's `fields` decide what is drawn,
+ * Three guided steps (25 Dec 2026): 1 Scheme & use · 2 People, with the last 4 digits and the photos of their Aadhaar · 3 Documents,
+ * with the instalment. No tenure is chosen for the agent. The chosen scheme's `fields` decide what is drawn,
  * starred and sent. "Save & see the instalment" (20) shows the server's quote; Continue opens the screen it names.
  */
 const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> = ({ file, view }) => {
@@ -154,7 +156,10 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
   const [today] = useState(() => new Date());
   const dirty = useDirty(form) && !result;
   const { allowLeave } = useDiscardGuard(dirty);
-  useFormDraft(`application.${file.customer.id}`, form, dirty, setForm);
+  // A draft kept before 25 Dec 2026 has `insurance` and no Aadhaar digits: what it lacks stays as the form has it.
+  useFormDraft(`application.${file.customer.id}`, form, dirty, d =>
+    setForm(f => ({ ...f, ...d, insuranceCover: d.insuranceCover ?? f.insuranceCover, coApplicant: { ...f.coApplicant, ...d.coApplicant }, nominee: { ...f.nominee, ...d.nominee } })),
+  );
 
   const set = (patch: Partial<LoanForm>) => setForm(f => ({ ...f, ...patch }));
   const { amount, tenureMonths: tenure, frequency } = form;
@@ -174,7 +179,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
   );
   const canPay = view.maxAffordableInstalment;
   const monthly = monthlyOf(quote.emi, frequency);
-  const tooHigh = canPay !== null && monthly > canPay;
+  const tooHigh = !!tenure && canPay !== null && monthly > canPay;
 
   const problems = peopleProblems(form, asks, today);
   const local: Record<string, string | undefined> = {
@@ -182,6 +187,8 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
     'coApplicant.mobile': form.coApplicant.mobile.length === 10 ? problems.coMobile : undefined,
     'nominee.dob': problems.nomineeDob,
     'nominee.mobile': form.nominee.mobile.length === 10 ? problems.nomineeMobile : undefined,
+    'coApplicant.aadhaarLast4': problems.coAadhaar,
+    'nominee.aadhaarLast4': problems.nomineeAadhaar,
   };
   const errorOf = (field: string) => fieldError(serverError, field) ?? local[field];
   const blockers = partBlockers(form, scheme, today, {
@@ -199,7 +206,8 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
     set({
       productId: id,
       amount: snapped,
-      tenureMonths: next.tenures.includes(tenure) ? tenure : next.tenures[next.tenures.length - 1],
+      // Never chosen for the agent: a tenure the new scheme does not have is asked again.
+      tenureMonths: next.tenures.includes(tenure) ? tenure : 0,
       frequency: allowed.includes(frequency) ? frequency : allowed[allowed.length - 1] ?? frequency,
       purpose: form.purpose === OTHER || next.purposes.includes(form.purpose) ? form.purpose : next.purposes[0] ?? OTHER,
     });
@@ -271,7 +279,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
     loan: [
       { label: 'Scheme', value: scheme?.name ?? '–' },
       { label: 'Amount', value: formatINR(amount), bold: true },
-      { label: 'Tenure', value: `${tenure} months` },
+      { label: 'Tenure', value: tenure ? `${tenure} months` : 'Not chosen' },
       { label: 'Repayment', value: FREQUENCIES.find(f => f.value === frequency)!.label },
       { label: QUOTE_LABEL[frequency], value: `${formatINR(quote.emi)} × ${quote.count - 1} + ${formatINR(quote.last)} last` },
       { label: 'Interest', value: `${formatINR(quote.interest)} · ${scheme?.interestRate ?? 0}%` },
@@ -280,6 +288,9 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
     ...summaryOf(form, view),
   };
   const documents = scheme?.documents ?? [];
+  // Both sides of each Aadhaar card; the nominee who is the co-applicant has no card of her own to add.
+  const coCards = asks.coAadhaar ? scheme?.peopleDocuments?.coApplicant ?? [] : [];
+  const nomineeCards = asks.nomineeAadhaar ? scheme?.peopleDocuments?.nominee ?? [] : [];
 
   return (
     <>
@@ -292,8 +303,8 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
           part < lastPart ? (
             <QuoteBar
               label={QUOTE_LABEL[frequency]}
-              amount={formatINR(quote.emi)}
-              lines={[`× ${quote.count - 1} + ${formatINR(quote.last)} last`, `Interest ${formatINR(quote.interest)} · ${scheme?.interestRate ?? 0}%`]}
+              amount={tenure ? formatINR(quote.emi) : '–'}
+              lines={tenure ? [`× ${quote.count - 1} + ${formatINR(quote.last)} last`, `Interest ${formatINR(quote.interest)} · ${scheme?.interestRate ?? 0}%`] : ['Choose the tenure to see the instalment']}
               onSchedule={() => setScheduleOpen(true)}
               primaryLabel={`Next: ${PART_LABELS[part + 1]}`}
               onContinue={() => setPart(part + 1)}
@@ -304,8 +315,9 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
           ) : (
             <ActionBar
               hint={formError ? <SaveError error={formError} onClose={() => { clearFormError(); setServerError(null); }} /> : blocker ?? 'The server prices the final instalment'}
+              layout="row"
               actions={[
-                { label: 'Back', onPress: stepBack },
+                { label: 'Back', icon: 'chevLeft', onPress: stepBack },
                 { label: 'Save & see the instalment', onPress: save, loading: saving.loading, disabled: !!blocker },
               ]}
             />
@@ -392,9 +404,9 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
 
             <View style={s.purpose}>
               <AppDropdown
-                title="Purpose"
+                title="Purpose of loan"
                 required
-                sheetTitle="Purpose"
+                sheetTitle="Purpose of loan"
                 value={form.purpose}
                 options={[...(scheme?.purposes ?? []).filter(p => p !== OTHER), OTHER]}
                 onSelect={purpose => set({ purpose })}
@@ -414,6 +426,44 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
                 />
               ) : null}
             </View>
+
+            {asks.covers.length ? (
+              <Card>
+                <View style={s.insurance}>
+                  <View style={s.insuranceTile}>
+                    <AppIcon name="shield" size={20} color={themeColor.primaryLightText} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="sm" bold>Credit-life insurance</AppText>
+                    <AppText variant="xs" tone="muted">
+                      {`Single covers the customer${asks.covers.some(c => c.cover === 'DOUBLE') ? ', Double the co-applicant too' : ''}. Insurance needs a nominee.`}
+                    </AppText>
+                  </View>
+                </View>
+                <FormField label="Insurance" required error={errorOf('insuranceCover') ?? errorOf('insurance')}>
+                  <SegmentedControl
+                    options={[
+                      { label: COVER_LABEL.NONE, value: 'NONE' },
+                      ...asks.covers.map(c => ({ label: `${COVER_LABEL[c.cover]} · ${formatINR(c.premium)}`, value: c.cover })),
+                    ]}
+                    value={asks.insured ? form.insuranceCover : 'NONE'}
+                    onChange={v => set({ insuranceCover: v as InsuranceCover })}
+                  />
+                </FormField>
+              </Card>
+            ) : null}
+
+            {asks.useShown ? (
+              <UtilisationSection
+                values={form.utilisation}
+                onChange={patch => setForm(f => ({ ...f, utilisation: { ...f.utilisation, ...patch } }))}
+                rules={asks.rules}
+                loanAmount={amount}
+                errorOf={errorOf}
+              />
+            ) : (
+              <Callout tone="info" icon="info" description={`${scheme?.name ?? 'This scheme'} needs no loan-use details.`} />
+            )}
           </>
         ) : null}
 
@@ -444,45 +494,22 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
                 errorOf={errorOf}
               />
             ) : null}
+            {coCards.length || nomineeCards.length ? (
+              <InfoNote icon="lock">Before each photo, cover the first 8 digits of the Aadhaar number. The photos are needed to confirm the loan, not to save this form.</InfoNote>
+            ) : null}
+            {coCards.length ? <DocumentList customerId={file.customer.id} documents={coCards} onChanged={() => dispatch(loanRequests.fetchApplication())} /> : null}
+            {nomineeCards.length ? <DocumentList customerId={file.customer.id} documents={nomineeCards} onChanged={() => dispatch(loanRequests.fetchApplication())} /> : null}
             {!asks.coShown && !asks.nomineeShown ? (
               <Callout tone="info" icon="info" description={`${scheme?.name ?? 'This scheme'} needs no co-applicant or nominee.`} />
             ) : null}
           </>
         ) : null}
 
+        {part === lastPart ? <Review {...review} onSchedule={() => setScheduleOpen(true)} /> : null}
+        {part === lastPart ? <AddressCard file={file} /> : null}
+
         {part === DOCUMENTS_PART ? (
           <>
-            {asks.useShown ? (
-              <UtilisationSection
-                values={form.utilisation}
-                onChange={patch => setForm(f => ({ ...f, utilisation: { ...f.utilisation, ...patch } }))}
-                rules={asks.rules}
-                loanAmount={amount}
-                errorOf={errorOf}
-              />
-            ) : (
-              <Callout tone="info" icon="info" description={`${scheme?.name ?? 'This scheme'} needs no loan-use details.`} />
-            )}
-
-            {asks.premium !== null ? (
-              <Card>
-                <View style={s.insurance}>
-                  <View style={s.insuranceTile}>
-                    <AppIcon name="shield" size={20} color={themeColor.primaryLightText} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Toggle
-                      variant="switch"
-                      label="Credit-life insurance"
-                      description={`${formatINR(asks.premium)} · optional · needs a nominee`}
-                      value={form.insurance}
-                      onValueChange={insurance => set({ insurance })}
-                    />
-                  </View>
-                </View>
-              </Card>
-            ) : null}
-
             {documents.length ? (
               // 19 again after every change: the scheme's list there carries the new status.
               <DocumentList customerId={file.customer.id} documents={documents} onChanged={() => dispatch(loanRequests.fetchApplication())} />
@@ -490,7 +517,6 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
           </>
         ) : null}
 
-        {part === lastPart ? <Review {...review} onSchedule={() => setScheduleOpen(true)} /> : null}
       </ScreenLayout>
 
       <ScheduleSheet

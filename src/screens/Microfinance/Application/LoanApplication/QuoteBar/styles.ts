@@ -16,5 +16,6 @@ export const getStyles = (c: ThemeColorType) =>
     right: { flexShrink: 1, alignItems: 'flex-end' },
     muted: { color: c.inkMuted },
     link: { textDecorationLine: 'underline' },
-    links: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: rs(10), paddingVertical: rs(2) },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: rs(10) },
+    primary: { flex: 1 },
   });

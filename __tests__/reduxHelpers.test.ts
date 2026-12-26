@@ -10,9 +10,9 @@ import {
 import { creditCheckDone, creditCheckFailed, nextTarget, pinProblem, routeForError, routeForScreen } from '../src/reduxSaga/Helper/onboarding/onboardingHelper';
 import loan, { loanActions } from '../src/reduxSaga/Slice/loan/loanSlice';
 import { onboardingActions } from '../src/reduxSaga/Slice/onboarding/onboardingSlice';
-import { fromIncomeAssessment, incomeFieldErrors, linesOf, toIncomeBody } from '../src/screens/Microfinance/Income/IncomeAssessment/api';
+import { blankForm, earnerProblems, fromIncomeAssessment, incomeFieldErrors, linesOf, toIncomeBody } from '../src/screens/Microfinance/Income/IncomeAssessment/api';
 import { INCOME_LOOKUPS, SCENARIOS } from '../src/screens/Microfinance/Income/IncomeAssessment/const';
-import { activityTotals } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';
+import { activityTotals, assess } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';
 import * as fake from './helpers/fakeApi';
 
 const scheme = { id: 1, code: 'MF_INCOME_GEN', name: 'Income Generation', minAmount: 10000, amountStep: 1000, eligibleAmount: 37000, tenures: [12], frequencies: ['WEEKLY'], purposes: [], interestRate: 24, insurancePercent: 1.5, insuranceAmount: null, startsOn: null, fields: {}, documents: [] } as any;
@@ -125,26 +125,30 @@ describe('groupHelper', () => {
 describe('income form <-> API 17 / 18', () => {
   test('the form sends lookup codes, periods and per-year working days; a saved assessment comes back', () => {
     const trading = SCENARIOS.incomeOverCap;
-    const body = toIncomeBody(trading.activities, trading.otherIncome, trading.household, '500', fieldRules({}));
+    const body = toIncomeBody({ ...trading, notInBureau: '500' }, fieldRules({}));
     expect(body.activities[0]).toEqual(expect.objectContaining({ category: 'Trading', activityType: 'KIRANA', placeOfBusiness: 'SHOP' }));
     expect(body.activities[0].lines[0]).toEqual({ item: 'SALES', amount: 6500, period: 'DAY', timesPerYear: 312, marginPct: 15 });
     // rent + electricity share SHOP_RENT and are added up
     expect(body.activities[0].lines.find(l => l.item === 'SHOP_RENT')!.amount).toBe(6200);
-    expect(body.otherIncome).toEqual({ SPOUSE_EARNINGS: 8000, RENTAL_OTHER: 3000 });
+    // The husband is the co-applicant now, not a line of other income.
+    expect(body.otherIncome).toEqual({ RENTAL_OTHER: 3000 });
+    expect(body.coApplicant).toEqual({ name: 'Husband', relation: 'SPOUSE', incomeType: 'BUSINESS', occupation: 'FARMING', monthlyIncome: 8000 });
+    expect(body).not.toHaveProperty('members');
     expect(body.declaredOtherEmi).toBe(500);
 
     const back = fromIncomeAssessment({ version: 1, ...body, otherIncome: body.otherIncome!, declaredOtherEmi: 500, result: {} as any } as any, INCOME_LOOKUPS);
     expect(back.activities[0].category).toBe('trading');
     expect(back.activities[0].values).toEqual(expect.objectContaining({ dailySales: '6500', workingDays: '26', margin: '15' }));
-    expect(back.otherIncome).toEqual({ SPOUSE_EARNINGS: '8000', RENTAL_OTHER: '3000' });
+    expect(back.otherIncome).toEqual({ RENTAL_OTHER: '3000' });
+    expect(back.coApplicant).toEqual(trading.coApplicant);
     expect(back.notInBureau).toBe('500');
     expect(activityTotals(back.activities[0]).net).toBe(activityTotals(trading.activities[0]).net);
   });
 
   test('blank and hidden details are left out; a code with no line of its own is drawn, sent and comes back', () => {
-    const a = { id: 1, category: 'agriculture' as const, details: { type: 'BEES', seasonality: 'STEADY', place: 'FIELD', years: '', workers: '', months: '' }, values: { milk: '9000', 'in:HONEY': '1200' } };
+    const a = { id: 1, category: 'agriculture' as const, details: { type: 'BEES', seasonality: 'STEADY', place: 'FIELD', years: '', workers: '', months: '', employer: '', job: '' }, values: { milk: '9000', 'in:HONEY': '1200' } };
     const lookups = { ...INCOME_LOOKUPS, businessIncome: [{ code: 'HONEY', label: 'Honey sale', labelHi: null }] };
-    const body = toIncomeBody([a], {}, { FOOD: '5000', HEALTH: '' }, '', fieldRules({ seasonality: 'hidden', workers: 'optional' }));
+    const body = toIncomeBody({ ...blankForm(), activities: [a], household: { FOOD: '5000', HEALTH: '' } }, fieldRules({ seasonality: 'hidden', workers: 'optional' }));
     expect(body).toEqual({
       activities: [{
         category: 'Agriculture', activityType: 'BEES', placeOfBusiness: 'FIELD',
@@ -166,13 +170,45 @@ describe('income form <-> API 17 / 18', () => {
 
   test('server field errors land on the line, detail or code they name', () => {
     const t = SCENARIOS.incomeOverCap;
-    const body = toIncomeBody(t.activities, t.otherIncome, t.household, '', fieldRules({}));
+    const body = toIncomeBody({ ...t, notInBureau: '' }, fieldRules({}));
     const shopRent = body.activities[0].lines.findIndex(l => l.item === 'SHOP_RENT');
     const errors = incomeFieldErrors(
       { 'activities.0.lines.0.amount': 'a', [`activities.0.lines.${shopRent}.amount`]: 'b', 'activities.0.placeOfBusiness': 'c', 'householdExpenses.FOOD': 'd', 'activities.0.lines': 'e' },
       body, t.activities,
     );
-    expect(errors).toEqual({ activities: { 1: { dailySales: 'a', rent: 'b', place: 'c' } }, codes: { FOOD: 'd' } });
+    expect(errors).toEqual({ activities: { 1: { dailySales: 'a', rent: 'b', place: 'c' } }, codes: { FOOD: 'd' }, people: {} });
+  });
+
+  test('a salary sends employer, job and one SALARY line, no activity type; it comes back the same', () => {
+    const job = { id: 1, category: 'salary' as const, details: { ...blankForm().activities[0].details, employer: ' Rampur School ', job: 'Cook', years: '3' }, values: { salary: '6000' } };
+    const body = toIncomeBody({ ...blankForm(), activities: [job], household: { FOOD: '4000' } }, fieldRules({}));
+    expect(body.activities[0]).toEqual({ category: 'Salary', employerName: 'Rampur School', jobTitle: 'Cook', yearsInActivity: 3, lines: [{ item: 'SALARY', amount: 6000 }] });
+    expect(activityTotals(job)).toEqual({ gross: 6000, expenses: 0, net: 6000 });
+    // The server's copy: activityType SALARIED_JOB, the line with period MONTH and timesPerYear 12.
+    const saved = { version: 1, activities: [{ ...body.activities[0], activityType: 'SALARIED_JOB', lines: [{ item: 'SALARY', amount: 6000, period: 'MONTH', timesPerYear: 12, monthly: 6000 }] }], otherIncome: {}, householdExpenses: {}, declaredOtherEmi: 0, result: {} } as any;
+    const back = fromIncomeAssessment(saved, INCOME_LOOKUPS).activities[0];
+    expect(back).toEqual(expect.objectContaining({ category: 'salary', values: { salary: '6000' } }));
+    expect(back.details).toEqual(expect.objectContaining({ employer: 'Rampur School', job: 'Cook', type: '' }));
+  });
+
+  test('earners: a son or daughter says married or not, only husband or wife and unmarried children count, and field errors keep their key', () => {
+    const son = { id: 1, name: 'Amit Yadav', relation: 'SON', unmarried: '' as const, incomeType: 'SALARY' as const, occupation: 'DAILY_WAGE', monthlyIncome: '4000' };
+    expect(earnerProblems(son)).toEqual({ unmarried: 'Say if married or unmarried' });
+    const body = toIncomeBody({ ...blankForm(), members: [{ ...son, unmarried: 'no' }, { ...son, id: 2, name: 'Ram Yadav', relation: 'FATHER' }] }, fieldRules({}));
+    expect(body.members).toEqual([
+      { name: 'Amit Yadav', relation: 'SON', unmarried: false, incomeType: 'SALARY', occupation: 'DAILY_WAGE', monthlyIncome: 4000 },
+      { name: 'Ram Yadav', relation: 'FATHER', incomeType: 'SALARY', occupation: 'DAILY_WAGE', monthlyIncome: 4000 },
+    ]);
+    expect(body).not.toHaveProperty('coApplicant');
+
+    const income = (members: any[], coApplicant: any = blankForm().coApplicant) =>
+      assess({ ...blankForm(), members, coApplicant, relations: INCOME_LOOKUPS.relations, bureau: [], applied: 0 }).householdIncome;
+    expect(income([{ ...son, unmarried: 'yes' }])).toBe(4000);
+    expect(income([{ ...son, unmarried: 'no' }])).toBe(0); // married: recorded only
+    expect(income([{ ...son, relation: 'FATHER' }])).toBe(0);
+    expect(income([], { ...son, relation: 'SPOUSE' })).toBe(4000);
+
+    expect(incomeFieldErrors({ 'members.1.unmarried': 'x', 'coApplicant.name': 'y' }, body, []).people).toEqual({ 'members.1.unmarried': 'x', 'coApplicant.name': 'y' });
   });
 });
 
@@ -256,5 +292,32 @@ describe('errorFields: which input a refused save is about', () => {
     expect(existingCustomerId(err('IDENTITY_MISMATCH', MISMATCH, { data: { customerId: 9 } }))).toBe(9);
     expect(existingCustomerId(err('IDENTITY_MISMATCH', 'Already yours'))).toBeNull();
     expect(existingCustomerId(err('DUPLICATE_LEAD', 'lead #6'))).toBeNull();
+  });
+});
+
+describe('footer layout', () => {
+  test('two short actions share a line; long labels, three actions and an outlined side action stack', () => {
+    const { defaultLayout } = require('../src/components/ActionBar');
+    const a = (label: string, variant?: string) => ({ label, variant, onPress: () => undefined });
+    expect(defaultLayout([a('Change consent'), a('Verify OTP')])).toBe('row');
+    expect(defaultLayout([a('Refresh'), a('Get ready for the payout')])).toBe('row');
+    expect(defaultLayout([a('Back to customers'), a('Start a new application')])).toBe('stack');
+    expect(defaultLayout([a('Register this phone', 'secondary'), a('Log in')])).toBe('stack');
+    expect(defaultLayout([a('Pay off loan'), a('Collect payment'), a('Deposit cash')])).toBe('stack');
+    expect(defaultLayout([a('Save')])).toBe('stack');
+  });
+});
+
+describe('pages opened on the phone', () => {
+  test('distance on the phone, and a group that does not say how it trains is REQUIRED', () => {
+    const { metresApart } = require('../src/utils/location');
+    const { cgtMode } = require('../src/reduxSaga/Helper/group/groupHelper');
+    expect(metresApart({ latitude: 26.7, longitude: 80.9 }, { latitude: 26.7, longitude: 80.9 })).toBe(0);
+    // 0.01° of latitude is about 1.1 km
+    expect(metresApart({ latitude: 26.7, longitude: 80.9 }, { latitude: 26.71, longitude: 80.9 })).toBeGreaterThan(1100);
+    expect(metresApart({ latitude: 26.7, longitude: 80.9 }, { latitude: 26.71, longitude: 80.9 })).toBeLessThan(1120);
+    expect(cgtMode({ cgt: {} })).toBe('REQUIRED');
+    expect(cgtMode({ cgt: { mode: 'HIDDEN' } })).toBe('HIDDEN');
+    expect(cgtMode(null)).toBe('REQUIRED');
   });
 });

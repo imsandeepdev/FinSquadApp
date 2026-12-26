@@ -13,6 +13,8 @@ export const getStyles = (c: ThemeColorType) =>
     name: { color: c.white, fontSize: rs(20), lineHeight: rs(26), fontWeight: '600' },
     bell: { width: rs(44), height: rs(44), alignItems: 'center', justifyContent: 'center', marginRight: -rs(10) },
     // The header is graphite in both themes, so the dot uses the dark-theme vermilion (not the crimson brand).
+    bellCount: { position: 'absolute', top: rs(2), right: rs(0), minWidth: rs(18), height: rs(18), borderRadius: rs(9), paddingHorizontal: rs(4), alignItems: 'center', justifyContent: 'center', backgroundColor: c.appColor },
+    bellCountText: { color: c.white, fontSize: rs(10), lineHeight: rs(13) },
     dot: {
       position: 'absolute',
       top: rs(10),

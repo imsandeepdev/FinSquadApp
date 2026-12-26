@@ -94,7 +94,10 @@ const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
             hint={missing.length ? `Still needed: ${missing.join(' · ')}` : undefined}
             actions={[{ label: 'Save the declaration', disabled: missing.length > 0, loading: call('signDeclaration').loading, onPress: save }]}
           />
-        ) : undefined
+        ) : (
+          // Nothing to sign (signed already, or no leader yet): still a way on, back to where the officer came from.
+          <ActionBar hint={leader ? 'Nothing to sign here now' : 'Comes back once the center has a leader'} actions={[{ label: 'Back to the payout papers', icon: 'chevLeft', onPress: () => navigation.goBack() }]} />
+        )
       }>
       {!leader ? (
         <Callout tone="warning" icon="clock" title="No center leader yet" description="The leader is known once a group of this center has passed its GRT." />

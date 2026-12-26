@@ -73,7 +73,7 @@ describe('Login with the keyboard', () => {
     expect(app.see('Welcome back')).toBe(false);
     expect(app.see('Device-bound')).toBe(false);
     expect(app.see('LOANSETU') || app.see('Agent app')).toBe(true); // brand stays
-    await app.type('10-digit mobile', '98100'); // the form is still there and usable
+    await app.type('Staff ID, for example EMP0019', 'EMP'); // the form is still there and usable
 
     await hide();
     expect(app.see('Welcome back')).toBe(true);
@@ -84,7 +84,7 @@ describe('Login with the keyboard', () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
     const app = await launch('Login');
     await show();
-    await app.type('10-digit mobile', fake.AGENT.mobile);
+    await app.type('Staff ID, for example EMP0019', fake.AGENT.staffId);
     await app.type('Password', fake.AGENT.password);
     await app.press('Log in', { exact: true });
     expect(dismiss).toHaveBeenCalled();
@@ -109,5 +109,35 @@ test('the OTP boxes tell the screen when they get focus (it scrolls them above t
   expect(cursors()).toBe(1);
   await ReactTestRenderer.act(async () => tree.root.findByType(TextInput).props.onBlur());
   expect(cursors()).toBe(0);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('after a wrong OTP the person is not stuck: the keyboard comes back and the next digit starts a new OTP', async () => {
+  const onChange = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  // The jest TextInput has its own focus(): watch that one.
+  const focus = jest.spyOn(TextInput.prototype as any, 'focus').mockImplementation(() => undefined);
+  const draw = (state: 'default' | 'error', value: string) => (
+    <ThemeProvider><KeyboardProvider><OtpInput value={value} onChange={onChange} state={state} /></KeyboardProvider></ThemeProvider>
+  );
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(draw('default', '123458'));
+  });
+  const input = () => tree.root.findByType(TextInput);
+  expect(input().props.maxLength).toBe(6);
+  // Full boxes, not wrong: a seventh digit is not taken.
+  await ReactTestRenderer.act(async () => input().props.onChangeText('1234589'));
+  expect(onChange).toHaveBeenLastCalledWith('123458');
+
+  await ReactTestRenderer.act(async () => tree.update(draw('error', '123458')));
+  expect(focus).toHaveBeenCalled(); // the keyboard is back without a tap
+  expect(input().props.maxLength).toBeGreaterThan(6);
+  await ReactTestRenderer.act(async () => input().props.onChangeText('1234589')); // she types 9 after the wrong OTP
+  expect(onChange).toHaveBeenLastCalledWith('9');
+  await ReactTestRenderer.act(async () => input().props.onChangeText('12345')); // delete still deletes one
+  expect(onChange).toHaveBeenLastCalledWith('12345');
+  await ReactTestRenderer.act(async () => input().props.onChangeText('654321')); // an SMS-filled OTP replaces all six
+  expect(onChange).toHaveBeenLastCalledWith('654321');
+  focus.mockRestore();
   await ReactTestRenderer.act(async () => tree.unmount());
 });

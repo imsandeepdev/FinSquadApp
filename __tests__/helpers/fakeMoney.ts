@@ -18,7 +18,13 @@ const fresh = () => ({
     canRepeat: false, instalmentsPending: 0, pendingAmount: 0,
     canFollowUp: true, contact: { from: '00:00', to: '23:59', open: true }, followups: [] as any[], followupsTotal: 0, followupKinds: copy(samples.followupKinds),
   },
-  home: copy(samples.home),
+  home: { ...copy(samples.home), notifications: { unread: 2 } },
+  /** 77: newest first. The first is of today (the fake clock), the others earlier. */
+  notifications: [
+    { id: 4124, at: new Date().toISOString(), kind: 'CREDIT', tone: 'warning', title: 'Sent back by credit', name: 'Rekha Yadav', detail: 'See what to fix', read: false, customerId: 1649, loanId: null, groupId: null, opens: 'APPLICATION' },
+    { id: 3935, at: '2026-12-01T10:48:23.357Z', kind: 'PAYMENT', tone: 'danger', title: 'Autopay failed', name: 'Sunita Devi', detail: 'collect it in cash or UPI', read: false, customerId: 900794, loanId: 8, groupId: null, opens: 'LOAN' },
+    { id: 3001, at: '2026-11-30T09:00:00.000Z', kind: 'CASH', tone: 'success', title: 'Deposit approved', name: null, detail: null, read: true, customerId: null, loanId: null, groupId: null, opens: 'CASH' },
+  ] as any[],
   /** 75 of the repaid loan 3. */
   repeat: copy(samples.repeatLoan),
   followups: new Map<string, any>(),
@@ -201,6 +207,13 @@ export const handleMoney = (method: string, path: string, query: URLSearchParams
     return 'lost' as const;
   };
   if (route === 'GET /mobile/home') return [200, copy(state.home)];
+  if (route === 'GET /mobile/notifications') return [200, { unread: state.notifications.filter(n => !n.read).length, days: 30, items: copy(state.notifications) }];
+  if (route === 'POST /mobile/notifications/read') {
+    if (!Number.isInteger(body?.upTo) || body.upTo < 1) return [400, { error: 'upTo must be the id of a notification', code: 'VALIDATION' }];
+    state.notifications.forEach(n => { if (n.id <= body.upTo) n.read = true; });
+    state.home.notifications = { unread: state.notifications.filter(n => !n.read).length };
+    return [200, { upTo: body.upTo }];
+  }
   if (route === 'GET /mobile/payouts') return [200, copy(query.get('status') === 'completed' ? samples.payoutsDone : samples.payouts)];
   if (route === 'GET /mobile/collections') return [200, copy(samples.collections)];
   if (route === 'GET /mobile/cash') return [200, copy(state.cash)];

@@ -29,6 +29,13 @@ export const eligibleSchemes = (schemes: Scheme[] | null | undefined) => (scheme
 export const insurancePremium = (s: Scheme | null | undefined, amount: number): number | null =>
   s?.insuranceAmount != null ? s.insuranceAmount : s?.insurancePercent != null ? Math.round((amount * s.insurancePercent) / 100) : null;
 
+/** The covers the agent may choose, each with its price for this amount. An older server has only the one premium: SINGLE. */
+export const insuranceOptions = (s: Scheme | null | undefined, amount: number): { cover: 'SINGLE' | 'DOUBLE'; premium: number }[] => {
+  if (s?.insuranceCovers) return s.insuranceCovers.map(c => ({ cover: c.cover, premium: c.amount ?? Math.round((amount * (c.percent ?? 0)) / 100) }));
+  const premium = insurancePremium(s, amount);
+  return premium === null ? [] : [{ cover: 'SINGLE', premium }];
+};
+
 /** "FATHER_IN_LAW" -> "Father in law": 19 sends relation codes without a label. */
 export const relationLabel = (code: string | null | undefined) => {
   const t = (code ?? '').toLowerCase().replace(/_/g, ' ');

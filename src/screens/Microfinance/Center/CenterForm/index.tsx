@@ -9,7 +9,7 @@ import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { GpsFix, getLocation } from '../../../../utils/location';
+import { GpsFix, getLocation, placeFlags } from '../../../../utils/location';
 import { fromApiDate, isSessionError, toApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { frequencyFixed, gpsAccurateEnough } from '../../../../reduxSaga/Helper/group/groupHelper';
 import { centerRequests } from '../../../../reduxSaga/Slice/center/centerSlice';
@@ -136,7 +136,8 @@ const CenterForm = () => {
     latitude: gps!.latitude,
     longitude: gps!.longitude,
     gpsAccuracyM: gps!.accuracy,
-    isMockLocation: gps!.mocked,
+    // A real fix says so too (isMockLocation: false), as before.
+    ...(gps!.mocked ? placeFlags(true) : { isMockLocation: false }),
     targetGroups: form.targetGroups,
   });
 

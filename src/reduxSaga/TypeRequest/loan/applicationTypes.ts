@@ -4,6 +4,9 @@ import type { FieldLevels } from '../master/masterTypes';
 
 export type LoanFrequency = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY';
 
+/** Credit-life insurance: SINGLE the customer, DOUBLE also the co-applicant (needs one). */
+export type InsuranceCover = 'NONE' | 'SINGLE' | 'DOUBLE';
+
 export interface Scheme {
   id: number;
   code: string;
@@ -19,6 +22,10 @@ export interface Scheme {
   /** Insurance as a share of the loan or a fixed ₹ amount; both null: no insurance on this scheme. */
   insurancePercent: number | null;
   insuranceAmount: number | null;
+  /** What can be chosen, each with its price (25 Dec 2026). DOUBLE only when the panel has a fee for both. */
+  insuranceCovers?: { cover: Exclude<InsuranceCover, 'NONE'>; percent: number | null; amount: number | null }[];
+  /** The two sides of each Aadhaar card, first 8 digits covered (upload with 15); empty when the field is hidden. */
+  peopleDocuments?: { coApplicant?: CustomerDocument[]; nominee?: CustomerDocument[] };
   /** YYYY-MM-DD: not offered before this day. */
   startsOn: string | null;
   /** Only when another rule lowers the amount (OTP e-KYC: at most ₹60,000 in 12 months): shown under the amount. */
@@ -41,6 +48,8 @@ export interface CoApplicantBody {
   sharesBorrowerMobile?: boolean;
   /** A code of lookups.occupation. */
   occupation?: string;
+  /** Only the last 4 digits, never the whole number. */
+  aadhaarLast4?: string;
 }
 
 export interface NomineeBody {
@@ -50,6 +59,8 @@ export interface NomineeBody {
   relation?: string;
   dob?: string;
   mobile?: string;
+  /** Of a nominee who is not the co-applicant. */
+  aadhaarLast4?: string;
 }
 
 /** Only the fields the scheme shows (`utilisation.*` levels). */
@@ -70,7 +81,8 @@ export interface ApplicationBody {
   /** One of the scheme's purposes, or "Other" with purposeNote (5-300 letters). */
   purpose: string;
   purposeNote?: string;
-  insurance?: boolean;
+  /** One of the scheme's insuranceCovers, or NONE. (Older apps sent `insurance: true` = SINGLE.) */
+  insuranceCover?: InsuranceCover;
   /** Left out when the scheme hides it, or leaves it optional and it is blank. */
   coApplicant?: CoApplicantBody;
   /** Needed with insurance whatever the scheme says. */
@@ -87,6 +99,7 @@ export interface SavedCoApplicant {
   mobile: string | null;
   sharesBorrowerMobile?: boolean;
   occupation?: string | null;
+  aadhaarLast4?: string | null;
 }
 
 export interface SavedNominee {
@@ -96,6 +109,7 @@ export interface SavedNominee {
   relationLabel?: string;
   dob?: string | null;
   mobile?: string | null;
+  aadhaarLast4?: string | null;
 }
 
 /** 19 `form`: what was saved with 20, as the server keeps it. coApplicant is null when the loan has none. */
@@ -108,6 +122,7 @@ export interface SavedApplication {
   purpose: string;
   purposeNote?: string | null;
   insurance?: boolean;
+  insuranceCover?: InsuranceCover | null;
   coApplicant: SavedCoApplicant | null;
   nominee: SavedNominee | null;
   utilisation: { [K in keyof UtilisationBody]: UtilisationBody[K] | null } | null;
@@ -125,6 +140,10 @@ export interface FeeLine {
 
 export interface ScheduleRow {
   no: number;
+  /** YYYY-MM-DD, on the center's meeting day; null until a center is chosen (then no date column). */
+  date?: string | null;
+  /** The day it would have been due: a holiday moved it. */
+  movedFrom?: string | null;
   instalment: number;
   principal: number;
   interest: number;
@@ -167,6 +186,8 @@ export interface ApplicationView {
   loanCycle: number;
   schemes: Scheme[];
   relations: string[];
+  /** The co-applicant named in the household income: an empty form is filled with it. */
+  incomeCoApplicant?: { name: string; relation: string; occupation?: string | null } | null;
   form: SavedApplication | null;
   /** Repeat loan, nothing saved yet: the last loan's form to fill in (amount, insurance and utilisation empty). Null after the first save. */
   previous?: (Omit<SavedApplication, 'amount'> & { amount: number | null }) | null;

@@ -222,6 +222,10 @@ describe('branch approval before Paid', () => {
     const app = await launch(R.CASH, undefined, { setup: () => { money().cash.approvals = { toCheck: { count: 1, amount: 266 }, toApprove: { count: 0, amount: 0 } }; } });
     expect(app.see('Waiting for the branch')).toBe(true);
     expect(app.see('₹266 · 1 payment')).toBe(true);
+    // Cash in hand: the next step is the deposit, and the screen says who takes it at the branch (64 `cashiers`).
+    expect(app.see('Who takes the cash')).toBe(true);
+    expect(app.see('Branch Manager')).toBe(true);
+    expect(app.see('Deposit cash')).toBe(true);
     await app.unmount();
   });
 

@@ -22,7 +22,10 @@ const SEARCH_DELAY_MS = 350;
  */
 const CollectScreen = () => {
   const navigation = useNavigation<any>();
-  const asked: CollectView | undefined = useRoute<any>().params?.view;
+  const params = useRoute<any>().params as { view?: CollectView; followUps?: boolean } | undefined;
+  const asked = params?.view;
+  // More > Follow-ups: of the overdue list only the loans with a promise that is not kept yet.
+  const [followUps, setFollowUps] = useState(!!params?.followUps);
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const { dispatch, collect, call } = useCollectApi();
@@ -33,9 +36,11 @@ const CollectScreen = () => {
   const [shown, setShown] = useState<CollectView | null>(null);
   const q = query.trim();
 
+  // The tab stays mounted: every visit with new params sets the view and the Follow-ups filter again.
   useEffect(() => {
     if (asked) setView(asked);
-  }, [asked]);
+    setFollowUps(!!params?.followUps);
+  }, [asked, params]);
 
   const load = useCallback(() => {
     dispatch(collectRequests.fetchCollections({ view, q: q || undefined }, { onSuccess: () => setShown(view) }));
@@ -68,7 +73,11 @@ const CollectScreen = () => {
 
   const data = collect.collections;
   const list = data && shown === view ? data : null;
-  const sections = useMemo(() => byCenter(list?.items ?? []), [list]);
+  const onlyPromised = followUps && view === 'overdue';
+  const sections = useMemo(
+    () => byCenter((list?.items ?? []).filter(i => !onlyPromised || (!!i.promise && i.promise.status !== 'KEPT'))),
+    [list, onlyPromised],
+  );
   const cash = collect.cash;
   const sum = data?.summary;
   const meetings = collect.meetings;
@@ -183,6 +192,9 @@ const CollectScreen = () => {
       ) : null}
       <ChipGroup scroll value={view} onChange={v => setView(v as CollectView)} options={VIEWS.map(v => ({ ...v, count: data?.counts[v.value] }))} />
       <SearchBar value={query} onChangeText={setQuery} placeholder="Name, loan number, group or center" />
+      {onlyPromised ? (
+        <Callout tone="info" icon="calendar" title="Follow-ups" description="Only loans with a promise to pay that is not kept yet." action={{ label: 'Show the whole overdue list', onPress: () => setFollowUps(false) }} />
+      ) : null}
       {view === 'overdue' && data ? (
         <AppText variant="xs" tone="muted" num>{Object.entries(data.late).map(([days, n]) => `${days} days: ${n}`).join(' · ')}</AppText>
       ) : null}

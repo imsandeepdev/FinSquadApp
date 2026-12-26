@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useStore } from 'react-redux';
 import { useToast } from '../../../utils/provider/toastProvider';
 import { hasCode, isSessionError } from '../../../reduxSaga/Helper/common/apiHelper';
 import { errorFields, nextTarget, routeForError, targetForError } from '../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { VersionedForm, formOpened } from '../../../reduxSaga/Request/common/repeatSafe';
 import { callState } from '../../../reduxSaga/Slice/common/apiStatus';
 import { OnboardingApiKey, onboardingRequests } from '../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { RootState, useAppDispatch, useAppSelector } from '../../../reduxSaga/Store';
@@ -114,4 +115,18 @@ export const useSaveErrors = (values: object) => {
     [report],
   );
   return { fieldError: (key: string) => fields[key] || '', formError, clearErrors, dismiss: clearFormError, onError, blame: setFields };
+};
+
+/**
+ * The version a form had when the agent opened it, sent with its save as X-Base-Version (12, 13, 14, 18): the server then refuses
+ * to overwrite what someone else changed meanwhile (409 VERSION_CONFLICT) instead of losing it silently.
+ */
+export const useBaseVersion = (file: CustomerFile | null | undefined, form: VersionedForm) => {
+  const id = file?.customer.id;
+  // Taken once, when the file is first there: a later refresh of the file does not refresh what the agent sees in the form.
+  const atOpen = useRef<{ id: number; version?: string } | undefined>(undefined);
+  if (id !== undefined && atOpen.current?.id !== id) atOpen.current = { id, version: file?.versions?.[form] };
+  useEffect(() => {
+    if (atOpen.current) formOpened(atOpen.current.id, form, atOpen.current.version);
+  }, [id, form]);
 };

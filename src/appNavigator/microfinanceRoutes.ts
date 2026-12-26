@@ -8,6 +8,8 @@ import MoreScreen from '../screens/Microfinance/Shell/More';
 import ProfileScreen from '../screens/Microfinance/Shell/Profile';
 import NoProductScreen from '../screens/Microfinance/Shell/NoProduct';
 import JourneyGuideScreen from '../screens/Microfinance/Shell/JourneyGuide';
+import NotificationsScreen from '../screens/Microfinance/Shell/Notifications';
+import HelpScreen from '../screens/Microfinance/Shell/Help';
 import NewCustomerScreen from '../screens/Microfinance/Onboarding/NewCustomer';
 import CustomerOnboardingScreen from '../screens/Microfinance/Onboarding/CustomerOnboarding';
 import ConsentScreen from '../screens/Microfinance/Onboarding/Consent';
@@ -61,6 +63,8 @@ export const MFI_SCREENS: { name: string; component: React.ComponentType<any> }[
   { name: MFI_ROUTES.PROFILE, component: ProfileScreen },
   { name: MFI_ROUTES.NO_PRODUCT, component: NoProductScreen },
   { name: MFI_ROUTES.JOURNEY_GUIDE, component: JourneyGuideScreen },
+  { name: MFI_ROUTES.NOTIFICATIONS, component: NotificationsScreen },
+  { name: MFI_ROUTES.HELP, component: HelpScreen },
   { name: MFI_ROUTES.NEW_CUSTOMER, component: NewCustomerScreen },
   { name: MFI_ROUTES.CUSTOMER_ONBOARDING, component: CustomerOnboardingScreen },
   { name: MFI_ROUTES.CONSENT, component: ConsentScreen },

@@ -1,8 +1,9 @@
-/** Auth: login (1), profile (2), password change, logout. */
+/** Auth: login (1), profile (2), password change, logout, and this phone's registration (79 to 86). */
 
 /** What the Login screen sends; the saga adds the device fields. */
 export interface LoginCredentials {
-  mobile: string;
+  /** HR's id of the agent, e.g. EMP0019. */
+  staffId: string;
   password: string;
 }
 
@@ -49,6 +50,20 @@ export interface AgentUser {
   /** Active schemes assigned to the agent; never empty for a signed-in agent. */
   products?: AgentScheme[];
   permissions: string[];
+  /** Who the agent calls for help (Help screen); null when the branch has no active manager. */
+  branchManager?: BranchManager | null;
+}
+
+/** Who logged in on this phone last, kept on the phone for the welcome-back login. Never the password. */
+export interface RememberedLogin {
+  staffId: string;
+  name: string;
+  branch?: string | null;
+}
+
+export interface BranchManager {
+  name: string;
+  mobile: string | null;
 }
 
 export interface LoginSuccess {
@@ -81,7 +96,89 @@ export interface MeResponse {
   user: AgentUser;
 }
 
-export type LoginErrorCode = 'INVALID_CREDENTIALS' | 'AGENTS_ONLY' | 'KYC_PENDING' | 'KYC_REJECTED' | 'NO_PRODUCT' | 'RATE_LIMITED';
+export type LoginErrorCode =
+  | 'INVALID_CREDENTIALS' | 'AGENTS_ONLY' | 'KYC_PENDING' | 'KYC_REJECTED' | 'NO_PRODUCT' | 'RATE_LIMITED'
+  // The password is right, this phone may not log in (25 Dec 2026)
+  | 'NOT_REGISTERED' | 'DEVICE_PENDING' | 'DEVICE_REJECTED' | 'DEVICE_OTHER' | 'AGENT_BLOCKED';
+
+/** What the login errors of an unapproved phone carry next to `error` and `code` (read from ApiError.data). */
+export interface LoginRefusal {
+  /** DEVICE_PENDING */
+  requestedAt?: string;
+  branchManager?: BranchManager | null;
+  /** DEVICE_REJECTED */
+  rejectReason?: string | null;
+  /** AGENT_BLOCKED; `until` null = until the branch opens it again. */
+  blockReason?: string | null;
+  until?: string | null;
+  /** DEVICE_OTHER: the phone the agent is on, and the token for 83. */
+  device?: { name: string; since: string; waiting: boolean };
+  changeToken?: string;
+}
+
+// ---------- 79 to 86. Registering this phone, and a forgotten password (same three steps, `forgot: true`) ----------
+
+/** 79 (staff ID + branch ID) or 84 (staff ID alone, on the approved phone). */
+export interface RegisterStartPayload {
+  staffId: string;
+  branchId?: string;
+  forgot?: boolean;
+}
+
+export interface RegisteredStaff {
+  staffId: string;
+  name: string;
+  branch: string;
+  /** Masked: XXXXXX0018. */
+  mobile: string;
+}
+
+export interface RegisterStart {
+  /** Valid 15 minutes; the Authorization of the next two calls. */
+  registerToken: string;
+  staff: RegisteredStaff;
+}
+
+/** 80 / 85: the password is judged, then the OTP goes to the mobile HR has. */
+export interface RegisterOtpPayload {
+  password: string;
+  registerToken: string;
+  forgot?: boolean;
+}
+
+export interface RegisterOtpSent {
+  sentTo: string;
+  expiresInSeconds: number;
+  resendAfterSec: number;
+}
+
+/** 81 / 86. */
+export interface RegisterFinishPayload extends RegisterOtpPayload {
+  otp: string;
+}
+
+/** 81: the phone waits for the Branch Manager. Also kept on the phone, so the waiting screen is back after a restart. */
+export interface RegisterWaiting {
+  staffId: string;
+  requestedAt?: string;
+  branchManager?: BranchManager | null;
+}
+
+/** 81 answers `status: PENDING`; 86 answers `changed`. */
+export interface RegisterFinish {
+  status?: 'PENDING';
+  requestedAt?: string;
+  branchManager?: BranchManager | null;
+  changed?: boolean;
+}
+
+/** 82. */
+export interface RegisterStatus {
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NONE';
+  requestedAt?: string;
+  rejectReason?: string | null;
+  branchManager?: BranchManager | null;
+}
 
 /** Password changed from More: this phone stays logged in, the agent's other phones are logged out. */
 export interface PasswordChanged {

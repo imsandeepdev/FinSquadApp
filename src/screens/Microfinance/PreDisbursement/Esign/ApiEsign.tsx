@@ -1,5 +1,5 @@
-import React from 'react';
-import { Linking, View } from 'react-native';
+import React, { useState } from 'react';
+import { View } from 'react-native';
 import {
   ActionBar, ActionBarAction, AppButton, AppText, Avatar, Callout, Card, InfoNote, NextStepCard, ScreenLayout, StatusChip,
 } from '../../../../components';
@@ -12,6 +12,8 @@ import { STEP, TOTAL_STAGES, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError } from '../../Onboarding/useOnboarding';
 import { useOpenFile } from '../../useOpenFile';
+import WebPageSheet from '../../WebPageSheet';
+import PapersNext from '../PapersNext';
 import { usePapers } from '../../useStageApi';
 
 /** Loan agreement: send it for eSign (50), see who has signed, send the link again (51), ask for the news (54), read the document. */
@@ -20,6 +22,8 @@ const ApiEsign: React.FC<{ customerId: number }> = ({ customerId }) => {
   const onApiError = useApiError();
   const { open, opening } = useOpenFile();
   const { dispatch, papers, read, load, call } = usePapers(customerId);
+  /** The signing page open inside the app. */
+  const [page, setPage] = useState<{ url: string; title: string } | null>(null);
   if (!papers) return <FileGate title="Loan agreement" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the agreement" onRetry={load} />;
 
   const { agreement } = papers;
@@ -37,7 +41,9 @@ const ApiEsign: React.FC<{ customerId: number }> = ({ customerId }) => {
   const actions: ActionBarAction[] = pending
     ? [
         {
+          // Small, beside Refresh on one line.
           label: 'Resend link',
+          icon: 'send',
           loading: call('resendAgreement').loading,
           onPress: () => dispatch(payoutRequests.resendAgreement(undefined, { onSuccess: () => toast.show('Link sent again by SMS'), onError: onApiError })),
         },
@@ -52,7 +58,7 @@ const ApiEsign: React.FC<{ customerId: number }> = ({ customerId }) => {
       stage={stageProps(STEP.predisb)}
       onRefresh={load}
       refreshing={read.loading}
-      footer={signed || papers.payoutStarted ? undefined : <ActionBar actions={actions} />}>
+      footer={signed || papers.payoutStarted ? <PapersNext papers={papers} customerId={customerId} /> : <ActionBar layout={actions.length === 2 ? 'row' : undefined} actions={actions} />}>
       {signed ? (
         <NextStepCard state="done" title="Everyone has signed the agreement" description={`Signed on ${fromApiDate(agreement.signedAt)}`} />
       ) : pending ? (
@@ -88,7 +94,7 @@ const ApiEsign: React.FC<{ customerId: number }> = ({ customerId }) => {
               icon="link"
               title="Open on this phone"
               containerStyle={{ marginTop: rs(10) }}
-              onPress={() => Linking.openURL(p.signUrl!).catch(() => toast.show('Could not open the page', { tone: 'danger' }))}
+              onPress={() => setPage({ url: p.signUrl!, title: `${p.name} signs` })}
             />
           ) : null}
         </Card>
@@ -104,6 +110,15 @@ const ApiEsign: React.FC<{ customerId: number }> = ({ customerId }) => {
           onPress={() => open(path, `Agreement-${papers.application.applicationNo}`)}
         />
       ) : null}
+      {/* Closed: ask the server (54) whether she signed, so the chips are right without a tap on Refresh. */}
+      <WebPageSheet
+        url={page?.url ?? null}
+        title={page?.title ?? ''}
+        onClose={() => {
+          setPage(null);
+          dispatch(payoutRequests.refreshPapers(undefined, { onError: onApiError }));
+        }}
+      />
     </ScreenLayout>
   );
 };

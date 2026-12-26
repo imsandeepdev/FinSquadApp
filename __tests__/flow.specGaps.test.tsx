@@ -83,11 +83,11 @@ describe('income', () => {
   test('a saved assessment leaves no draft, also while its result is still on screen', async () => {
     const key = `draft.${fake.USER.id}.income.${ID}`;
     const app = await launch(R.INCOME_ASSESSMENT, undefined, { stage: 'income' });
-    await app.press('Next: Expenses');
     await act(() => hosts(app, p => typeof p.onChangeText === 'function' && p.value === '10,000').pop()!.props.onChangeText('9000'));
     await app.wait(1000);
     expect(await loadPending(key)).toBeTruthy();
-    await app.press('Next: Household');
+    await app.press('Next: Co-applicant');
+    await app.press('Next: Expenses');
     await app.press('Check eligibility');
     await app.wait(1000);
     expect(await loadPending(key)).toBeNull();
@@ -176,6 +176,33 @@ test('the group shows its CGT log: each session held, when, who came and who hel
   await app.unmount();
 });
 
+test('CGT hidden on the panel (29 cgt.mode): no training row, no log, and the GRT does not wait for it', async () => {
+  const held = { id: 1, sessionNo: 1, status: 'Done', startedAt: new Date(2026, 11, 17, 10).toISOString(), endedAt: new Date(2026, 11, 17, 11).toISOString(), topics: ['JLG'], present: 4, total: 4, notes: null, conductedBy: 'Pinky Sharma', testLocation: false };
+  const setup = (cgtMode?: string) => () => { fake.seedGroup(fake.seedCenter().id, [], { cgtDone: 1, sessions: [held], ...(cgtMode ? { cgtMode } : {}) }); };
+  const hidden = await launch(R.GROUP, { groupId: 1 }, { stage: null, setup: setup('HIDDEN') });
+  expect(hidden.see('Joint-liability pledge')).toBe(true);
+  expect(hidden.see('Training (CGT)')).toBe(false);
+  expect(hidden.see('CGT log')).toBe(false);
+  await hidden.unmount();
+
+  const optional = await launch(R.GROUP, { groupId: 1 }, { stage: null, setup: setup('OPTIONAL') });
+  expect(optional.see('Training (CGT) · optional')).toBe(true);
+  expect(optional.see('CGT log')).toBe(true);
+  await optional.unmount();
+
+  // The GRT request waits for three sessions only where the training is required (a group that does not say is).
+  const grtOptional = await launch(R.GRT_REQUEST, { groupId: 1 }, { stage: null, setup: setup('OPTIONAL') });
+  expect(grtOptional.see('Finish CGT 2 first')).toBe(false);
+  await grtOptional.unmount();
+  const grtRequired = await launch(R.GRT_REQUEST, { groupId: 1 }, { stage: null, setup: setup() });
+  expect(grtRequired.see('Finish CGT 2 first')).toBe(true);
+  await grtRequired.unmount();
+
+  const session = await launch(R.CGT_SESSION, { groupId: 1 }, { stage: null, setup: setup('HIDDEN') });
+  expect(session.see('This branch does not hold the training')).toBe(true);
+  await session.unmount();
+});
+
 test('no CGT held yet: no log', async () => {
   const app = await launch(R.GROUP, { groupId: 1 }, { stage: null, setup: () => { fake.seedGroup(fake.seedCenter().id); } });
   expect(app.see('CGT log')).toBe(false);
@@ -201,7 +228,7 @@ test('More > Change password: checked on the phone, a wrong current password sho
   const app = await launch('MainApp', undefined, { stage: null });
   await app.press('More');
   await app.press('Change password');
-  await app.type('At least 10 characters, letters and digits', 'Fresh@12345');
+  await app.type('At least 8 characters, letters and digits', 'Fresh@12345');
   await app.type('Current password', 'Wrong@12345');
   await app.press('Save password');
   expect(app.see('The current password is not correct')).toBe(true);
@@ -305,4 +332,13 @@ describe('center flow against API 21 to 28', () => {
     expect(create.see('Step 5 of 10')).toBe(false);
     await create.unmount();
   });
+});
+
+test('a made-up GPS: the real app says so and is refused; only a debug build marks it a test location', () => {
+  const { placeFlags } = require('../src/utils/location');
+  expect(placeFlags(false, false)).toEqual({});
+  expect(placeFlags(false, true)).toEqual({}); // a real fix is never marked
+  expect(placeFlags(true, false)).toEqual({ isMockLocation: true }); // release build
+  expect(placeFlags(true, true)).toEqual({ testLocation: true }); // simulator, debug build
+  expect(placeFlags(true)).toEqual({ isMockLocation: true }); // under jest the debug path is off
 });

@@ -74,7 +74,7 @@ const HomeScreen = () => {
       inkStatusBar
       onRefresh={load}
       refreshing={read.loading && !!d}
-      header={<Hero user={user} alerts={alerts} offline={offline} waiting={demo ? WAITING_TOTAL : null} onToggleOffline={() => setDemo(v => !v)} onOpenSync={openQueue} />}
+      header={<Hero user={user} unread={d?.notifications?.unread ?? 0} onOpenNotifications={() => navigation.navigate(MFI_ROUTES.NOTIFICATIONS)} offline={offline} waiting={demo ? WAITING_TOTAL : null} onToggleOffline={() => setDemo(v => !v)} onOpenSync={openQueue} />}
       hero={
         <HeroStats
           items={stats}

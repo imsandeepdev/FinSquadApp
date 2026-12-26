@@ -49,12 +49,30 @@ export const getLocation = async (): Promise<GpsFix> => {
   });
 };
 
+/** Straight-line metres between two spots (haversine), for the checks the phone makes before a save. */
+export const metresApart = (a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) => {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h)));
+};
+
+/** A debug build that is not under jest: the simulator, or a developer's phone. Never true in a release build. */
+const TEST_BUILD = __DEV__ && typeof jest === 'undefined';
+
+/**
+ * What goes with a spot whose GPS the phone says is made up. The real app says so (`isMockLocation`) and the server refuses it
+ * (MOCK_LOCATION). A simulator's place is always made up, so a debug build sends `testLocation` instead: the test server takes
+ * it and marks the record "test location"; the real server refuses it too (TEST_LOCATION).
+ */
+export const placeFlags = (mocked: boolean, testBuild = TEST_BUILD): { isMockLocation?: boolean; testLocation?: boolean } =>
+  !mocked ? {} : testBuild ? { testLocation: true } : { isMockLocation: true };
+
 /** The spot for calls that take it as evidence only (11, 33, 38, 55, 57): after 6 seconds, or with the GPS off, the call goes without it.
  * A made-up place is sent as such (isMockLocation): the server refuses it. */
-export const spotIfKnown = (): Promise<{ latitude?: number; longitude?: number; isMockLocation?: boolean }> =>
+export const spotIfKnown = (): Promise<{ latitude?: number; longitude?: number; isMockLocation?: boolean; testLocation?: boolean }> =>
   new Promise(resolve => {
     const timer = setTimeout(() => resolve({}), 6000);
     getLocation()
-      .then(({ latitude, longitude, mocked }) => resolve({ latitude, longitude, ...(mocked ? { isMockLocation: true } : {}) }), () => resolve({}))
+      .then(({ latitude, longitude, mocked }) => resolve({ latitude, longitude, ...placeFlags(mocked) }), () => resolve({}))
       .finally(() => clearTimeout(timer));
   });

@@ -1,3 +1,4 @@
+import { InsuranceCover } from '../../../../reduxSaga/TypeRequest/loan';
 import { Frequency } from './utils';
 
 export interface CoApplicantValues {
@@ -12,6 +13,8 @@ export interface CoApplicantValues {
   sharesBorrowerMobile: boolean;
   /** A code of lookups.occupation. */
   occupation: string;
+  /** Only the last 4 digits of the Aadhaar number: the whole number is never typed here. */
+  aadhaarLast4: string;
 }
 
 export interface NomineeValues {
@@ -20,6 +23,7 @@ export interface NomineeValues {
   /** DD/MM/YYYY. */
   dob: string;
   mobile: string;
+  aadhaarLast4: string;
 }
 
 /** Digits only for the amounts; formatted on display. Keys as the API names them, so levels and server errors match. */
@@ -35,11 +39,12 @@ export interface UtilisationValues {
 export interface LoanForm {
   productId: number;
   amount: number;
+  /** 0 = not chosen yet: no tenure is chosen for the agent. */
   tenureMonths: number;
   frequency: Frequency;
   purpose: string;
   purposeNote: string;
-  insurance: boolean;
+  insuranceCover: InsuranceCover;
   coApplicant: CoApplicantValues;
   sameNominee: boolean;
   nominee: NomineeValues;

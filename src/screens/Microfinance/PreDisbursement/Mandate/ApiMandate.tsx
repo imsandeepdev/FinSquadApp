@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Linking } from 'react-native';
 import {
-  ActionBar, ActionBarAction, AppText, AppTextInput, Callout, Card, InfoNote, KeyValueList, NextStepCard, ScreenLayout, SegmentedControl,
+  ActionBar, ActionBarAction, AppButton, AppText, AppTextInput, Callout, Card, InfoNote, KeyValueList, NextStepCard, ScreenLayout, SegmentedControl,
 } from '../../../../components';
 import { useDialog } from '../../../../utils/provider/dialogProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
@@ -15,6 +14,8 @@ import { STEP, TOTAL_STAGES, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError } from '../../Onboarding/useOnboarding';
 import { usePapers } from '../../useStageApi';
+import WebPageSheet from '../../WebPageSheet';
+import PapersNext from '../PapersNext';
 
 const TYPES: { label: string; value: MandateTypeCode }[] = [
   { label: 'UPI AutoPay', value: 'UPI_AUTOPAY' },
@@ -27,6 +28,8 @@ const ApiMandate: React.FC<{ customerId: number }> = ({ customerId }) => {
   const { confirm } = useDialog();
   const onApiError = useApiError();
   const { dispatch, papers, read, load, call } = usePapers(customerId);
+  /** The bank's Autopay page open inside the app. */
+  const [page, setPage] = useState<string | null>(null);
   const [type, setType] = useState<MandateTypeCode>('UPI_AUTOPAY');
   const [vpa, setVpa] = useState('');
   const [vpaError, setVpaError] = useState('');
@@ -56,13 +59,12 @@ const ApiMandate: React.FC<{ customerId: number }> = ({ customerId }) => {
   const actions: ActionBarAction[] = pending
     ? [
         {
+          // Small, beside Refresh on one line ("Open on this phone" is in the page, as on the loan agreement).
           label: 'Resend link',
+          icon: 'send',
           loading: call('resendMandate').loading,
           onPress: () => dispatch(payoutRequests.resendMandate(undefined, { onSuccess: () => toast.show('Link sent again'), onError: onApiError })),
         },
-        ...(mandate?.authUrl
-          ? [{ label: 'Open on this phone', onPress: () => Linking.openURL(mandate.authUrl!).catch(() => toast.show('Could not open the page', { tone: 'danger' })) }]
-          : []),
         { label: 'Refresh', icon: 'refresh', loading: call('refreshPapers').loading, onPress: () => dispatch(payoutRequests.refreshPapers(undefined, { onError: onApiError })) },
       ]
     : [
@@ -83,11 +85,19 @@ const ApiMandate: React.FC<{ customerId: number }> = ({ customerId }) => {
       stage={stageProps(STEP.predisb)}
       onRefresh={load}
       refreshing={read.loading}
-      footer={active || papers.payoutStarted ? undefined : <ActionBar actions={actions} hint={pending || papers.bankAccount ? undefined : 'Add her bank account first'} />}>
+      footer={active || papers.payoutStarted ? <PapersNext papers={papers} customerId={customerId} /> : <ActionBar layout={actions.length === 2 ? 'row' : undefined} actions={actions} hint={pending || papers.bankAccount ? undefined : 'Add her bank account first'} />}>
       {active ? (
         <NextStepCard state="done" title="Autopay is approved" description={mandate.umrn ? `UMRN ${mandate.umrn}` : undefined} />
       ) : pending ? (
-        <NextStepCard state="waiting" who="Customer" title="She approves Autopay on her phone" description="The link went by SMS. After she approves, tap Refresh." />
+        <>
+          <NextStepCard state="waiting" who="Customer" title="She approves Autopay on her phone" description="The link went by SMS. After she approves, tap Refresh." />
+          {mandate?.authUrl ? (
+            <>
+              <AppButton variant="tonal" icon="link" title="Open on this phone" onPress={() => setPage(mandate.authUrl!)} />
+              <InfoNote>No phone of her own? Open the page here: she approves it herself. Never approve it for her.</InfoNote>
+            </>
+          ) : null}
+        </>
       ) : (
         <NextStepCard
           title={mandate ? 'Autopay did not go through: try again' : 'Send the Autopay link'}
@@ -135,6 +145,14 @@ const ApiMandate: React.FC<{ customerId: number }> = ({ customerId }) => {
       ) : null}
       {pending ? <InfoNote icon="info">The OTP goes to her mobile, also when the page is opened on this phone.</InfoNote> : null}
       {papers.payoutStarted && !active ? <Callout tone="neutral" icon="lock" description="The payout has started: Autopay cannot change any more." /> : null}
+      <WebPageSheet
+        url={page}
+        title="Set up Autopay"
+        onClose={() => {
+          setPage(null);
+          dispatch(payoutRequests.refreshPapers(undefined, { onError: onApiError }));
+        }}
+      />
     </ScreenLayout>
   );
 };

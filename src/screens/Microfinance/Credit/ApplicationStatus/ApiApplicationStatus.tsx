@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import {
+  AppButton,
   ActionBar, ActionBarAction, AppIcon, AppText, Callout, Card, InfoNote, KeyValueList, ListCard, NextStepCard, ScreenLayout, SectionCard, StatusChip,
 } from '../../../../components';
 import { KeyValueItem } from '../../../../components/KeyValueList';
@@ -11,11 +12,12 @@ import { formatINR } from '../../../../utils/format';
 import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { targetForScreen } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
-import { CreditDecision, CustomerFile } from '../../../../reduxSaga/TypeRequest/onboarding';
+import { CreditDecision, CustomerFile, DecisionFix } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { STEP, TABS, TOTAL_STAGES, goToTab, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useOnboarding } from '../../Onboarding/useOnboarding';
 import Chain, { ChainNode } from './Chain';
+import TrailCard from './TrailCard';
 import { getStyles } from './styles';
 
 const decidedLine = (d: CreditDecision) => [d.by, fromApiDate(d.at)].filter(Boolean).join(' · ');
@@ -61,6 +63,9 @@ const ApiApplicationStatus = () => {
   if (!file) return <FileGate title="Application status" />;
 
   const { customer, application, decision, nextAction } = file;
+  /** The screen a fix names; a rejected paper opens the documents step of the loan application. */
+  const fixIt = (f: DecisionFix) =>
+    f.code === 'DOCUMENT' ? navigation.navigate(MFI_ROUTES.LOAN_APPLICATION, { part: 'documents' }) : go(f.screen);
   const go = (screen: string) => {
     const { route, params } = targetForScreen(screen, file);
     navigation.navigate(route, params);
@@ -98,16 +103,30 @@ const ApiApplicationStatus = () => {
           <AppText variant="h">{decision.reason ?? 'See the credit team’s note'}</AppText>
           <AppText variant="caption" tone="muted">{decidedLine(decision)}</AppText>
         </Card>
-        <ListCard
-          items={[
-            { icon: 'trending', title: 'Change the income', subtitle: 'Business, household and other loans', onPress: () => navigation.navigate(MFI_ROUTES.INCOME_ASSESSMENT) },
-            { icon: 'file', title: 'Change the loan application', subtitle: 'Scheme, amount, people, loan use and documents', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_APPLICATION) },
-            ...rejected.map(d => ({
-              icon: 'alert' as const, tone: 'danger' as const, title: d.name, subtitle: d.reason ?? 'Upload a new one',
-              onPress: () => navigation.navigate(MFI_ROUTES.LOAN_APPLICATION, { part: 'documents' }),
-            })),
-          ]}
-        />
+        {decision.fixes?.length ? (
+          // Everything credit asked for, each its own line with its state.
+          <ListCard
+            items={decision.fixes.map(f => ({
+              icon: f.done ? ('checkCircle' as const) : f.code === 'DOCUMENT' ? ('alert' as const) : ('pen' as const),
+              tone: f.done ? ('success' as const) : f.required ? ('danger' as const) : ('neutral' as const),
+              title: f.title,
+              subtitle: [f.done ? 'Done' : f.required ? 'To fix' : 'Optional', f.note].filter(Boolean).join(' · '),
+              right: f.done ? undefined : <AppButton size="sm" variant="tonal" title="Fix" onPress={() => fixIt(f)} />,
+              onPress: () => fixIt(f),
+            }))}
+          />
+        ) : (
+          <ListCard
+            items={[
+              { icon: 'trending', title: 'Change the income', subtitle: 'Business, household and other loans', onPress: () => navigation.navigate(MFI_ROUTES.INCOME_ASSESSMENT) },
+              { icon: 'file', title: 'Change the loan application', subtitle: 'Scheme, amount, people, loan use and documents', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_APPLICATION) },
+              ...rejected.map(d => ({
+                icon: 'alert' as const, tone: 'danger' as const, title: d.name, subtitle: d.reason ?? 'Upload a new one',
+                onPress: () => navigation.navigate(MFI_ROUTES.LOAN_APPLICATION, { part: 'documents' }),
+              })),
+            ]}
+          />
+        )}
       </>
     );
   } else if (decision?.outcome === 'SANCTIONED' && decision.sanctioned) {
@@ -189,11 +208,12 @@ const ApiApplicationStatus = () => {
       stage={stageProps(STEP.approval)}
       onRefresh={load}
       refreshing={read.loading}
-      footer={<ActionBar actions={actions} />}>
+      footer={<ActionBar layout={actions.length > 1 ? 'row' : undefined} actions={actions} />}>
       {read.error && !read.loading ? (
         <Callout tone={read.error.status === 0 ? 'warning' : 'danger'} icon="alert" title="Could not refresh" description={read.error.message} action={{ label: 'Retry', onPress: load }} />
       ) : null}
       {body}
+      <TrailCard trail={file.trail} />
       <Chain nodes={chainOf(file)} />
     </ScreenLayout>
   );

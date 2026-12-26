@@ -55,7 +55,7 @@ const STEP_KEY: Record<string, string> = {
 
 const TITLE: Record<number, string> = {
   [STEP.onboard]: 'Verify the customer',
-  [STEP.income]: 'Check household income',
+  [STEP.income]: 'Household Income',
   [STEP.apply]: 'Fill the loan application',
   [STEP.center]: 'Join a village center',
   [STEP.group]: 'Form your group',

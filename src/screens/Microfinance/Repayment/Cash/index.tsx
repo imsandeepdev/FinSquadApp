@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import { ActionBar, AppButton, AppText, Callout, Card, EmptyState, KeyValueList, MeterBar, ScreenLayout, SectionCard, StatusChip } from '../../../../components';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { ActionBar, AppButton, AppText, Callout, Card, EmptyState, KeyValueList, ListRow, MeterBar, NextStepCard, ScreenLayout, SectionCard, StatusChip } from '../../../../components';
 import { ENDPOINTS } from '../../../../reduxSaga/Config';
 import { responsiveSize as rs } from '../../../../res';
 import { formatMoney } from '../../../../utils/format';
@@ -12,6 +12,7 @@ import { NOTHING_SAVED, denominationCounts } from '../../../../reduxSaga/Helper/
 import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { Deposit } from '../../../../reduxSaga/TypeRequest/collect';
+import { goToTab, TABS } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useCollectApi } from '../../useStageApi';
 import { useOpenFile } from '../../useOpenFile';
@@ -28,6 +29,7 @@ const STATUS: Record<Deposit['status'], { label: string; tone: 'warning' | 'succ
 const CashScreen = () => {
   const { theme: { themeColor } } = useTheme();
   const toast = useToast();
+  const navigation = useNavigation<any>();
   const { open, opening } = useOpenFile();
   const { dispatch, collect, call } = useCollectApi();
   const read = call('fetchCash');
@@ -94,6 +96,10 @@ const CashScreen = () => {
   const last = cash.deposits[0];
   const refused = last?.status === 'REJECTED' && cash.cashInHand > 0 ? last : null;
   const canDeposit = cash.cashInHand > 0 && !pending;
+  const startDeposit = () => {
+    setRefill(null);
+    setSheet(true);
+  };
 
   return (
     <ScreenLayout
@@ -101,7 +107,8 @@ const CashScreen = () => {
       subtitle={`Collected today ${formatMoney(cash.collectedToday)}`}
       onRefresh={load}
       refreshing={read.loading}
-      footer={canDeposit ? <ActionBar actions={[{ label: 'Deposit cash', icon: 'banknote', onPress: () => { setRefill(null); setSheet(true); } }]} /> : undefined}>
+      // Always a way on: the deposit while cash is in hand, else back to the collections.
+      footer={<ActionBar actions={[canDeposit ? { label: 'Deposit cash', icon: 'banknote', onPress: startDeposit } : { label: 'Go to collections', icon: 'wallet', onPress: () => goToTab(navigation, TABS.COLLECT) }]} />}>
       {pending ? (
         <PendingSave
           what="deposit"
@@ -113,6 +120,13 @@ const CashScreen = () => {
           dropping={call('dropDeposit').loading}
         />
       ) : null}
+      {pending ? null : canDeposit ? (
+        <NextStepCard title={`Deposit ${formatMoney(inHand)}`} description={cash.cashiers.length ? 'Hand it to one of the people below at your branch, or deposit it in the bank. Count the notes with them.' : 'Deposit it in the bank and take a photo of the slip.'} />
+      ) : cash.waiting > 0 ? (
+        <NextStepCard state="waiting" who="Branch" title={`${formatMoney(cash.waiting)} deposited`} description="The branch counts it, then your payments are checked and approved. Pull to refresh later." />
+      ) : (
+        <NextStepCard state="done" title="No cash to deposit" description="Cash you collect shows here until you deposit it." />
+      )}
       {refused ? (
         <Callout tone="danger" icon="xCircle" title={`${refused.checkedBy ?? 'The branch'} refused ${formatMoney(refused.amount)}`} description={[refused.note, 'The cash is counted as yours again.'].filter(Boolean).join(' · ')} />
       ) : null}
@@ -142,6 +156,15 @@ const CashScreen = () => {
             ]}
           />
           <AppText variant="xs" tone="muted">Cash and UPI you collected show as paid only after this. Cash is checked once its deposit is verified.</AppText>
+        </SectionCard>
+      ) : null}
+
+      {canDeposit ? (
+        <SectionCard title="Who takes the cash" icon="users" titleStyle="bold" flush>
+          {cash.cashiers.map((c, i) => (
+            <ListRow key={c.id} divider={i > 0} icon="user" title={c.name} subtitle={c.role} />
+          ))}
+          <ListRow divider={!!cash.cashiers.length} icon="banknote" title="Bank" subtitle="With the slip number and a photo of the slip" />
         </SectionCard>
       ) : null}
 

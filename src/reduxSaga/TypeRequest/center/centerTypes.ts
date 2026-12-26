@@ -79,6 +79,8 @@ export interface CenterBody {
   longitude: number;
   gpsAccuracyM?: number;
   isMockLocation?: boolean;
+  /** Debug builds only, for a simulator's made-up place: the test server takes it, the real one refuses (TEST_LOCATION). */
+  testLocation?: boolean;
   /** 1-8, default 4. */
   targetGroups?: number;
 }

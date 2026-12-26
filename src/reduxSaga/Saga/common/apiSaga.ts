@@ -5,7 +5,7 @@
  */
 import { Action } from '@reduxjs/toolkit';
 import { put } from 'redux-saga/effects';
-import { isSessionError, toApiError } from '../../Helper/common/apiHelper';
+import { isSessionError, logoutReason, toApiError } from '../../Helper/common/apiHelper';
 import { sessionExpired } from '../../Slice/auth/authSlice';
 import { ApiCallbacks, ApiError, KnownErrorCode } from '../../TypeRequest/common/apiTypes';
 
@@ -30,6 +30,8 @@ export function* runApi<K extends string, R>(
   key: K,
   callbacks: ApiCallbacks<R> | undefined,
   body: () => Generator<unknown, R, any>,
+  /** false for calls made before a login (registration): their 401 is the registerToken's, not a session's. */
+  session = true,
 ): Generator<unknown, R | undefined, any> {
   yield put(actions.apiStart(key));
   let result: R;
@@ -38,7 +40,7 @@ export function* runApi<K extends string, R>(
   } catch (e) {
     const error = toApiError(e);
     yield put(actions.apiFail({ key, error }));
-    if (isSessionError(error)) yield put(sessionExpired());
+    if (session && isSessionError(error)) yield put(sessionExpired(logoutReason(error)));
     runCallback(callbacks?.onError, error);
     return undefined;
   }

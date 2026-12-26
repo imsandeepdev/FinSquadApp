@@ -1,16 +1,17 @@
 import { App, fake, launch } from './helpers/flow';
 import * as roleProvider from '../src/utils/provider/roleProvider';
 import { MFI_ROUTES as R } from '../src/utils/const';
-import { getAuthToken } from '../src/reduxSaga/Config';
+import { getAuthToken, loadPending } from '../src/reduxSaga/Config';
+import { REMEMBERED_LOGIN } from '../src/reduxSaga/Helper/auth/authHelper';
 import { store } from '../src/reduxSaga/Store';
 
 jest.useFakeTimers();
 
-const MOBILE = '10-digit mobile';
+const STAFF_ID = 'Staff ID, for example EMP0019';
 
 /** Fills the form like a user and taps Log in; the fake API answers inside the tap. */
-const logIn = async (app: App, password: string, mobile = fake.AGENT.mobile) => {
-  await app.type(MOBILE, mobile);
+const logIn = async (app: App, password: string, staffId = fake.AGENT.staffId) => {
+  await app.type(STAFF_ID, staffId);
   await app.type('Password', password);
   await app.press('Log in');
 };
@@ -47,7 +48,7 @@ describe('flow: Splash and Login', () => {
     expect(app.see('Loan lifecycle')).toBe(true);
     expect(getAuthToken()).toMatch(/^tok-/);
     const login = fake.calls.find(c => c.path === '/mobile/auth/login')!;
-    expect(login.body).toMatchObject({ mobile: fake.AGENT.mobile, deviceId: 'test-device-id', platform: 'ios' });
+    expect(login.body).toMatchObject({ staffId: fake.AGENT.staffId, deviceId: 'test-device-id', platform: 'ios' });
     expect(login.auth).toBeUndefined();
     expect(store.getState().master.lookups).not.toBeNull();
     await app.unmount();
@@ -69,23 +70,17 @@ describe('flow: Splash and Login', () => {
     await app.unmount();
   });
 
-  test('Log in stays disabled until a 10-digit mobile and a password are filled', async () => {
+  test('Log in stays disabled until a Staff ID and a password are filled; the ID is sent in capitals', async () => {
     const app = await launch('Login');
     await expect(app.press('Log in')).rejects.toThrow('disabled');
-    await app.type(MOBILE, '98100');
-    await app.type('Password', 'x');
+    await app.type(STAFF_ID, 'em');
+    await app.type('Password', fake.AGENT.password);
     await expect(app.press('Log in')).rejects.toThrow('disabled');
-    await app.type(MOBILE, fake.AGENT.mobile);
+    await app.type(STAFF_ID, ' emp-0019 ');
     await app.press('Log in');
-    await app.unmount();
-  });
-
-  test('a mobile not starting 6-9 is caught on the phone and never sent', async () => {
-    const app = await launch('Login');
-    await logIn(app, 'secret1', '1234567890');
-    app.expectRoute('Login');
-    expect(app.see('A mobile number starts with 6, 7, 8 or 9.')).toBe(true);
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.calls.find(c => c.path === '/mobile/auth/login')!.body).toMatchObject({ staffId: 'EMP0019' });
+    expect(fake.calls.find(c => c.path === '/mobile/auth/login')!.body).not.toHaveProperty('mobile');
+    app.expectRoute('Home');
     await app.unmount();
   });
 
@@ -93,11 +88,11 @@ describe('flow: Splash and Login', () => {
     const app = await launch('Login');
     await logIn(app, 'wrong');
     app.expectRoute('Login');
-    expect(app.see('Mobile number or password is incorrect · 2 attempt(s) left')).toBe(true);
+    expect(app.see('Staff ID or password is incorrect · 2 attempt(s) left')).toBe(true);
     expect(app.text()).not.toMatch(/401|INVALID|RATE_LIMITED/);
     // typing again clears the message
     await app.type('Password', 'secret1');
-    expect(app.see('Mobile number or password is incorrect')).toBe(false);
+    expect(app.see('Staff ID or password is incorrect')).toBe(false);
     await app.unmount();
   });
 
@@ -134,10 +129,10 @@ describe('flow: Splash and Login', () => {
 
   test('first login asks for a new password (change-password with the changeToken), then opens Home', async () => {
     const app = await launch('Login');
-    await logIn(app, fake.NEW_AGENT.password, fake.NEW_AGENT.mobile);
+    await logIn(app, fake.NEW_AGENT.password, fake.NEW_AGENT.staffId);
     app.expectRoute('Login');
     expect(app.see('Set a new password')).toBe(true);
-    await app.type('At least 10 characters, letters and digits', 'MyOwnPass#1');
+    await app.type('At least 8 characters, letters and digits', 'MyOwnPass#1');
     await app.press('Save password');
     const change = fake.calls.find(c => c.path === '/mobile/auth/change-password')!;
     expect(change.auth).toBe('Bearer chg-1');
@@ -172,6 +167,64 @@ describe('flow: Splash and Login', () => {
     expect(fake.calls.map(c => c.path)).toContain('/mobile/auth/logout');
     expect(getAuthToken()).toBeNull();
     app.expectRoute('Login');
+    await app.unmount();
+  });
+});
+
+describe('flow: welcome-back login (the phone remembers who logged in last)', () => {
+  const PINKY = { staffId: fake.AGENT.staffId, name: 'Pinky Sharma', branch: 'Lucknow Branch' };
+
+  test('a login is remembered on the phone: staff ID, name and branch, never the password', async () => {
+    const app = await launch('Login');
+    await logIn(app, fake.AGENT.password);
+    app.expectRoute('Home');
+    const kept = await loadPending(REMEMBERED_LOGIN);
+    expect(kept).toEqual(PINKY);
+    expect(JSON.stringify(kept)).not.toContain(fake.AGENT.password);
+    await app.unmount();
+  });
+
+  test('her badge, only the password, "Start duty": the login goes with the remembered staff ID', async () => {
+    const app = await launch('Login', undefined, { remembered: PINKY });
+    expect(['Pinky Sharma', 'EMP0019', 'Lucknow Branch', 'Welcome back, Pinky'].every(t => app.see(t))).toBe(true);
+    expect(app.tree.root.findAll(n => n.props.placeholder === STAFF_ID)).toHaveLength(0);
+    expect(app.see('Register this phone')).toBe(false);
+    await expect(app.press('Start duty')).rejects.toThrow('disabled');
+    await app.type('Password', fake.AGENT.password);
+    await app.press('Start duty');
+    expect(fake.calls.find(c => c.path === '/mobile/auth/login')!.body).toMatchObject({ staffId: 'EMP0019', password: fake.AGENT.password });
+    app.expectRoute('Home');
+    await app.unmount();
+  });
+
+  test('a wrong password still shows the server message on the badge screen', async () => {
+    const app = await launch('Login', undefined, { remembered: PINKY });
+    await app.type('Password', 'wrong');
+    await app.press('Start duty');
+    app.expectRoute('Login');
+    expect(app.see('Staff ID or password is incorrect · 2 attempt(s) left')).toBe(true);
+    expect(app.see('Pinky Sharma')).toBe(true);
+    await app.unmount();
+  });
+
+  test('"Not Pinky?" forgets her and brings the full login back, also the next time', async () => {
+    const app = await launch('Login', undefined, { remembered: PINKY });
+    await app.press('Not Pinky?');
+    expect(app.see('Welcome back')).toBe(true);
+    expect(app.see('Pinky Sharma')).toBe(false);
+    expect(app.tree.root.findAll(n => n.props.placeholder === STAFF_ID).length).toBeGreaterThan(0);
+    expect(app.see('Register this phone')).toBe(true);
+    expect(await loadPending(REMEMBERED_LOGIN)).toBeNull();
+    await app.type(STAFF_ID, 'EMP0020');
+    expect(app.tree.root.findAll(n => n.props.placeholder === STAFF_ID).pop()!.props.value).toBe('EMP0020'); // her ID is not left in the field
+    await app.unmount();
+  });
+
+  test('"Forgot password?" on the badge screen opens it with her staff ID', async () => {
+    const app = await launch('Login', undefined, { remembered: PINKY });
+    await app.press('Forgot password?');
+    app.expectRoute('Register');
+    expect(app.tree.root.findAll(n => n.props.placeholder === 'For example EMP0019').pop()!.props.value).toBe('EMP0019');
     await app.unmount();
   });
 });

@@ -14,6 +14,7 @@ import {
   UpdateGroupBody,
 } from '../../TypeRequest/group/groupTypes';
 import { apiRequest } from '../common/apiRequest';
+import { orReadAgain, repeatSafe } from '../common/repeatSafe';
 
 export const groupApi = {
   /** 27. */
@@ -43,11 +44,14 @@ export const groupApi = {
 
   /** 33. */
   signPledge: (groupId: number, body: PledgeBody) =>
-    apiRequest<Group>({ url: ENDPOINTS.GROUP_PLEDGE(groupId), method: 'POST', body }),
+    // One signature per member is one record.
+    repeatSafe(`pledge.${groupId}.${body.customerId}`, body, headers => apiRequest<Group>({ url: ENDPOINTS.GROUP_PLEDGE(groupId), method: 'POST', body, headers }))
+      .then(res => orReadAgain(res, () => apiRequest<Group>({ url: ENDPOINTS.GROUP(groupId) }))),
 
   /** 34. */
   recordCgt: (groupId: number, body: CgtBody) =>
-    apiRequest<CgtResponse>({ url: ENDPOINTS.GROUP_CGT(groupId), method: 'POST', body }),
+    repeatSafe(`cgt.${groupId}`, body, headers => apiRequest<CgtResponse>({ url: ENDPOINTS.GROUP_CGT(groupId), method: 'POST', body, headers }))
+      .then(res => orReadAgain<CgtResponse>(res, () => apiRequest<CgtResponse>({ url: ENDPOINTS.GROUP(groupId) }))),
 
   /** 35. */
   requestGrt: (groupId: number, body: GrtRequestBody) =>

@@ -19,7 +19,9 @@ index.js -> App.tsx
     AppNavigator (one stack, no headers, slide from right)
       Splash   -> restoreSession (saved token + GET /mobile/me)
                   valid session -> replace('MainApp'), else replace('Login')
-      Login    -> mobile + password; the server may ask for a password change first
+      Login    -> Staff ID + password, on a phone the Branch Manager approved (Dec 25 spec); the server may ask for a password change first
+      Register -> first use of a phone: Staff ID + Branch ID, password, OTP, then "Waiting for your Branch Manager" (79 to 82);
+                  the same screen with mode 'forgot' is the forgotten password (84 to 86)
       MainApp  -> BottomTabs: Home · Customers · Centers · Collect · More
       Mfi*     -> every other screen, from MFI_SCREENS
 ```
@@ -33,7 +35,9 @@ index.js -> App.tsx
 | Jump to a tab from any screen | `goToTab(navigation, TABS.X)` in `src/screens/Microfinance/const.ts` |
 | Navigation outside React (session expiry) | `navigationRef` in `src/appNavigator/navigationService.ts` |
 
-A 401 on any logged-in call (or `DEVICE_SESSION_REQUIRED`) dispatches `sessionExpired`: the token is cleared and the stack is reset to Login.
+A 401 on any logged-in call (or `DEVICE_SESSION_REQUIRED`) dispatches `sessionExpired`: the token is cleared and the stack is reset to Login. When the branch or another phone ended the session (`DEVICE_CHANGED`, `PHONE_REMOVED`, `AGENT_BLOCKED`), Login shows the server's sentence until the next login.
+
+The nine saves that may be sent again (5, 12 to 15, 18, 23, 33, 34) go through `Request/common/repeatSafe.ts`: one `Idempotency-Key` per record, the same key when the same record is retried, `{ repeated: true, id }` read as saved, and `X-Base-Version` on 12, 13, 14 and 18 (409 `VERSION_CONFLICT` asks the officer: keep mine or discard). There is no offline queue yet: a save without network still fails and stays on the form.
 
 ## 3. The 10 stages
 

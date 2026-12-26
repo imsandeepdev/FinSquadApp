@@ -39,6 +39,9 @@ export const hasCode = (error: ApiError | null | undefined, ...codes: KnownError
 export const isSessionError = (error: ApiError) =>
   (error.status === 401 && error.code !== 'INVALID_CREDENTIALS') || error.code === 'DEVICE_SESSION_REQUIRED';
 
+/** The branch or another phone ended the session: the server's sentence stays on Login until the agent logs in. */
+export const logoutReason = (error: ApiError) => (hasCode(error, 'DEVICE_CHANGED', 'PHONE_REMOVED', 'AGENT_BLOCKED') ? error.message : undefined);
+
 /** A list the server sends next to the error: 31 `members`, 34 / 35 `checks`, 37 / 38 `errors`. Top level, or nested in `details`. */
 export const errorList = <T>(error: ApiError | null | undefined, key: 'members' | 'checks' | 'errors'): T[] => {
   const top = (error?.data as Record<string, unknown> | undefined)?.[key];

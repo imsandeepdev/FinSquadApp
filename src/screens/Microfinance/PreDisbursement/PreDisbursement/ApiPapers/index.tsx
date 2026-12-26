@@ -25,14 +25,15 @@ import { ChecklistItem, Owner, OWNER_LABEL } from '../const';
 import { getStyles } from '../AgentView/styles';
 
 /** What each row's action opens; an action not listed here gets no button (INSURANCE is for Operations). */
+// `cta` shares the footer's one line with Refresh: keep it short enough for a small phone.
 const ACTIONS: Record<PaperAction, { row: string; cta: string; icon: IconName }> = {
   CO_APPLICANT: { row: 'Verify', cta: 'Verify the co-applicant', icon: 'user' },
   BANK_ACCOUNT: { row: 'Add', cta: 'Add the bank account', icon: 'banknote' },
   AGREEMENT: { row: 'Open', cta: 'Loan agreement', icon: 'pen' },
   MANDATE: { row: 'Open', cta: 'Set up Autopay', icon: 'repeat' },
-  CENTER_DECLARATION: { row: 'Sign', cta: 'Sign the center declaration', icon: 'pen' },
+  CENTER_DECLARATION: { row: 'Sign', cta: 'Sign the declaration', icon: 'pen' },
   CONDITION: { row: 'Photo', cta: 'Take the photo', icon: 'camera' },
-  LOAN_CONFIRMATION: { row: 'Open', cta: 'Customer accepts the revised KFS', icon: 'file' },
+  LOAN_CONFIRMATION: { row: 'Open', cta: 'Accept the revised KFS', icon: 'file' },
 };
 const known = (action: string): action is PaperAction => action in ACTIONS;
 
@@ -110,7 +111,9 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
       : [refreshAction]
     : task
     ? [refreshAction, { label: ACTIONS[task.action as PaperAction].cta, icon: ACTIONS[task.action as PaperAction].icon, onPress: () => open(task) }]
-    : [refreshAction];
+    // Every paper of the officer is done: the next stage is the payout itself (stage 9), which someone else makes.
+    // The way on is the list that shows how far it is; Refresh stays beside it, small.
+    : [refreshAction, { label: 'See the disburse status', icon: 'banknote', onPress: () => navigation.navigate(MFI_ROUTES.PAYOUTS) }];
 
   const sendPhoto = (uri: string, asset: Parameters<typeof toUploadFile>[0]) =>
     dispatch(
@@ -135,7 +138,8 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
       stage={stageProps(paid ? STEP.disburse : STEP.predisb)}
       onRefresh={load}
       refreshing={read.loading}
-      footer={<ActionBar actions={actions} />}>
+      // One line: a small Refresh beside the task's own button (alone, each button is full width).
+      footer={<ActionBar layout={actions.length > 1 ? 'row' : undefined} actions={actions} />}>
       {paid ? (
         <NextStepCard state="done" title={`${formatMoney(status.netAmount ?? payout.netAmount)} paid to the customer`} description={[status.utr ? `UTR ${status.utr}` : null, fromApiDate(status.paidAt)].filter(Boolean).join(' · ')} />
       ) : (
@@ -143,7 +147,7 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
           state={task ? 'now' : 'waiting'}
           who={task ? undefined : WAITING_FOR[status.owner ?? ''] ?? OWNER_LABEL.operations}
           title={task ? task.label : status.text}
-          description={task ? task.detail ?? undefined : 'Nothing to do for you now. Tap Refresh to see what changed.'}
+          description={task ? task.detail ?? undefined : 'Your part is done. The payout is made by them: follow it under Disburse status, or refresh here.'}
           progress={{ done: papers.done, total: papers.total, label: `${papers.done} of ${papers.total} checks done` }}
         />
       )}

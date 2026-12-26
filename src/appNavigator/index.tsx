@@ -4,6 +4,7 @@ import {createStackNavigator, TransitionPresets} from '@react-navigation/stack';
 
 import Splash from '../screens/Splash';
 import Login from '../screens/Login';
+import Register from '../screens/Register';
 import BottomTabs from '../components/BottomTabs';
 import {navigationRef} from './navigationService';
 import { NAVIGATE_NAME } from '../utils/const';
@@ -28,6 +29,7 @@ const AppNavigator = () => {
           options={{gestureEnabled: false}}
         />
         <Stack.Screen name={NAVIGATE_NAME.LOGIN} component={Login} />
+        <Stack.Screen name={NAVIGATE_NAME.REGISTER} component={Register} />
         <Stack.Screen name="MainApp" component={BottomTabs} />
 
         {/* Microfinance (JLG) flow: see src/screens/Microfinance */}

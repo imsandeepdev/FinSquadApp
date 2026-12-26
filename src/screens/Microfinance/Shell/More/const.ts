@@ -1,6 +1,7 @@
 import { IconName } from '../../../../components';
 import { ToneName } from '../../../../res/colors/theme.types';
 import { MFI_ROUTES } from '../../../../utils/const';
+import { HomeData } from '../../../../reduxSaga/TypeRequest/home/homeTypes';
 import { TABS } from '../../const';
 
 export type Target = { route: string; params?: object } | { tab: (typeof TABS)[keyof typeof TABS]; params?: object };
@@ -11,7 +12,7 @@ export interface MenuItem {
   subtitle: string;
   /** Grey count pill instead of the chevron. */
   count?: number;
-  /** No target = nothing to open yet (Follow-ups, Help have no screen in the prototype). */
+  /** No target = nothing to open yet. */
   to?: Target;
   /** Opens the change-password sheet. */
   password?: boolean;
@@ -39,12 +40,19 @@ export interface MenuSection {
   items: MenuItem[];
 }
 
-export const SECTIONS: MenuSection[] = [
+/** The menu; the counts come from Home (74), and it works without them (`home` null: offline, or not loaded yet). */
+export const sections = (home: HomeData | null): MenuSection[] => [
   {
     title: 'Your work',
     items: [
       { icon: 'navigation', title: 'How the loan journey works', subtitle: '10 stages · who does what', to: { route: MFI_ROUTES.JOURNEY_GUIDE } },
-      { icon: 'phone', title: 'Follow-ups', subtitle: '3 due today · 1 overdue', soon: 'Follow-ups open in a later release' },
+      {
+        icon: 'phone', title: 'Follow-ups',
+        subtitle: home?.promises ? `${home.promises.today} promised for today · ${home.promises.broken} not kept` : 'Promises to pay that are still open',
+        count: home?.promises ? home.promises.today + home.promises.broken : undefined,
+        // The overdue list (59), only the loans with a promise that is not kept yet.
+        to: { tab: TABS.COLLECT, params: { view: 'overdue', followUps: true } },
+      },
       { icon: 'sync', title: 'Sync status', subtitle: '14 waiting · 2 need attention', count: 14, to: { route: MFI_ROUTES.SYNC_QUEUE } },
     ],
   },
@@ -53,7 +61,7 @@ export const SECTIONS: MenuSection[] = [
     items: [
       { icon: 'lock', title: 'Change password', subtitle: 'Your other phones are logged out', password: true },
       { icon: 'user', title: 'Profile & settings', subtitle: 'Language, dark mode, device', to: { route: MFI_ROUTES.PROFILE } },
-      { icon: 'help', title: 'Help', subtitle: 'Training videos · call the branch', soon: 'Help opens in a later release' },
+      { icon: 'help', title: 'Help', subtitle: 'Call your Branch Manager', to: { route: MFI_ROUTES.HELP } },
     ],
   },
 ];

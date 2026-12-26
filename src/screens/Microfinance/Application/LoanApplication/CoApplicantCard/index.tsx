@@ -26,7 +26,7 @@ const CoApplicantCard: React.FC<Props> = ({ values, onChange, asks, relations, o
   const { rules } = asks;
   const age = ageOn(values.dob, today);
   const error = (key: string) => {
-    const message = errorOf(`coApplicant.${key}`);
+    const message = errorOf(`coApplicant.${key}`) ?? (key === 'aadhaarLast4' ? errorOf('coApplicant.aadhaar') : undefined);
     return { isError: !!message, errorMessage: message };
   };
   const shared = values.sharesBorrowerMobile;
@@ -90,6 +90,19 @@ const CoApplicantCard: React.FC<Props> = ({ values, onChange, asks, relations, o
           options={occupations.map(o => ({ label: o.label, value: o.code }))}
           onSelect={occupation => onChange({ occupation })}
           {...error('occupation')}
+        />
+      ) : null}
+      {asks.coAadhaar ? (
+        <AppTextInput
+          title="Aadhaar · last 4 digits"
+          {...rules.label('coApplicant.aadhaar')}
+          placeholder="Last 4 digits only"
+          keyboardType="number-pad"
+          maxLength={4}
+          value={values.aadhaarLast4}
+          onChangeText={t => onChange({ aadhaarLast4: t.replace(/\D/g, '') })}
+          helperText="Never the whole number. The card's photo comes below, with the first 8 digits covered."
+          {...error('aadhaarLast4')}
         />
       ) : null}
     </SectionCard>

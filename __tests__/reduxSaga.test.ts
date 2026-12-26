@@ -98,9 +98,9 @@ describe('auth saga', () => {
   it('login sends device fields without a token, saves the token, stores the user', async () => {
     routes['POST /mobile/auth/login'] = () => [200, { token: 't1', user }];
     const onSuccess = jest.fn();
-    store.dispatch(authRequests.login({ mobile: '9810000018', password: 'Fake@1234' }, { onSuccess }));
+    store.dispatch(authRequests.login({ staffId: 'EMP0019', password: 'Fake@1234' }, { onSuccess }));
     await flush();
-    expect(jsonBody(0)).toMatchObject({ mobile: '9810000018', deviceId: 'test-device-id', platform: 'ios', appVersion: '2.4.0' });
+    expect(jsonBody(0)).toMatchObject({ staffId: 'EMP0019', deviceId: 'test-device-id', platform: 'ios', appVersion: '2.4.0' });
     expect(headers(0).Authorization).toBeUndefined();
     expect(getAuthToken()).toBe('t1');
     expect(await loadAuthToken()).toBe('t1'); // persisted
@@ -111,7 +111,7 @@ describe('auth saga', () => {
   it('first login: keeps the changeToken, change-password uses it', async () => {
     routes['POST /mobile/auth/login'] = () => [200, { passwordChangeRequired: true, changeToken: 'c1' }];
     routes['POST /mobile/auth/change-password'] = () => [200, { token: 't2', user }];
-    store.dispatch(authRequests.login({ mobile: '1', password: '2' }));
+    store.dispatch(authRequests.login({ staffId: '1', password: '2' }));
     await flush();
     expect(store.getState().auth).toMatchObject({ isLoggedIn: false, changeToken: 'c1' });
     store.dispatch(authRequests.changePassword({ oldPassword: '2', newPassword: '3' }));
@@ -124,7 +124,7 @@ describe('auth saga', () => {
     await saveAuthToken('keep');
     routes['POST /mobile/auth/login'] = () => [401, { error: 'Wrong mobile or password', code: 'INVALID_CREDENTIALS', attemptsLeft: 2 }];
     const onError = jest.fn();
-    store.dispatch(authRequests.login({ mobile: '1', password: 'x' }, { onError }));
+    store.dispatch(authRequests.login({ staffId: '1', password: 'x' }, { onError }));
     await flush();
     const error = store.getState().auth.status.login?.error as ApiError;
     expect(error).toMatchObject({ code: 'INVALID_CREDENTIALS', attemptsLeft: 2 });
@@ -283,7 +283,7 @@ describe('doc rules', () => {
   it('lookups (3) load once right after login', async () => {
     routes['POST /mobile/auth/login'] = () => [200, { token: 't1', user }];
     routes['GET /mobile/lookups'] = () => [200, { gender: [], limits: { ageMin: 18 } }];
-    store.dispatch(authRequests.login({ mobile: '9810000018', password: 'x' }));
+    store.dispatch(authRequests.login({ staffId: 'EMP0019', password: 'x' }));
     await flush();
     expect(calls.map(c => c.path)).toEqual(['/mobile/auth/login', '/mobile/lookups']);
     expect(store.getState().master.lookups?.limits.ageMin).toBe(18);

@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import {
   ActionBar, ActionBarAction, AppButton, AppIcon, AppText, AppTextInput, Callout, Card, Eyebrow, InfoNote, KeyValueList, ListRow, NextStepCard, OtpInput, PartStepper, Reveal,
   ScreenLayout, SignatureSheet, SignatureResult, SuccessBurst, Toggle,
@@ -61,11 +61,15 @@ const KfsScreen = () => {
   const [accepted, setAccepted] = useState(false);
   const resend = useCountdown(loan.confirmationOtp?.resendAfterSec ?? 0);
 
-  useEffect(() => {
-    if (file) dispatch(loanRequests.fetchConfirmation());
-    // Once per open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Every time the screen comes into view, not only when it opens: the officer leaves it to fix a blocker (a missing paper, the
+  // loan application) and comes back to this same screen. Saving the application drops the stored KFS (new terms), so without a
+  // new read the screen stayed on its loading skeleton for ever.
+  const hasFile = !!file;
+  useFocusEffect(
+    useCallback(() => {
+      if (hasFile) dispatch(loanRequests.fetchConfirmation());
+    }, [dispatch, hasFile]),
+  );
 
   // Accepted: a short moment, then the status screen (replace: back from it goes where the officer came from).
   useEffect(() => {
@@ -161,7 +165,8 @@ const KfsScreen = () => {
   const allTicked = consents.every(c => ticked[c.type]);
   const needsCo = !!view.coApplicant;
   const readAloudRequired = language !== 'en' || signed.borrower?.mode === 'thumb' || signed.coApplicant?.mode === 'thumb';
-  const mustRead = readAloudRequired && !readAloud;
+  // Every KFS is read out before the consents; `readAloudRequired` only decides if the OTP step asks again.
+  const mustRead = !readAloud;
   const missing = [otp.length < 6 && 'OTP', !signed.borrower && 'borrower signature', needsCo && !signed.coApplicant && 'co-applicant signature', mustRead && 'tick that you read the KFS out'].filter(Boolean);
   const sending = call('confirmLoan').loading;
 
@@ -307,7 +312,8 @@ const KfsScreen = () => {
       onBack={stepBack}
       footer={
         <>
-          <ActionBar actions={actions} hint={hint} next={nextStep} />
+          {/* One line on all three steps: a small Decline, and the step's own button takes the rest. */}
+          <ActionBar layout="row" actions={actions} hint={hint} next={nextStep} />
           <SignatureSheet
             visible={signing !== null}
             onClose={() => setSigning(null)}
@@ -371,7 +377,6 @@ const KfsScreen = () => {
           onLanguage={l => dispatch(loanRequests.fetchConfirmation(l, { onError: onApiError }))}
           readAloud={readAloud}
           onReadAloud={setReadAloud}
-          readAloudRequired={readAloudRequired}
         />
       ) : null}
 

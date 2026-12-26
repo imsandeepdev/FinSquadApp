@@ -35,11 +35,25 @@ const OtpInput: React.FC<Props> = ({ value, onChange, length = 6, state = 'defau
     };
   }, [hasFocus, blink]);
   useEffect(() => {
-    if (state === 'error' && motionEnabled()) {
+    if (state !== 'error') return;
+    // A wrong OTP: the keyboard comes back, so the next digit typed starts the new OTP (see onChangeText).
+    ref.current?.focus();
+    if (motionEnabled()) {
       const step = (to: number) => Animated.timing(shake, { toValue: to, duration: 55, useNativeDriver: true });
       Animated.sequence([step(-9), step(9), step(-6), step(6), step(0)]).start();
     }
   }, [state, shake]);
+
+  /**
+   * The wrong OTP stays in the red boxes so the person sees what was refused. The boxes are full then, so a digit typed after it
+   * would be dropped and the person was stuck (had to press delete six times on a cursor that is not shown): now it replaces
+   * the old OTP. Delete and a pasted or SMS-filled OTP work as before.
+   */
+  const typed = (text: string) => {
+    const digits = text.replace(/\D/g, '');
+    const replaces = state === 'error' && value.length === length && digits.length > length;
+    onChange((replaces ? digits.slice(length) : digits).slice(0, length));
+  };
   return (
     <Pressable onPress={() => ref.current?.focus()}>
       <Animated.View style={[styles.row, { transform: [{ translateX: shake }] }]}>
@@ -81,10 +95,11 @@ const OtpInput: React.FC<Props> = ({ value, onChange, length = 6, state = 'defau
         }}
         onBlur={() => setHasFocus(false)}
         editable={state !== 'disabled'}
-        onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, length))}
+        onChangeText={typed}
         keyboardType="number-pad"
         textContentType="oneTimeCode"
-        maxLength={length}
+        // Full and wrong: room for the first digit of the new OTP.
+        maxLength={state === 'error' ? length * 2 : length}
         style={styles.hidden}
       />
     </Pressable>

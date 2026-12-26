@@ -54,11 +54,11 @@ describe('Home dashboard: one call (74), the server’s numbers', () => {
     await app.unmount();
   });
 
-  test('the hero is the logged-in agent; the bell tells what is open', async () => {
+  test('the hero is the logged-in agent; the bell opens the notifications (77)', async () => {
     const app = await home();
     expect(app.see('Pinky Sharma · Field Officer')).toBe(true);
-    await tapLabel(app, 'Notifications, 5 open');
-    expect(app.see('Sent back by credit: 1 · Overdue: 1 · Disburse pending: 3 · Center meetings today: 1 · KYC pending: 13')).toBe(true);
+    await tapLabel(app, 'Notifications, 2 new');
+    app.expectRoute(R.NOTIFICATIONS);
     await app.unmount();
   });
 

@@ -31,5 +31,7 @@ export const getStyles = (c: ThemeColorType) =>
       backgroundColor: c.primarySoft,
     },
     links: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: rs(4) },
+    pills: { columnGap: rs(8), rowGap: rs(6) },
+    pill: { borderRadius: rs(999), paddingHorizontal: rs(14) },
     row: { flexDirection: 'row', gap: rs(10) },
   });

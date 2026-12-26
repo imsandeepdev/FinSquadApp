@@ -8,7 +8,8 @@ import { NAVIGATE_NAME } from '../../utils/const';
 import { enterFrom, motionEnabled, timing } from '../../utils/motion';
 import { useTheme } from '../../utils/provider/themeProvider';
 import { useRole } from '../../utils/provider/roleProvider';
-import { roleFromUser } from '../../reduxSaga/Helper/auth/authHelper';
+import { loadPending } from '../../reduxSaga/Config';
+import { PHONE_KNOWN, markPhoneKnown, roleFromUser } from '../../reduxSaga/Helper/auth/authHelper';
 import { authRequests } from '../../reduxSaga/Slice/auth/authSlice';
 import { useAppDispatch } from '../../reduxSaga/Store';
 import { AgentUser } from '../../reduxSaga/TypeRequest/auth/authTypes';
@@ -19,7 +20,7 @@ const SPLASH_MS = 1600;
 
 /**
  * First screen: graphite, the mark eases in while the saved token is checked (API 2, /mobile/me).
- * A valid session goes straight to Home; otherwise Login.
+ * A valid session goes straight to Home; otherwise Login, or "Register this phone" the very first time the app opens on a phone.
  */
 const SplashScreen = () => {
   const navigation = useNavigation<any>();
@@ -31,6 +32,8 @@ const SplashScreen = () => {
   const device = useDevice();
   // undefined = still checking; null = no valid session; a user = logged in.
   const [session, setSession] = useState<AgentUser | null | undefined>(undefined);
+  // undefined = still reading; false = nobody has registered or logged in on this phone yet.
+  const [known, setKnown] = useState<boolean | undefined>(undefined);
   const [introDone, setIntroDone] = useState(!motionEnabled());
 
   const tile = useRef(new Animated.Value(enterFrom(0))).current;
@@ -45,16 +48,23 @@ const SplashScreen = () => {
     }));
   }, [dispatch]);
 
-  // Leave when both the intro has played and the session check answered.
   useEffect(() => {
-    if (!introDone || session === undefined) return;
+    // Storage that cannot be read: Login, which also has the Register button.
+    loadPending<boolean>(PHONE_KNOWN).then(v => setKnown(!!v)).catch(() => setKnown(true));
+  }, []);
+
+  // Leave when the intro has played and both checks answered.
+  useEffect(() => {
+    if (!introDone || session === undefined || known === undefined) return;
     if (session) {
+      // A phone that was logged in before this rule existed.
+      markPhoneKnown();
       setRole(roleFromUser(session));
       navigation.replace('MainApp');
     } else {
-      navigation.replace(NAVIGATE_NAME.LOGIN);
+      navigation.replace(known ? NAVIGATE_NAME.LOGIN : NAVIGATE_NAME.REGISTER);
     }
-  }, [introDone, session, navigation, setRole]);
+  }, [introDone, session, known, navigation, setRole]);
 
   useEffect(() => {
     if (!motionEnabled()) return;

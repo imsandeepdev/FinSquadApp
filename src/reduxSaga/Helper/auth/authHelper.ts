@@ -1,8 +1,9 @@
 /** Auth helpers: device fields for login, role mapping, login error text. */
 import { Platform } from 'react-native';
 import type { UserRole } from '../../../utils/provider/roleProvider';
+import { keepPending } from '../../Config';
 import { ApiError } from '../../TypeRequest/common/apiTypes';
-import { AgentUser, DeviceFields, LoginResponse, LoginSuccess } from '../../TypeRequest/auth/authTypes';
+import { AgentUser, BranchManager, DeviceFields, LoginRefusal, LoginResponse, LoginSuccess, RegisterWaiting, RememberedLogin } from '../../TypeRequest/auth/authTypes';
 
 type Info = typeof import('react-native-device-info').default;
 
@@ -33,7 +34,7 @@ export const getDeviceFields = async (): Promise<DeviceFields> => {
   };
 };
 
-export const MIN_PASSWORD = 10;
+export const MIN_PASSWORD = 8;
 
 /** Why a new password would be refused (WEAK_PASSWORD), or null. The server also refuses common words and the agent's own name, mobile or code. */
 export const passwordProblem = (next: string, old: string): string | null => {
@@ -54,6 +55,44 @@ const ROLE_BY_LABEL: Record<string, UserRole> = {
 export const roleFromUser = (user: Pick<AgentUser, 'role'> | null | undefined): UserRole =>
   ROLE_BY_LABEL[user?.role.trim().toLowerCase() ?? ''] ?? 'FIELD_OFFICER';
 
+/** Staff ID as HR writes it: capitals and digits, no spaces. */
+export const cleanStaffId = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+
+/** What a refused login or registration carries next to its code. */
+export const refusalOf = (error: ApiError): LoginRefusal => (error.data ?? {}) as LoginRefusal;
+
+/** "Ramesh Kumar · 9810000001", or the name alone, or nothing. */
+export const managerLine = (m: BranchManager | null | undefined) => (m ? [m.name, m.mobile].filter(Boolean).join(' · ') : '');
+
+/**
+ * Kept on the phone once someone has registered it, logged in on it, or said "Already registered? Log in": from then on the app
+ * opens on Login. Before that (the very first opening) it opens on "Register this phone".
+ */
+export const PHONE_KNOWN = 'phone.known';
+export const markPhoneKnown = () => keepPending(PHONE_KNOWN, true).catch(() => undefined);
+
+/** The officer who logged in on this phone last: Login then shows their badge and asks only the password. "Not <name>?" removes it. */
+export const REMEMBERED_LOGIN = 'login.remembered';
+export const rememberLogin = (staffId: string, user: Pick<AgentUser, 'name' | 'branch'>) =>
+  keepPending(REMEMBERED_LOGIN, { staffId, name: user.name, branch: user.branch ?? null } satisfies RememberedLogin).catch(() => undefined);
+export const forgetLogin = () => keepPending(REMEMBERED_LOGIN, null).catch(() => undefined);
+
+/** Key of the waiting registration kept on the phone (keepPending): the waiting screen opens again after a restart. */
+export const REGISTER_WAITING = 'register.waiting';
+
+export const waitingFrom = (staffId: string, from: LoginRefusal): RegisterWaiting => ({
+  staffId,
+  requestedAt: from.requestedAt ? String(from.requestedAt) : undefined,
+  branchManager: from.branchManager ?? null,
+});
+
+/** "25 Dec, 4:10 pm" for the day a request was sent or a block ends. */
+export const dayAndTimeText = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+
+/** Wrong or old OTP on 81 / 86: the box turns red and the agent types again. */
+export const isOtpError = (error: ApiError) => ['OTP_INCORRECT', 'OTP_EXPIRED', 'OTP_LOCKED'].includes(error.code);
+
 /** Text for the Login screen per the doc's login error table. */
 export const loginErrorText = (error: ApiError): string => {
   switch (error.code) {
@@ -66,6 +105,19 @@ export const loginErrorText = (error: ApiError): string => {
     case 'NO_PRODUCT':
     case 'ACCOUNT_INACTIVE':
       return `${error.message} Please meet your branch manager.`;
+    case 'DEVICE_REJECTED': {
+      const reason = refusalOf(error).rejectReason;
+      return reason ? `${error.message} Reason: ${reason}` : error.message;
+    }
+    case 'AGENT_BLOCKED': {
+      const { blockReason, until, branchManager } = refusalOf(error);
+      return [
+        error.message,
+        blockReason ? `Reason: ${blockReason}.` : '',
+        until ? `Until ${dayAndTimeText(until)}.` : 'Until your branch opens it again.',
+        managerLine(branchManager) ? `Branch Manager: ${managerLine(branchManager)}` : '',
+      ].filter(Boolean).join(' ');
+    }
     case 'RATE_LIMITED':
       return error.retryAfterSec !== undefined ? `${error.message} Try again in ${error.retryAfterSec}s.` : error.message;
     default:

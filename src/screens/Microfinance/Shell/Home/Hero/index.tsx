@@ -3,16 +3,15 @@ import { Pressable, View } from 'react-native';
 import { AppIcon, AppText, Avatar } from '../../../../../components';
 import { DarkTheme } from '../../../../../res/colors/DarkTheme';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { useToast } from '../../../../../utils/provider/toastProvider';
 import { AgentUser } from '../../../../../reduxSaga/TypeRequest/auth/authTypes';
-import { AttentionItem } from '../const';
 import { longDate } from '../view';
 import { getStyles } from './styles';
 
 interface Props {
   user: AgentUser | null;
-  /** Open rows of "Needs your attention": what the bell tells. */
-  alerts: AttentionItem[];
+  /** 74 `notifications.unread`: the count on the bell; nothing at 0. */
+  unread: number;
+  onOpenNotifications: () => void;
   offline: boolean;
   /** The offline demo: records waiting to sync. */
   waiting: number | null;
@@ -30,10 +29,9 @@ const greeting = () => {
 const TONE = DarkTheme.themeColor.tone;
 
 /** Graphite top of Home, always on screen: greeting, bell, date and branch, sync status. The work-queue tiles scroll under it. */
-const Hero: React.FC<Props> = ({ user, alerts, offline, waiting, onToggleOffline, onOpenSync }) => {
+const Hero: React.FC<Props> = ({ user, unread, onOpenNotifications, offline, waiting, onToggleOffline, onOpenSync }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
-  const toast = useToast();
   const syncLabel = waiting === null ? 'Offline' : `${waiting} to sync`;
   const pill = (label: string, tone: 'success' | 'warning') => (
     <View style={[styles.sync, { backgroundColor: TONE[tone].bg, borderColor: TONE[tone].border }]}>
@@ -54,10 +52,14 @@ const Hero: React.FC<Props> = ({ user, alerts, offline, waiting, onToggleOffline
         <Pressable
           style={styles.bell}
           accessibilityRole="button"
-          accessibilityLabel={`Notifications, ${alerts.length} open`}
-          onPress={() => toast.show(alerts.length ? alerts.map(a => `${a.title}: ${a.count}`).join(' · ') : 'Nothing is waiting on you', { tone: 'info', icon: 'bell' })}>
+          accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
+          onPress={onOpenNotifications}>
           <AppIcon name="bell" size={22} color={themeColor.white} />
-          {alerts.length ? <View style={styles.dot} /> : null}
+          {unread ? (
+            <View style={styles.bellCount}>
+              <AppText variant="caption" bold style={styles.bellCountText}>{unread > 99 ? '99+' : unread}</AppText>
+            </View>
+          ) : null}
         </Pressable>
       </View>
       <View style={styles.meta}>

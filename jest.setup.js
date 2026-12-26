@@ -33,6 +33,9 @@ jest.mock('react-native-device-info', () => {
   return { __esModule: true, default: api, ...api };
 });
 
+// The in-app page (eSign, Autopay) is native: a plain host element stands in, so tests can read its `source`.
+jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
+
 // Secure token storage: an in-memory keychain, one entry per service like the real one.
 jest.mock('react-native-keychain', () => {
   const saved = new Map();

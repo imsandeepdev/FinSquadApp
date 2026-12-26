@@ -2,11 +2,10 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { AppDropdown, AppText, AppTextInput, ChipGroup, InfoNote, SectionCard } from '../../../../../components';
 import { useTheme } from '../../../../../utils/provider/themeProvider';
-import { formatINR } from '../../../../../utils/format';
 import { FieldRules } from '../../../../../reduxSaga/Helper/common/fieldHelper';
 import { IncomeLookups, LookupOption } from '../../../../../reduxSaga/TypeRequest/master/masterTypes';
 import { linesOf } from '../api';
-import { CATEGORIES, DETAIL_FIELDS, DETAIL_ROWS } from '../const';
+import { CATEGORIES, DETAIL_FIELDS, DETAIL_ROWS, SALARY_ROWS } from '../const';
 import { Activity, Category, DetailKey } from '../types';
 import { activityTotals } from '../utils';
 import CategoryTabs from '../CategoryTabs';
@@ -36,10 +35,11 @@ const ActivitySection: React.FC<Props> = ({ activities, current, nameOf, lookups
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const cfg = CATEGORIES[current.category];
-  const { gross, expenses, net } = activityTotals(current);
+  const { gross } = activityTotals(current);
+  const salary = current.category === 'salary';
   const d = current.details;
-  const all = linesOf(current, lookups);
-  const lines = cfg.expensesOnActivity ? [...all.income, ...all.expenses] : all.income;
+  // The costs of a business are asked on the Expenses step, with the home costs.
+  const lines = linesOf(current, lookups).income;
   const options: Record<'type' | 'place' | 'seasonality', LookupOption[]> = {
     type: lookups.activityTypes,
     place: lookups.placesOfBusiness,
@@ -51,7 +51,9 @@ const ActivitySection: React.FC<Props> = ({ activities, current, nameOf, lookups
     const common = { title: f.label, value: d[k], required: !f.hint && (!f.level || rules.needed(f.level)), isError: !!errors?.[k], errorMessage: errors?.[k] };
     return (
       <View key={k} style={{ flex: f.flex ?? 1 }}>
-        {f.kind === 'select' ? (
+        {f.kind === 'text' ? (
+          <AppTextInput {...common} required onChangeText={v => onDetail(k, v)} maxLength={k === 'job' ? 60 : 100} placeholder={k === 'job' ? 'For example Cook' : 'Where she works'} />
+        ) : f.kind === 'select' ? (
           <AppDropdown
             {...common}
             placeholder="Select"
@@ -78,7 +80,7 @@ const ActivitySection: React.FC<Props> = ({ activities, current, nameOf, lookups
       ) : null}
       <CategoryTabs value={current.category} onChange={onCategory} />
       <SectionCard
-        title="Business details"
+        title={salary ? 'Job details' : 'Business details'}
         icon="briefcase"
         bodyStyle={s.detailsBody}
         meta={
@@ -88,7 +90,7 @@ const ActivitySection: React.FC<Props> = ({ activities, current, nameOf, lookups
             </Pressable>
           ) : undefined
         }>
-        {DETAIL_ROWS.map(row => (
+        {(salary ? SALARY_ROWS : DETAIL_ROWS).map(row => (
           <View key={row.join()} style={s.fieldRow}>
             {row.filter(k => !DETAIL_FIELDS[k].level || rules.shown(DETAIL_FIELDS[k].level!)).map(field)}
           </View>
@@ -101,8 +103,8 @@ const ActivitySection: React.FC<Props> = ({ activities, current, nameOf, lookups
         </View>
         <TotalStrip
           tone="success"
-          label={cfg.expensesOnActivity ? `Net business income · ${formatINR(gross)} − ${formatINR(expenses)}` : 'Business income / month'}
-          amount={cfg.expensesOnActivity ? net : gross}
+          label={salary ? 'Salary / month' : 'Business income / month'}
+          amount={gross}
         />
       </SectionCard>
     </>

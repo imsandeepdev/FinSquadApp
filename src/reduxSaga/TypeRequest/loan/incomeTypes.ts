@@ -2,7 +2,7 @@
 import type { ApplicationRef, CustomerFile } from '../onboarding';
 import type { FieldLevels } from '../master/masterTypes';
 
-export type IncomeCategory = 'Agriculture' | 'Manufacturing' | 'Trading' | 'Service';
+export type IncomeCategory = 'Agriculture' | 'Manufacturing' | 'Trading' | 'Service' | 'Salary';
 
 export type IncomePeriod = 'DAY' | 'WEEK' | 'MONTH' | 'SEASON' | 'YEAR';
 
@@ -20,8 +20,11 @@ export interface IncomeLine {
 
 export interface IncomeActivity {
   category: IncomeCategory;
-  /** A code of lookups.income.activityTypes. */
-  activityType: string;
+  /** A code of lookups.income.activityTypes. Needed for a business, left out for a salary. */
+  activityType?: string;
+  /** Salary only, and needed there; its one line is SALARY, a month. */
+  employerName?: string | null;
+  jobTitle?: string | null;
   yearsInActivity?: number;
   placeOfBusiness?: string;
   workers?: number;
@@ -32,9 +35,29 @@ export interface IncomeActivity {
   lines: IncomeLine[];
 }
 
+/** Another earner of the household, or the co-applicant (25 Dec 2026). Codes: lookups.income.relations, lookups.occupation. */
+export interface IncomeEarner {
+  name: string;
+  relation: string;
+  /** Needed for SON and DAUGHTER. */
+  unmarried?: boolean | null;
+  incomeType: 'SALARY' | 'BUSINESS';
+  occupation: string;
+  /** After the costs, for a business. */
+  monthlyIncome: number;
+  /** From the server: false = saved, but it does not raise the loan ("Recorded only"). */
+  counted?: boolean;
+  relationLabel?: string;
+  occupationLabel?: string;
+}
+
 /** 18. Up to 3 activities; `householdExpenses.FOOD` above 0 is required. Count only husband, wife, unmarried children. */
 export interface IncomeBody {
   activities: IncomeActivity[];
+  /** The other earners at home, up to lookups.income.maxMembers. */
+  members?: IncomeEarner[];
+  coApplicant?: IncomeEarner;
+  /** Never SPOUSE_EARNINGS together with a spouse in members or coApplicant (400). */
   otherIncome?: Record<string, number>;
   householdExpenses: Record<string, number>;
   declaredOtherEmi?: number;
@@ -54,6 +77,8 @@ export interface IncomeResult {
   businessIncome?: number;
   businessExpenses?: number;
   netBusinessIncome: number;
+  coApplicantIncome?: number;
+  /** With the counted income of `members`. */
   otherHouseholdIncome: number;
   householdIncomeMonthly: number;
   householdExpenses: number;
@@ -85,6 +110,8 @@ export interface IncomeAssessment {
   assessedAt?: string;
   assessedBy?: string;
   activities: (IncomeActivity & { lines: (IncomeLine & { monthly?: number; label?: string })[] })[];
+  members?: IncomeEarner[];
+  coApplicant?: IncomeEarner | null;
   otherIncome: Record<string, number>;
   householdExpenses: Record<string, number>;
   declaredOtherEmi: number;

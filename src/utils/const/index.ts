@@ -1,6 +1,7 @@
 export const NAVIGATE_NAME = {
     SPLASH: 'Splash',
     LOGIN: 'Login',
+    REGISTER: 'Register',
 }
 
 
@@ -14,6 +15,8 @@ export const MFI_ROUTES = {
     PROFILE: 'MfiProfile',
     NO_PRODUCT: 'MfiNoProduct',
     JOURNEY_GUIDE: 'MfiJourneyGuide',
+    NOTIFICATIONS: 'MfiNotifications',
+    HELP: 'MfiHelp',
     NEW_CUSTOMER: 'MfiNewCustomer',
     CUSTOMER_ONBOARDING: 'MfiCustomerOnboarding',
     CONSENT: 'MfiConsent',

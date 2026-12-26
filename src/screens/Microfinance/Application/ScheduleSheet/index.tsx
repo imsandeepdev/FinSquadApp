@@ -15,10 +15,12 @@ interface Props {
   amount?: number;
   tenureMonths?: number;
   frequency?: Frequency;
-  /** The live loan's instalments: shown as they are, without due dates (the first one is known only after the payout). */
+  /** The live loan's instalments, as they are. The due date shows once the server knows it (a center is chosen). */
   schedule?: ScheduleRow[];
+  /** The KFS (36) sends the dates apart, in the order of `schedule`; they are "if the money is paid today". */
+  dueDates?: { date: string; movedFrom?: string | null }[];
   /** Title and column names of the live schedule in the customer's language (36 `kfsText.schedule`). */
-  labels?: { title: string; columns: string[] };
+  labels?: { title: string; columns: string[]; dueColumn?: string };
 }
 
 interface Row {
@@ -65,17 +67,25 @@ const ScheduleSheet: React.FC<Props> = ({
   tenureMonths = DEMO_LOAN.tenureMonths,
   frequency = 'monthly',
   schedule,
+  dueDates: liveDates,
   labels,
 }) => {
   const { total, rows } = useMemo(() => {
     if (schedule) {
-      const live: Row[] = schedule.map(r => ({
+      const day = (iso?: string | null) => (iso ? formatDay(new Date(iso)) : undefined);
+      const live: Row[] = schedule.map((r, i) => {
+        const d = liveDates?.[i] ?? r;
+        // A holiday moved it: the day it would have been (struck) and the day it is.
+        return {
         n: r.no,
+        due: day(d.movedFrom) ?? day(d.date),
+        movedTo: d.movedFrom ? day(d.date) : undefined,
         amount: formatNumber(r.instalment),
         principal: formatNumber(r.principal),
         interest: formatNumber(r.interest),
         balance: formatNumber(r.balance),
-      }));
+        };
+      });
       return { total: schedule.reduce((t, r) => t + r.instalment, 0), rows: live };
     }
     const q = buildQuote(amount, tenureMonths, frequency);
@@ -93,7 +103,11 @@ const ScheduleSheet: React.FC<Props> = ({
       };
     });
     return { total: q.total, rows: tableRows };
-  }, [amount, tenureMonths, frequency, schedule]);
+  }, [amount, tenureMonths, frequency, schedule, liveDates]);
+  // The server's column names are for #, instalment, principal, interest, balance; the date column has its own.
+  const liveColumns = rows.some(r => r.due)
+    ? COLUMNS.map(c => (c.key === 'due' ? { ...c, title: labels?.dueColumn ?? c.title } : { ...c, title: labels?.columns[LIVE_COLUMNS.indexOf(c)] ?? c.title }))
+    : LIVE_COLUMNS.map((c, i) => ({ ...c, title: labels?.columns[i] ?? c.title }));
 
   const note = BRANCH_HOLIDAYS.find(h => rows.some(r => r.movedTo === formatDay(h.movedTo)))?.note;
 
@@ -110,7 +124,7 @@ const ScheduleSheet: React.FC<Props> = ({
         <StatusChip label={`Total ${formatINR(total)}`} icon="banknote" keepCase />
       </View>
       <DataTable
-        columns={schedule ? LIVE_COLUMNS.map((c, i) => ({ ...c, title: labels?.columns[i] ?? c.title })) : COLUMNS}
+        columns={schedule ? liveColumns : COLUMNS}
         rows={rows}
         rowTone={r => (r.movedTo ? 'warning' : undefined)}
       />

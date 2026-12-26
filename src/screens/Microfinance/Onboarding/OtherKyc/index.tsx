@@ -17,7 +17,7 @@ import { FormRow, formBody } from '../FormField';
 import { useDirty } from '../hooks';
 import MaskedInput from '../MaskedInput';
 import SaveError from '../SaveError';
-import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
+import { useOnboarding, useOpenNext, useSaveErrors, useBaseVersion } from '../useOnboarding';
 import { VOTER_RE, maskVoter } from './const';
 
 /**
@@ -29,6 +29,7 @@ const OtherKycScreen = () => {
   const toast = useToast();
   const openNext = useOpenNext();
   const { dispatch, file, customerId, call } = useOnboarding();
+  useBaseVersion(file, 'ids');
   const panMessage = useAppSelector(s => s.onboarding.panMessage);
   const savedVoter = file?.otherKyc?.voterId ?? '';
   const savedPan = file?.otherKyc?.pan ?? file?.customer.pan ?? '';

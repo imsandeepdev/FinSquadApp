@@ -1,7 +1,7 @@
 /** Group and center helpers: member refusals, formation checks, meeting rules. */
 import { ApiError } from '../../TypeRequest/common/apiTypes';
 import { Center } from '../../TypeRequest/center/centerTypes';
-import { Group, GroupCheck, MemberProblem } from '../../TypeRequest/group/groupTypes';
+import { CgtMode, Group, GroupCheck, MemberProblem } from '../../TypeRequest/group/groupTypes';
 import { LoanFrequency } from '../../TypeRequest/loan';
 import { errorList } from '../common/apiHelper';
 
@@ -17,6 +17,9 @@ export const waitingOnBranchManager = (group: Group | null | undefined) => group
 
 /** Members, adding, removing and roles are open only while Forming (30 also while CGT). */
 export const canEditMembers = (group: Group | null | undefined) => group?.status === 'Forming';
+
+/** How the branch runs the training (29 `cgt.mode`); a group that does not say is REQUIRED. */
+export const cgtMode = (group: Group | null | undefined): CgtMode => group?.cgt.mode ?? 'REQUIRED';
 
 /** A member's pledge is signed. */
 export const pledgeSigned = (group: Group | null | undefined, customerId: number) =>

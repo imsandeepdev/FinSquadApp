@@ -23,15 +23,26 @@ interface Props {
   /**
    * The LAST action is THE primary step (full width, crimson). Earlier actions are optional
    * side actions: small text links under it (back, decline, save draft, print...).
+   * One with variant 'secondary' is a full outlined button under the primary instead.
    */
   actions: ActionBarAction[];
   /** What the primary button leads to, in words: "Aadhaar KYC & live photo". Shown as a NEXT strip. */
   next?: string;
   /** One short line (why the primary is disabled, offline note...). */
   hint?: React.ReactNode;
-  /** 'row' = old side-by-side buttons; only for two true alternatives of equal weight. */
+  /** 'row' = side action small, primary fills the rest, on one line. Default for exactly two actions; 'stack' otherwise. */
   layout?: 'stack' | 'row';
 }
+
+/** Both labels of a one-line footer must fit a small phone: button text is one line and is cut, not shrunk. */
+const ROW_MAX_LETTERS = 32;
+
+/**
+ * Two actions share one line, so the footer stays low. They stack when the labels are too long for it (some come from the
+ * server), and an outlined 'secondary' side action keeps its own line (Login).
+ */
+export const defaultLayout = (actions: ActionBarAction[]): 'stack' | 'row' =>
+  actions.length === 2 && actions[0].variant !== 'secondary' && actions[0].label.length + actions[1].label.length <= ROW_MAX_LETTERS ? 'row' : 'stack';
 
 /**
  * Sticky bottom bar with ONE clear next step:
@@ -39,13 +50,18 @@ interface Props {
  *   [   Verify Aadhaar     ]       the primary action
  *     Review consent · Save draft   optional side actions
  */
-const ActionBar: React.FC<Props> = ({ actions, next, hint, layout = 'stack' }) => {
+const ActionBar: React.FC<Props> = ({ actions, next, hint, layout: asked }) => {
+  const layout = asked ?? defaultLayout(actions);
   const { theme: { themeColor: c } } = useTheme();
   const insets = useSafeAreaInsets();
   const { visible: keyboardUp } = useKeyboard();
   const s = getStyles(c);
   const primary = actions[actions.length - 1];
-  const side = actions.slice(0, -1);
+  // A side action asked as 'secondary' is a full outlined button under the primary (Login: Register this phone); the rest are links.
+  const outlined = actions.slice(0, -1).filter(x => x.variant === 'secondary');
+  const side = actions.slice(0, -1).filter(x => x.variant !== 'secondary');
+  // Side actions that come with an icon are small pills in one row; without one they stay text links.
+  const pills = side.some(x => !!x.icon);
 
   const caption = (node: React.ReactNode) =>
     typeof node === 'string' ? (
@@ -92,20 +108,23 @@ const ActionBar: React.FC<Props> = ({ actions, next, hint, layout = 'stack' }) =
             loading={primary.loading}
             variant={primary.variant ?? 'primary'}
           />
+          {outlined.map(x => (
+            <AppButton key={x.label} title={x.label} icon={x.icon} variant="secondary" onPress={x.onPress} disabled={x.disabled} loading={x.loading} />
+          ))}
           {side.length ? (
-            <View style={s.links}>
+            <View style={[s.links, pills && s.pills]}>
               {side.map((a, i) => (
                 <React.Fragment key={a.label}>
-                  {i > 0 ? <AppText variant="sm" tone="subtle">·</AppText> : null}
+                  {i > 0 && !pills ? <AppText variant="sm" tone="subtle">·</AppText> : null}
                   <AppButton
                     title={a.label}
                     icon={a.icon}
                     size="sm"
-                    variant={a.variant === 'danger' ? 'danger' : 'ghost'}
+                    variant={a.variant === 'danger' ? 'danger' : a.icon ? 'tonal' : 'ghost'}
                     onPress={a.onPress}
                     disabled={a.disabled}
                     loading={a.loading}
-                    pressableStyle={a.variant === 'danger' ? { borderColor: 'transparent' } : undefined}
+                    pressableStyle={a.variant === 'danger' ? { borderColor: 'transparent' } : a.icon ? s.pill : undefined}
                   />
                 </React.Fragment>
               ))}

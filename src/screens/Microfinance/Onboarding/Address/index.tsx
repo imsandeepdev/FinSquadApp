@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { ActionBar, AppDropdown, AppTextInput, ChipGroup, ScreenLayout, SectionCard, StatusChip, Toggle } from '../../../../components';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { ActionBar, AppDropdown, AppTextInput, Callout, ChipGroup, ScreenLayout, SectionCard, StatusChip, Toggle } from '../../../../components';
+import { useToast } from '../../../../utils/provider/toastProvider';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
 import { hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { fieldRules, visibleBody } from '../../../../reduxSaga/Helper/common/fieldHelper';
@@ -12,7 +14,7 @@ import { useAppSelector } from '../../../../reduxSaga/Store';
 import { PIN_RE, stepSubtitle } from '../const';
 import FileGate from '../FileGate';
 import SaveError from '../SaveError';
-import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
+import { useOnboarding, useOpenNext, useSaveErrors, useBaseVersion } from '../useOnboarding';
 import FormField, { FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
 import { useFormDraft } from '../../useFormDraft';
@@ -22,10 +24,15 @@ import { styles } from './styles';
 /**
  * ADDRESS (API 13). Pre-filled from the file's address, which the server fills from Aadhaar.
  * Post office, years and residence follow the file's `fields` (admin panel).
+ * Opened with `change` from the "Change address" card: the same form, and after the save it goes back instead of to the next step.
  */
 const AddressScreen = () => {
   const openNext = useOpenNext();
+  const navigation = useNavigation<any>();
+  const toast = useToast();
+  const change = !!(useRoute().params as { change?: boolean } | undefined)?.change;
   const { dispatch, file, call } = useOnboarding();
+  useBaseVersion(file, 'address');
   const lookups = useAppSelector(s => s.master.lookups);
   const pincode = useAppSelector(s => s.master.pincode);
   const pinCall = useAppSelector(s => s.master.status.checkPincode);
@@ -95,6 +102,9 @@ const AddressScreen = () => {
     ['Permanent address', sameAsCurrent ? 'same' : permanent],
   ]);
 
+  // 13 answers 409 ADDRESS_LOCKED once the GRT is requested or the loan is with credit: the file says so before.
+  const locked = change && !!file.customer.addressLock;
+
   const save = () => {
     setTried(true);
     clearErrors();
@@ -107,7 +117,9 @@ const AddressScreen = () => {
       {
         onSuccess: next => {
           allowLeave();
-          openNext(next);
+          if (!change) return openNext(next);
+          toast.show('Address saved');
+          navigation.goBack();
         },
         onError: onError(values),
       },
@@ -116,15 +128,16 @@ const AddressScreen = () => {
 
   return (
     <ScreenLayout
-      title="Address"
-      subtitle={stepSubtitle(file.customer.name)}
+      title={change ? 'Change address' : 'Address'}
+      subtitle={change ? file.customer.name : stepSubtitle(file.customer.name)}
       footer={
         <ActionBar
-          next="KYC & Documents"
+          next={change ? undefined : 'KYC & Documents'}
           hint={formError ? <SaveError error={formError} onClose={dismiss} /> : blank}
-          actions={[{ label: 'Save & continue', disabled: !!blank || !pinServed, loading: call('saveAddress').loading, onPress: save }]}
+          actions={[{ label: change ? 'Save address' : 'Save & continue', disabled: !!blank || !pinServed || locked, loading: call('saveAddress').loading, onPress: save }]}
         />
       }>
+      {locked ? <Callout tone="warning" icon="lock" title="The address can no longer change" description={file.customer.addressLock!} /> : null}
       <SectionCard
         title="Current address"
         icon="home2"

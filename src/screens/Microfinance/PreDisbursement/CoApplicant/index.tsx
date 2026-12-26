@@ -191,7 +191,7 @@ const CoApplicantScreen = () => {
   ];
 
   return (
-    <ScreenLayout title="Co-applicant" subtitle={`${co.name} · ${co.relation}`} onRefresh={load} refreshing={read.loading} footer={<ActionBar actions={actions} hint={hint} />}>
+    <ScreenLayout title="Co-applicant" subtitle={`${co.name} · ${co.relation}`} onRefresh={load} refreshing={read.loading} footer={<ActionBar layout={actions.length > 1 ? 'row' : undefined} actions={actions} hint={hint} />}>
       <NextStepCard
         state={co.next ? 'now' : co.done ? 'done' : 'waiting'}
         who={!co.next && !co.done ? 'Credit team' : undefined}

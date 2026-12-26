@@ -1,9 +1,18 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- GPS for center creation (API 23) and CGT sessions (API 34). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- No CAMERA permission: react-native-image-picker opens the system camera app, which needs none. Declaring it
+         would force a runtime grant, and launchCamera fails without it. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- react-native-blob-util asks for these; opening a receipt needs neither. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" tools:node="remove" />
 
     <application
       android:enableOnBackInvokedCallback="false"
@@ -27,5 +36,8 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+
+      <!-- Background downloads are not used. -->
+      <receiver android:name="com.ReactNativeBlobUtil.ReactNativeBlobUtilBackgroundReceiver" tools:node="remove" />
     </application>
 </manifest>

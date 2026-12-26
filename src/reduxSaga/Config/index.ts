@@ -1,0 +1,182 @@
+/** API base URL, timeout, every endpoint of the agent API, and the saved login token. */
+// import { Platform } from 'react-native';
+
+// iOS simulator reaches the laptop on localhost, the Android emulator on 10.0.2.2.
+// On a real phone set DEVICE_HOST to the laptop's Wi-Fi IP, e.g. 'http://192.168.1.5:4000'.
+// const DEVICE_HOST: string | null = 'http://192.168.1.7:4000';
+// const DEV_HOST = DEVICE_HOST ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
+// shortcut: release builds also use the test server until the API has an https production URL; set it here then
+// (and drop the LAN host from android/app/src/release/res/xml/network_security_config.xml).
+// const PROD_HOST = 'http://192.168.1.7:4000';
+
+// export const BASE_URL = __DEV__ ? DEV_HOST : PROD_HOST;
+
+// shortcut: temporary ngrok tunnel for dev and release; the URL changes on each ngrok restart, restore the hosts above then.
+// export const BASE_URL = 'https://ad68-2401-4900-1c82-f4df-f52a-773d-7161-7b61.ngrok-free.app';
+export const BASE_URL = 'https://loansetu.tail8a9a57.ts.net';
+
+// shortcut: the demo host answers 403 until this link sets its 30-day cookie; remove with the demo host (the link is a key: keep it out of public code).
+export const DEMO_GATE_URL: string | null = `${BASE_URL}/_demo/FX163im5zGEKYBHO`;
+
+export const API_TIMEOUT_MS = 30000;
+/** Photo uploads (API 11 and 15) get longer on slow field networks. */
+export const UPLOAD_TIMEOUT_MS = 60000;
+
+/** Product sent to the consent texts API (number 6). */
+export const CONSENT_PRODUCT = 'microfinance';
+
+const customer = (id: number) => `/mobile/customers/${id}`;
+
+export const ENDPOINTS = {
+  // Auth (1, 2, logout, password change)
+  LOGIN: '/mobile/auth/login',
+  CHANGE_PASSWORD: '/mobile/auth/change-password',
+  ME: '/mobile/me',
+  LOGOUT: '/mobile/auth/logout',
+  PUSH_TOKEN: '/mobile/auth/push-token',
+  // Master data (3, 4, 6)
+  LOOKUPS: '/mobile/lookups',
+  PINCODE: (code: string) => `/mobile/pincodes/${encodeURIComponent(code)}`,
+  CONSENT_TEXTS: '/mobile/consent-texts',
+  // Customer list and file
+  CUSTOMERS: '/mobile/customers',
+  CUSTOMER: customer,
+  // Onboarding (5, 7 to 16)
+  OTP_SEND: (id: number) => `${customer(id)}/otp/send`,
+  OTP_VERIFY: (id: number) => `${customer(id)}/otp/verify`,
+  AADHAAR_OTP: (id: number) => `${customer(id)}/aadhaar/otp`,
+  AADHAAR_VERIFY: (id: number) => `${customer(id)}/aadhaar/verify`,
+  LIVE_PHOTO: (id: number) => `${customer(id)}/live-photo`,
+  PERSONAL: (id: number) => `${customer(id)}/personal`,
+  ADDRESS: (id: number) => `${customer(id)}/address`,
+  KYC_IDS: (id: number) => `${customer(id)}/kyc-ids`,
+  DOCUMENT: (id: number, type: string) => `${customer(id)}/documents/${encodeURIComponent(type)}`,
+  DOCUMENT_FILE: (id: number, type: string) => `${customer(id)}/documents/${encodeURIComponent(type)}/file`,
+  CREDIT_CHECK: (id: number) => `${customer(id)}/credit-check`,
+  // Income (17, 18) and loan application (19, 20)
+  INCOME: (id: number) => `${customer(id)}/income`,
+  APPLICATION: (id: number) => `${customer(id)}/application`,
+  // Village center (21 to 26)
+  VILLAGES: '/mobile/villages',
+  CENTERS: '/mobile/centers',
+  CENTER: (centerId: number) => `/mobile/centers/${centerId}`,
+  CUSTOMER_CENTER: (id: number) => `${customer(id)}/center`,
+  // Group (27 to 35)
+  CENTER_GROUPS: (centerId: number) => `/mobile/centers/${centerId}/groups`,
+  GROUP: (groupId: number) => `/mobile/groups/${groupId}`,
+  GROUP_CANDIDATES: (groupId: number) => `/mobile/groups/${groupId}/candidates`,
+  GROUP_MEMBERS: (groupId: number) => `/mobile/groups/${groupId}/members`,
+  GROUP_MEMBER_REMOVE: (groupId: number, customerId: number) => `/mobile/groups/${groupId}/members/${customerId}/remove`,
+  GROUP_PLEDGE: (groupId: number) => `/mobile/groups/${groupId}/pledge`,
+  GROUP_CGT: (groupId: number) => `/mobile/groups/${groupId}/cgt`,
+  GROUP_GRT_REQUEST: (groupId: number) => `/mobile/groups/${groupId}/grt-request`,
+  // Loan confirmation (36 to 39)
+  CONFIRMATION: (id: number) => `${customer(id)}/confirmation`,
+  CONFIRMATION_OTP: (id: number) => `${customer(id)}/confirmation/otp`,
+  CONFIRMATION_DECLINE: (id: number) => `${customer(id)}/confirmation/decline`,
+  // After the approval: the customer's loans (40), co-applicant (41 to 46), payout papers (47 to 58)
+  CUSTOMER_LOANS: (id: number) => `${customer(id)}/loans`,
+  CO_APPLICANT: (id: number) => `${customer(id)}/co-applicant`,
+  CO_APPLICANT_OTP_SEND: (id: number) => `${customer(id)}/co-applicant/otp/send`,
+  CO_APPLICANT_OTP_VERIFY: (id: number) => `${customer(id)}/co-applicant/otp/verify`,
+  CO_APPLICANT_AADHAAR_OTP: (id: number) => `${customer(id)}/co-applicant/aadhaar/otp`,
+  CO_APPLICANT_AADHAAR_VERIFY: (id: number) => `${customer(id)}/co-applicant/aadhaar/verify`,
+  CO_APPLICANT_CREDIT_CHECK: (id: number) => `${customer(id)}/co-applicant/credit-check`,
+  PRE_DISBURSEMENT: (id: number) => `${customer(id)}/pre-disbursement`,
+  PRE_DISBURSEMENT_REFRESH: (id: number) => `${customer(id)}/pre-disbursement/refresh`,
+  BANK_ACCOUNTS: (id: number) => `${customer(id)}/bank-accounts`,
+  REPAYMENT_MODE: (id: number) => `${customer(id)}/repayment-mode`,
+  AGREEMENT: (id: number) => `${customer(id)}/agreement`,
+  AGREEMENT_RESEND: (id: number) => `${customer(id)}/agreement/resend`,
+  MANDATE: (id: number) => `${customer(id)}/mandate`,
+  MANDATE_RESEND: (id: number) => `${customer(id)}/mandate/resend`,
+  CONDITION_EVIDENCE: (id: number, conditionId: number) => `${customer(id)}/conditions/${conditionId}/evidence`,
+  CENTER_DECLARATION: (centerId: number) => `/mobile/centers/${centerId}/declaration`,
+  PAYOUTS: '/mobile/payouts',
+  // Collection (59 to 63) and cash in hand (64 to 66)
+  COLLECTIONS: '/mobile/collections',
+  LOAN: (loanId: number) => `/mobile/loans/${loanId}`,
+  LOAN_PAYMENTS: (loanId: number) => `/mobile/loans/${loanId}/payments`,
+  LOAN_RECEIPT: (loanId: number, receiptId: number) => `/mobile/loans/${loanId}/receipts/${receiptId}`,
+  LOAN_STATEMENT: (loanId: number) => `/mobile/loans/${loanId}/statement`,
+  CASH: '/mobile/cash',
+  DEPOSITS: '/mobile/deposits',
+  DEPOSIT_SLIP: (depositId: number) => `/mobile/deposits/${depositId}/slip`,
+  // Pay-off (67, 68) and center meetings (69 to 72)
+  LOAN_PAYOFF: (loanId: number) => `/mobile/loans/${loanId}/payoff`,
+  MEETINGS: '/mobile/meetings',
+  MEETING: (centerId: number) => `/mobile/meetings/${centerId}`,
+  MEETING_ATTENDANCE: (centerId: number) => `/mobile/meetings/${centerId}/attendance`,
+  MEETING_CLOSE: (centerId: number) => `/mobile/meetings/${centerId}/close`,
+  // Overdue follow-up (73), Home (74) and repeat loan (75, 76)
+  LOAN_FOLLOWUPS: (loanId: number) => `/mobile/loans/${loanId}/followups`,
+  HOME: '/mobile/home',
+  LOAN_REPEAT: (loanId: number) => `/mobile/loans/${loanId}/repeat`,
+} as const;
+
+// ---- Login token: kept in memory for requests, persisted in the Keychain / Keystore (valid 30 days). ----
+
+const KEYCHAIN_SERVICE = 'loansetu.agent.session';
+type Keychain = typeof import('react-native-keychain');
+
+// Loaded lazily so the JS still starts if the native module is missing (app not rebuilt, web prototype).
+const keychain = (): Keychain | null => {
+  try {
+    return require('react-native-keychain') as Keychain;
+  } catch {
+    return null;
+  }
+};
+
+let authToken: string | null = null;
+
+export const getAuthToken = () => authToken;
+
+/** Saves (or with null, clears) the token in memory and in secure storage. Storage failures never block the user. */
+export const saveAuthToken = async (token: string | null) => {
+  authToken = token;
+  try {
+    const kc = keychain();
+    if (!kc) return;
+    if (token) await kc.setGenericPassword('token', token, { service: KEYCHAIN_SERVICE });
+    else await kc.resetGenericPassword({ service: KEYCHAIN_SERVICE });
+  } catch {
+    // Token still works for this session; the agent just logs in again next launch.
+  }
+};
+
+/** Reads the saved token into memory on app start. */
+export const loadAuthToken = async (): Promise<string | null> => {
+  try {
+    const saved = await keychain()?.getGenericPassword({ service: KEYCHAIN_SERVICE });
+    authToken = saved ? saved.password : null;
+  } catch {
+    authToken = null;
+  }
+  return authToken;
+};
+
+// ---- A payment or deposit whose answer has not come yet. Kept through a logout, so it can be sent again with the same clientRef. ----
+
+const pendingMemory = new Map<string, string>();
+const pendingService = (key: string) => `loansetu.pending.${key}`;
+
+/** Keeps (or with null, removes) an unanswered save. Throws when the phone cannot keep it: then nothing may be sent. */
+export const keepPending = async (key: string, body: unknown | null) => {
+  const kc = keychain();
+  if (body === null) {
+    pendingMemory.delete(key);
+    await kc?.resetGenericPassword({ service: pendingService(key) });
+    return;
+  }
+  const text = JSON.stringify(body);
+  if (kc && !(await kc.setGenericPassword('pending', text, { service: pendingService(key) }))) throw new Error('Keychain refused');
+  pendingMemory.set(key, text);
+};
+
+/** The unanswered save, or null. Throws when the storage cannot be read: "unknown" must not look like "none". */
+export const loadPending = async <T>(key: string): Promise<T | null> => {
+  const saved = await keychain()?.getGenericPassword({ service: pendingService(key) });
+  const text = saved ? saved.password : pendingMemory.get(key);
+  return text ? (JSON.parse(text) as T) : null;
+};

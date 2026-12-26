@@ -2,6 +2,9 @@ import { StyleSheet } from "react-native";
 import { ThemeColorType } from "../../res/colors/theme.types";
 import { appSize, responsiveSize } from "../../res";
 
+/** Row height when the sheet opens scrolled to the selection (AppDropdown `initialScrollToSelected`). */
+export const OPTION_ROW_HEIGHT = responsiveSize(52);
+
 export const getStyles = (themeColor: ThemeColorType) =>
   StyleSheet.create({
     topView: {
@@ -19,11 +22,11 @@ export const getStyles = (themeColor: ThemeColorType) =>
     mainView: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: themeColor.appLightColor,
+      backgroundColor: themeColor.cardColor,
       height: responsiveSize(48),
-      borderRadius: responsiveSize(4),
+      borderRadius: responsiveSize(10),
       borderWidth: 1,
-      borderColor: themeColor.placeHolder,
+      borderColor: themeColor.borderInput,
       paddingHorizontal: responsiveSize(8),
     },
 
@@ -35,9 +38,8 @@ export const getStyles = (themeColor: ThemeColorType) =>
     valueText: {
       flex: 1,
       fontSize: appSize.font_Medium,
-      letterSpacing: 1,
       fontWeight: "500",
-      color: themeColor.primaryLightText,
+      color: themeColor.primaryText,
       marginHorizontal: responsiveSize(8),
     },
 

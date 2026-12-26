@@ -1,5 +1,5 @@
 import {StyleSheet} from 'react-native';
-import {AppColor, appSize, responsiveSize} from '../../res';
+import {appSize, responsiveSize} from '../../res';
 import { ThemeColorType } from '../../res/colors/theme.types';
 
 export const getStyles = (AppColor: ThemeColorType) =>

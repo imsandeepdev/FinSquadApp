@@ -6,34 +6,35 @@
  * @format
  */
 
+import { Provider } from 'react-redux';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-
-// @ts-ignore
 import { ThemeProvider } from './src/utils/provider/themeProvider';
 import { RoleProvider } from './src/utils/provider/roleProvider';
-import { LanguageProvider } from './src/utils/provider/languageProvider';
-import { Login } from './src/screens';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-// @ts-ignore
-
-import Dashboard from './src/screens/Dashboard';
+import { ToastProvider } from './src/utils/provider/toastProvider';
+import { DialogProvider } from './src/utils/provider/dialogProvider';
+import { KeyboardProvider } from './src/utils/provider/keyboardProvider';
 import AppNavigator from './src/appNavigator';
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-  
-  
+import { store } from './src/reduxSaga/Store';
 
+function App() {
   return (
-    <SafeAreaProvider>
-    <ThemeProvider>
-      <LanguageProvider>
-        <RoleProvider>
-          <AppNavigator/>
-        </RoleProvider>
-      </LanguageProvider>
-    </ThemeProvider>
-    </SafeAreaProvider>
+    <Provider store={store}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <RoleProvider>
+            <ToastProvider>
+              <DialogProvider>
+                <KeyboardProvider>
+                  <AppNavigator />
+                </KeyboardProvider>
+              </DialogProvider>
+            </ToastProvider>
+          </RoleProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </Provider>
   );
 }
+
 export default App;

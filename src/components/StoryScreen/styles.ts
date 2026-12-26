@@ -11,7 +11,8 @@ export const getStyles = (AppColor: ThemeColorType) =>
   },
   mainContainer: {
     flex: 1,
-    backgroundColor: AppColor.white,
+    // The page colour: the strip kept clear of the phone's buttons (Android) must not show white in dark mode.
+    backgroundColor: AppColor.background,
   },
   root: {
     flex: 1,

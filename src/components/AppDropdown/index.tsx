@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, Pressable, Modal, FlatList, TextInput } from "react-native";
+import { View, Text, Pressable, Modal, FlatList, Keyboard, TextInput } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../../utils/provider/themeProvider";
-import { getStyles } from "./styles";
+import { useFormField } from "../../utils/provider/formFocusProvider";
+import { getStyles, OPTION_ROW_HEIGHT } from "./styles";
 import { AppDropdownOption, AppDropdownProps } from "./types";
 
 const normalize = (opt: string | AppDropdownOption): AppDropdownOption =>
@@ -21,6 +22,8 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
   searchable = false,
   sheetTitle,
   disabled = false,
+  required = false,
+  initialScrollToSelected = false,
 }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
@@ -36,19 +39,39 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
 
   const selected = normalized.find(o => o.value === value);
 
-  const handleSelect = (optValue: string) => {
-    onSelect(optValue);
+  const open = () => {
+    if (disabled) return;
+    Keyboard.dismiss(); // else iOS brings the keyboard back on the old input when the sheet closes
+    setVisible(true);
+  };
+  const field = useFormField({ picker: true, enabled: !disabled, filled: !!selected, focus: open });
+
+  const close = () => {
     setVisible(false);
     setSearch("");
   };
 
+  const handleSelect = (optValue: string) => {
+    onSelect(optValue);
+    close();
+    field.onPicked();
+  };
+
+  // Fixed-height rows let the list open already scrolled (two rows of context above the selection).
+  const selectedIndex = filtered.findIndex(o => o.value === value);
+
   return (
-    <View style={[styles.topView, disabled && { opacity: 0.5 }]}>
-      {title ? <Text style={styles.headerTitle}>{title}</Text> : null}
+    <View ref={field.node} style={[styles.topView, disabled && { opacity: 0.5 }]}>
+      {title ? (
+        <Text style={styles.headerTitle}>
+          {title}
+          {required ? <Text style={{ color: themeColor.appColor, fontWeight: "700" }}> *</Text> : null}
+        </Text>
+      ) : null}
 
       <Pressable
-        onPress={() => !disabled && setVisible(true)}
-        style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.placeHolder }]}
+        onPress={open}
+        style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.borderInput }]}
       >
         {leftIcon ? (
           <View style={styles.leftIconView}>
@@ -71,9 +94,10 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
         visible={visible}
         transparent
         animationType="slide"
-        onRequestClose={() => setVisible(false)}
+        onRequestClose={close}
+        onDismiss={field.onDismiss}
       >
-        <Pressable style={styles.backdrop} onPress={() => setVisible(false)} />
+        <Pressable style={styles.backdrop} onPress={close} />
 
         <View style={styles.sheet}>
           <View style={styles.grabber} />
@@ -98,12 +122,14 @@ const AppDropdown: React.FC<AppDropdownProps> = ({
             keyExtractor={o => o.value}
             style={styles.list}
             showsVerticalScrollIndicator={false}
+            getItemLayout={initialScrollToSelected ? (_, index) => ({ length: OPTION_ROW_HEIGHT, offset: OPTION_ROW_HEIGHT * index, index }) : undefined}
+            initialScrollIndex={initialScrollToSelected && selectedIndex > 1 ? selectedIndex - 2 : undefined}
             renderItem={({ item }) => {
               const active = item.value === value;
               return (
                 <Pressable
                   onPress={() => handleSelect(item.value)}
-                  style={[styles.optionRow, active && styles.optionRowActive]}
+                  style={[styles.optionRow, initialScrollToSelected && { height: OPTION_ROW_HEIGHT }, active && styles.optionRowActive]}
                 >
                   <Text style={[styles.optionText, active && styles.optionTextActive]}>
                     {item.label}

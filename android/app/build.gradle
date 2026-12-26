@@ -1,6 +1,10 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+// Notifications need android/app/google-services.json from the Firebase console. Without it the app builds and runs without them.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -57,7 +61,7 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -71,6 +75,16 @@ def enableProguardInReleaseBuilds = false
  * this variant is about 6MiB larger per architecture than default.
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
+
+def releaseSigning = [:]
+def keystoreFile = rootProject.file("keystore.properties")
+if (keystoreFile.exists()) {
+    def props = new Properties()
+    keystoreFile.withInputStream { props.load(it) }
+    releaseSigning = [storeFile: props['storeFile'], storePassword: props['storePassword'], keyAlias: props['keyAlias'], keyPassword: props['keyPassword']]
+} else if (System.getenv("FINSQUAD_STORE_FILE")) {
+    releaseSigning = [storeFile: System.getenv("FINSQUAD_STORE_FILE"), storePassword: System.getenv("FINSQUAD_STORE_PASSWORD"), keyAlias: System.getenv("FINSQUAD_KEY_ALIAS"), keyPassword: System.getenv("FINSQUAD_KEY_PASSWORD")]
+}
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -92,6 +106,18 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Release signing comes from android/keystore.properties (git-ignored) or environment
+        // variables, never from this file. Without either, release builds fall back to the debug key.
+        release {
+            if (releaseSigning.storeFile) {
+                storeFile file(releaseSigning.storeFile)
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+            } else {
+                initWith signingConfigs.debug
+            }
+        }
     }
     buildTypes {
         debug {
@@ -100,7 +126,7 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

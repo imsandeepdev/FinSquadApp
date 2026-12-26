@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { View, Text, Pressable } from "react-native";
+import { Keyboard, View, Text, Pressable } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../../utils/provider/themeProvider";
+import { useFormField } from "../../utils/provider/formFocusProvider";
 import { getStyles } from "./styles";
 import CalendarModal from "../CalendarModal";
 
@@ -17,6 +18,8 @@ export interface AppDatePickerProps {
   isError?: boolean;
   errorMessage?: string;
   disabled?: boolean;
+  /** Red asterisk after the title. */
+  required?: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -43,6 +46,7 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
   isError = false,
   errorMessage = "",
   disabled = false,
+  required = false,
 }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
@@ -50,13 +54,25 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
 
   const selectedDate = parseDate(value);
 
+  const open = () => {
+    if (disabled) return;
+    Keyboard.dismiss(); // else iOS brings the keyboard back on the old input when the calendar closes
+    setVisible(true);
+  };
+  const field = useFormField({ picker: true, enabled: !disabled, filled: !!value, focus: open });
+
   return (
-    <View style={[styles.topView, disabled && { opacity: 0.5 }]}>
-      {title ? <Text style={styles.headerTitle}>{title}</Text> : null}
+    <View ref={field.node} style={[styles.topView, disabled && { opacity: 0.5 }]}>
+      {title ? (
+        <Text style={styles.headerTitle}>
+          {title}
+          {required ? <Text style={{ color: themeColor.appColor, fontWeight: "700" }}> *</Text> : null}
+        </Text>
+      ) : null}
 
       <Pressable
-        onPress={() => !disabled && setVisible(true)}
-        style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.placeHolder }]}
+        onPress={open}
+        style={[styles.mainView, { borderColor: isError ? themeColor.errorColor : themeColor.borderInput }]}
       >
         <View style={styles.leftIconView}>
           <Ionicons name="calendar-outline" size={20} color={themeColor.placeHolder} />
@@ -79,7 +95,11 @@ const AppDatePicker: React.FC<AppDatePickerProps> = ({
         initialDate={selectedDate}
         maxDate={maxDate}
         minDate={minDate}
-        onSelect={date => onChange(formatDate(date))}
+        onSelect={date => {
+          onChange(formatDate(date));
+          field.onPicked();
+        }}
+        onDismiss={field.onDismiss}
       />
     </View>
   );

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -i -E \"^React\\(-Core\\)?$|prebuilt|React-Core-prebuilt\")",
+      "Bash(export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8)",
+      "Bash(bundle exec *)"
+    ]
+  }
+}

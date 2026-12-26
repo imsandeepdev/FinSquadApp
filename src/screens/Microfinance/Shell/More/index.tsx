@@ -1,0 +1,125 @@
+import React, { useCallback, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { AppIcon, AppText, Avatar, CountBadge, Eyebrow, IconName, ListCard, ScreenLayout } from '../../../../components';
+import { formatMoney } from '../../../../utils/format';
+import { useTheme } from '../../../../utils/provider/themeProvider';
+import { useToast } from '../../../../utils/provider/toastProvider';
+import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
+import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
+import { TABS } from '../../const';
+import QuickActions from '../Home/QuickActions';
+import { MenuItem, ROLE_VIEWS, SECTIONS, SHORTCUTS, Target } from './const';
+import PasswordSheet from './PasswordSheet';
+import { getStyles } from './styles';
+
+/** More tab: who is logged in with their numbers, shortcuts to the money, then every other screen by section. */
+const MoreScreen = () => {
+  const navigation = useNavigation<any>();
+  const toast = useToast();
+  const dispatch = useAppDispatch();
+  const { theme: { themeColor } } = useTheme();
+  const s = getStyles(themeColor);
+  const user = useAppSelector(st => st.auth.user);
+  const home = useAppSelector(st => st.home.data);
+  const cash = useAppSelector(st => st.collect.cash);
+  const [changing, setChanging] = useState(false);
+
+  // The cash card is the officer's own number: read it fresh each time the tab opens.
+  useFocusEffect(useCallback(() => {
+    dispatch(collectRequests.fetchCash());
+  }, [dispatch]));
+
+  const open = (t: Target) =>
+    'tab' in t
+      ? navigation.navigate('MainApp', { screen: t.tab, params: t.params })
+      : navigation.navigate(t.route, t.params);
+
+  const rows = (items: MenuItem[]) =>
+    items.map(({ to, count, soon, password, ...m }) => ({
+      ...m,
+      right: count ? <CountBadge value={count} /> : undefined,
+      chevron: !count,
+      onPress: to ? () => open(to) : password ? () => setChanging(true) : soon ? () => toast.show(soon, { tone: 'info' }) : undefined,
+    }));
+
+  const stats: { label: string; value: string; to: Target }[] = [
+    { label: 'Centers', value: home ? String(home.centers.length) : '–', to: { tab: TABS.CENTERS } },
+    { label: 'In progress', value: home ? String(home.stages.reduce((n, st) => n + st.count, 0)) : '–', to: { tab: TABS.CUSTOMERS } },
+    { label: 'Cash in hand', value: cash ? formatMoney(Math.max(0, cash.cashInHand)) : '–', to: SHORTCUTS[1].to },
+  ];
+  const tags: { icon: IconName; label: string }[] = [
+    ...(user?.product ? [{ icon: 'users' as const, label: user.product.name }] : []),
+    ...(user?.empCode ? [{ icon: 'user' as const, label: user.empCode }] : []),
+    ...(user?.branchCode ? [{ icon: 'mapPin' as const, label: user.branchCode }] : []),
+  ];
+
+  return (
+    <ScreenLayout
+      inkStatusBar
+      header={
+        <View style={s.header}>
+          <AppText variant="xs" style={s.eyebrow}>Account & tools</AppText>
+          <AppText variant="display" style={s.title}>More</AppText>
+        </View>
+      }
+      heroCompact={[user?.name, ...stats.map(st => `${st.value} ${st.label}`)].filter(Boolean).join(' · ')}
+      hero={
+        <View style={s.hero}>
+          <View style={s.orbBig} />
+          <View style={s.orbSmall} />
+          <View style={s.who}>
+            <View style={s.ring}>
+              <Avatar name={user?.name ?? ''} size={64} chrome />
+            </View>
+            <View style={s.whoText}>
+              <AppText numberOfLines={1} style={s.name}>{user?.name}</AppText>
+              <AppText variant="sm" numberOfLines={1} style={s.muted}>{user?.role}</AppText>
+              <AppText variant="xs" numberOfLines={1} style={s.muted}>{user?.branch}</AppText>
+            </View>
+          </View>
+          {tags.length ? (
+            <View style={s.tags}>
+              {tags.map(t => (
+                <View key={t.label} style={s.tag}>
+                  <AppIcon name={t.icon} size={14} color={themeColor.inkMuted} />
+                  <AppText variant="xs" bold style={s.tagText}>{t.label}</AppText>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <View style={s.stats}>
+            {stats.map((st, i) => (
+              <Pressable key={st.label} style={[s.stat, i > 0 && s.statDivider]} accessibilityRole="button" accessibilityLabel={`${st.label}: ${st.value}`} onPress={() => open(st.to)}>
+                <AppText variant="h" num style={s.statValue}>{st.value}</AppText>
+                <AppText variant="caption" style={s.muted}>{st.label}</AppText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      }>
+      <QuickActions items={SHORTCUTS.map(sc => ({ label: sc.label, icon: sc.icon, tone: sc.tone, onPress: () => open(sc.to) }))} />
+
+      {SECTIONS.map(sec => (
+        <View key={sec.title} style={s.section}>
+          <Eyebrow>{sec.title}</Eyebrow>
+          <ListCard items={rows(sec.items)} />
+        </View>
+      ))}
+
+      <View style={s.section}>
+        <Eyebrow>Role views (demo)</Eyebrow>
+        <ListCard items={rows(ROLE_VIEWS)} />
+        <AppText variant="caption" tone="muted">Shown only with that role in the real app. Same app, different screens.</AppText>
+      </View>
+
+      <View style={s.footer}>
+        <AppText variant="caption" tone="muted">{['LoanSetu Agent', user?.appVersion ? `v${user.appVersion}` : null].filter(Boolean).join(' · ')}</AppText>
+        {user?.phoneModel ? <AppText variant="caption" tone="subtle">{`This phone: ${user.phoneModel}`}</AppText> : null}
+      </View>
+      <PasswordSheet visible={changing} onClose={() => setChanging(false)} />
+    </ScreenLayout>
+  );
+};
+
+export default MoreScreen;

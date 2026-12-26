@@ -1,162 +1,97 @@
-import React from 'react';
-import {
-  View,
-  TouchableOpacity,
-} from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, View } from 'react-native';
+import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  createBottomTabNavigator,
-  BottomTabBarButtonProps,
-} from '@react-navigation/bottom-tabs';
-import { ParamListBase } from '@react-navigation/native';
-
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import Dashboard from '../../screens/Dashboard';
-import AIInsightsScreen from '../../screens/AIInsights';
-import ClientsScreen from '../../screens/Clients';
-import ProfileScreen from '../../screens/Profile';
-import ReportScreen from '../../screens/Report';
+import HomeScreen from '../../screens/Microfinance/Shell/Home';
+import CustomersScreen from '../../screens/Microfinance/Shell/Customers';
+import CentersScreen from '../../screens/Microfinance/Center/Centers';
+import CollectScreen from '../../screens/Microfinance/Repayment/Collect';
+import MoreScreen from '../../screens/Microfinance/Shell/More';
+import AppText from '../AppText';
+import AppIcon, { IconName } from '../AppIcon';
 import { getStyles } from './styles';
 import { useTheme } from '../../utils/provider/themeProvider';
-import { responsiveSize } from '../../res';
+import { motionEnabled, spring } from '../../utils/motion';
 
+/**
+ * Microfinance (JLG) agent shell: Home · Customers · Centers · Collect · More.
+ * Other products get their own tab set later; this bar only reads TABS.
+ */
+const TABS: { name: string; label: string; icon: IconName; component: React.ComponentType<any> }[] = [
+  { name: 'Home', label: 'Home', icon: 'home', component: HomeScreen },
+  { name: 'Customers', label: 'Customers', icon: 'users', component: CustomersScreen },
+  { name: 'Centers', label: 'Centers', icon: 'mapPin', component: CentersScreen },
+  { name: 'Collect', label: 'Collect', icon: 'wallet', component: CollectScreen },
+  { name: 'More', label: 'More', icon: 'menu', component: MoreScreen },
+];
 
-/* -----------------------------
-   Bottom Tab Param List
------------------------------- */
+const Tab = createBottomTabNavigator();
 
-export interface BottomTabParamList extends ParamListBase {
-  Dashboard: undefined;
-  Clients: undefined;
-  AI: undefined;
-  Report: undefined;
-  Account: undefined;
-}
-
-const Tab:any = createBottomTabNavigator<BottomTabParamList>();
-
-/* -----------------------------
-   AI Button Props
------------------------------- */
-
-interface AIButtonProps extends BottomTabBarButtonProps {}
-
-const AIButton: React.FC<AIButtonProps> = ({
-  children,
-  onPress,
-}) => {
-    const { theme: { themeColor } } = useTheme();
-    const styles = getStyles(themeColor);
-  return (
-    <TouchableOpacity
-      activeOpacity={0.9}
-      style={styles.aiContainer}
-      onPress={onPress}>
-      <View style={styles.aiButton}>
-        {children}
-      </View>
-    </TouchableOpacity>
-  );
-};
-
-/* -----------------------------
-   Bottom Tabs
------------------------------- */
-
-const BottomTabs: React.FC = () => {
-
+const TabItem: React.FC<{ tab: (typeof TABS)[number]; focused: boolean; onPress: () => void }> = ({ tab, focused, onPress }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
+  const lift = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    if (motionEnabled()) {
+      spring(lift, focused ? 1 : 0).start();
+    } else {
+      lift.setValue(focused ? 1 : 0);
+    }
+  }, [focused, lift]);
   return (
-    <Tab.Navigator
-      initialRouteName="Dashboard"
-      screenOptions={({route}: {route: any}) => ({
-        headerShown: false,
-        tabBarShowLabel: false,
-        tabBarStyle: styles.tabBar,
-
-        tabBarIcon: ({focused, color, size}: {focused: boolean; color: string; size: number}) => {
-          let iconName: string;
-
-          switch (route.name) {
-            case 'Dashboard':
-              iconName = focused
-                ? 'grid'
-                : 'grid-outline';
-              break;
-
-            case 'Clients':
-              iconName = focused
-                ? 'people'
-                : 'people-outline';
-              break;
-
-            case 'AI':
-              iconName = focused
-                ? 'sparkles'
-                : 'sparkles-outline';
-              break;
-
-            case 'Report':
-              iconName = focused
-                ? 'bar-chart'
-                : 'bar-chart-outline';
-              break;
-
-            case 'Account':
-              iconName = focused
-                ? 'person-circle'
-                : 'person-circle-outline';
-              break;
-
-            default:
-              iconName = 'ellipse';
-          }
-
-          return (
-            <Ionicons
-              name={iconName}
-              size={responsiveSize(24)}
-              color={focused ? themeColor.appColor : themeColor.lightBlack}
-            />
-          );
-        },
-      })}>
-      {/* <Tab.Screen
-        name="Dashboard"
-        component={Dashboard}
-      /> */}
-       <Tab.Screen
-        name="AI"
-        component={AIInsightsScreen}
-      />
-
-      <Tab.Screen
-        name="Clients"
-        component={ClientsScreen}
-      />
-
-      <Tab.Screen
-        name="Dashboard"
-        component={Dashboard}
-        options={{
-          tabBarButton: (props: BottomTabBarButtonProps) => (
-            <AIButton {...props} />
-          ),
-        }}
-      />
-
-      <Tab.Screen
-        name="Report"
-        component={ReportScreen}
-      />
-
-      <Tab.Screen
-        name="Account"
-        component={ProfileScreen}
-      />
-    </Tab.Navigator>
+    <Pressable style={styles.item} onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={tab.label}>
+      {/* The active tab: a soft crimson pill grows out behind the icon. */}
+      <View style={styles.iconWrap}>
+        <Animated.View style={[styles.pill, { opacity: lift, transform: [{ scaleX: lift.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }]} />
+        <AppIcon name={tab.icon} size={22} color={focused ? themeColor.appColor : themeColor.textMuted} strokeWidth={focused ? 2.1 : 1.75} />
+      </View>
+      <AppText variant="caption" bold={focused} tone={focused ? undefined : 'muted'} style={[styles.label, focused && { color: themeColor.brandText }]}>
+        {tab.label}
+      </AppText>
+    </Pressable>
   );
 };
+
+// Exported for the edge-to-edge test.
+export const TabBar = ({ state, navigation }: BottomTabBarProps) => {
+  const { theme: { themeColor } } = useTheme();
+  const styles = getStyles(themeColor);
+  const insets = useSafeAreaInsets();
+
+  return (
+    // The page colour behind the bar fills its rounded top corners (the navigator's own background is always light).
+    <View style={{ backgroundColor: themeColor.background }}>
+    {/* Android too: edge-to-edge (Android 15+) draws the system buttons over the app, insets.bottom is 0 where it does not. */}
+    <View style={[styles.bar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
+      {state.routes.map((route, index) => {
+        const tab = TABS.find(t => t.name === route.name)!;
+        const focused = state.index === index;
+        return (
+          <TabItem
+            key={route.key}
+            tab={tab}
+            focused={focused}
+            onPress={() => {
+              const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+              if (!focused && !event.defaultPrevented) {
+                navigation.navigate(route.name as never);
+              }
+            }}
+          />
+        );
+      })}
+    </View>
+    </View>
+  );
+};
+
+const BottomTabs: React.FC = () => (
+  <Tab.Navigator initialRouteName="Home" tabBar={props => <TabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
+    {TABS.map(t => (
+      <Tab.Screen key={t.name} name={t.name} component={t.component} />
+    ))}
+  </Tab.Navigator>
+);
 
 export default BottomTabs;

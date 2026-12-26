@@ -96,3 +96,12 @@ To learn more about React Native, take a look at the following resources:
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
 # FinSquadApp
+
+## Test login (sandbox server only)
+
+These work only on the LoanSetu test server, whose Aadhaar, face match and credit bureau answers are fake. Never use them on a live server.
+
+| What | Value |
+| --- | --- |
+| Agent login | Ask the LoanSetu team; never write a password in this public repo |
+| Every OTP (consent, Aadhaar, KFS, co-applicant, eSign, Autopay) | `123456` |

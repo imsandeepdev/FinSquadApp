@@ -2,56 +2,50 @@ import { StyleSheet } from "react-native";
 import { ThemeColorType } from "../../res/colors/theme.types";
 import { responsiveSize } from "../../res";
 
-export const getStyles = (AppColor: ThemeColorType) =>
+export const getStyles = (c: ThemeColorType) =>
 StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: AppColor.background,
-  },
-
-  tabBar: {
-    position: 'absolute',
-    left: responsiveSize(15),
-    right: responsiveSize(15),
-    bottom: 0,
-    height: responsiveSize(75),
-    backgroundColor: AppColor.cardColor,
-    // borderRadius: 1,
-    borderTopWidth: 1,
-    borderColor: AppColor.appColor,
-    elevation: 15,
-    shadowColor: AppColor.black,
-    shadowOffset: {
-      width: responsiveSize(0),
-      height: responsiveSize(10),
-    },
-    shadowOpacity: 0.15,
-    shadowRadius: responsiveSize(12),
-    paddingTop: responsiveSize(10),
-  },
-
-  aiContainer: {
-    top: responsiveSize(-15),
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  aiButton: {
-    width: responsiveSize(65),
-    height: responsiveSize(65),
-    borderRadius: responsiveSize(36),
-    backgroundColor: AppColor.lightWhite,
-    justifyContent: 'center',
-    alignItems: 'center',
+  // White sheet with rounded top corners and a soft shadow, no hard line.
+  bar: {
+    flexDirection: 'row',
+    backgroundColor: c.cardColor,
+    borderTopLeftRadius: responsiveSize(22),
+    borderTopRightRadius: responsiveSize(22),
+    paddingTop: responsiveSize(6),
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
     elevation: 12,
-    shadowColor: AppColor.secAppColor,
-    shadowOffset: {
-      width: responsiveSize(0),
-      height: responsiveSize(8),
-    },
-    shadowOpacity: 0.4,
-    shadowRadius: responsiveSize(10),
-    borderWidth: responsiveSize(2),
-    borderColor: AppColor.secAppColor
+  },
+  item: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: responsiveSize(4),
+    height: responsiveSize(58),
+  },
+  iconWrap: {
+    width: responsiveSize(58),
+    height: responsiveSize(32),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pill: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: responsiveSize(16),
+    backgroundColor: c.appLightColor,
+  },
+  label: { fontSize: 12 },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -10,
+    minWidth: responsiveSize(16),
+    height: responsiveSize(16),
+    paddingHorizontal: 4,
+    borderRadius: responsiveSize(8),
+    backgroundColor: c.appColor,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

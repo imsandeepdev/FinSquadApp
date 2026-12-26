@@ -1,4 +1,7 @@
 
+export type ToneColors = { fg: string; bg: string; border: string; solid: string };
+export type ToneName = 'success' | 'warning' | 'danger' | 'info' | 'review' | 'neutral';
+
 export type ThemeColorType = {
   white: string;
   black: string;
@@ -44,6 +47,23 @@ export type ThemeColorType = {
   disabled: string;
   shadow: string;
 
+  // Signal design system (mobile-tokens.css) - additive tokens used by the
+  // shared UI kit (Card, StatusChip, ActionBar, ...). Brand = appColor.
+  ink: string; // graphite chrome (Home header, dark quote bars)
+  ink2: string;
+  inkMuted: string; // secondary text on ink
+  primarySoft: string;
+  primarySoft2: string;
+  brandText: string;
+  surface2: string;
+  surface3: string;
+  borderStrong: string;
+  borderSubtle: string;
+  borderInput: string;
+  textMuted: string;
+  textSubtle: string;
+  tone: Record<ToneName, ToneColors>;
+  cibil: { poor: string; fair: string; good: string; excellent: string };
 };
 
 export type ThemeMode = 'light' | 'dark';

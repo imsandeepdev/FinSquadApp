@@ -19,4 +19,8 @@ export interface AppDropdownProps {
   searchable?: boolean;
   sheetTitle?: string;
   disabled?: boolean;
+  /** Red asterisk after the title. */
+  required?: boolean;
+  /** For long lists: rows get a fixed height and the sheet opens scrolled to the selected option. Defaults to off. */
+  initialScrollToSelected?: boolean;
 }

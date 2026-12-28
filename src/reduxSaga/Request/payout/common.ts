@@ -1,8 +1,5 @@
 /** Shared by the payoutApi parts. */
-import { CoApplicant } from '../../TypeRequest/payout';
 import { apiRequest } from '../common/apiRequest';
-
-export type CoApplicantAnswer = { coApplicant: CoApplicant };
 
 export interface Spot {
   latitude?: number;

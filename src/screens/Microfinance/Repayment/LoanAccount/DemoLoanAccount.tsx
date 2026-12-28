@@ -59,12 +59,12 @@ const LoanAccountScreen = () => {
       ) : a.overdue > 0 ? (
         <NextStepCard
           title={`${formatINR(a.overdue)} overdue · collect it`}
-          description={`Then the next instalment is due ${nextDate}.`}
+          description={`Then the next installment is due ${nextDate}.`}
         />
       ) : (
         <NextStepCard
           state="done"
-          title={`Next instalment ${nextDate} · nothing due today`}
+          title={`Next installment ${nextDate} · nothing due today`}
           description={`${formatINR(a.emi)} a month. Collect early only if she wants to pay ahead.`}
         />
       )}

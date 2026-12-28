@@ -1,4 +1,3 @@
-import { Role } from '../../const';
 import { Candidate } from '../../AddMembers/types';
 import { GrtStatus } from '../../groupStore';
 
@@ -6,7 +5,6 @@ export interface ViewMember {
   /** APP- id (the name for the demo groups): the key of the member's checks. */
   key: string;
   name: string;
-  role: Role;
   amount: number;
   signed: boolean;
   /** Metres from the house to the meeting point (what the house photo's geo-tag reads). */

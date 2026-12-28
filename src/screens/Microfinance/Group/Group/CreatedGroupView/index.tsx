@@ -25,7 +25,6 @@ const CreatedGroupView: React.FC<{ id: string }> = ({ id }) => {
     members: g.members.map(m => ({
       key: m.appId,
       name: m.name,
-      role: m.role,
       amount: m.amount,
       signed: !!m.signed,
       distanceM: people.find(c => c.appId === m.appId)?.distanceM,
@@ -38,7 +37,7 @@ const CreatedGroupView: React.FC<{ id: string }> = ({ id }) => {
     checks: formationChecks(g.members.flatMap(m => people.filter(c => c.appId === m.appId))).slice(1),
     exclude: people.filter(c => c.inGroup).map(c => c.appId),
     addMembers: (picked: Candidate[]) =>
-      addMembersTo(id, picked.map(c => ({ name: c.name, appId: c.appId, amount: c.amount ?? 0, role: 'Member' as const }))),
+      addMembersTo(id, picked.map(c => ({ name: c.name, appId: c.appId, amount: c.amount ?? 0 }))),
     removeMember: appId => removeMember(id, appId),
     assign: (code, name) => {
       assignCenter(id, code);

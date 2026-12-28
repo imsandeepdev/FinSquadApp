@@ -107,8 +107,10 @@ const AadhaarKycScreen = () => {
     }));
   };
 
+  // The live photo can be switched off on the panel (`fields.livePhoto` hidden): the Aadhaar is then the KYC.
+  const livePhoto = file.nextAction?.screen === 'FACE_MATCH';
   const action: ActionBarAction = verified
-    ? { label: 'Take live photo', icon: 'scanFace', onPress: () => openNext(file, 'navigate') }
+    ? { label: livePhoto ? 'Take live photo' : 'Continue', icon: livePhoto ? 'scanFace' : 'arrowRight', onPress: () => openNext(file, 'navigate') }
     : otpSent
       ? { label: 'Verify OTP', disabled: !consent || otp.length < 6 || celebrating || hasCode(otpError, 'OTP_LOCKED'), loading: verifying, onPress: verifyOtp }
       : { label: 'Send OTP', icon: 'send', disabled: !consent || !aadhaarOk || !consentText, loading: sending, onPress: sendOtp };
@@ -130,7 +132,7 @@ const AadhaarKycScreen = () => {
       title="Aadhaar KYC"
       subtitle={stepSubtitle(file.customer.name)}
       banner={<OnboardingSteps current={2} />}
-      footer={<ActionBar layout="row" next={verified ? 'Face match · live photo' : undefined} hint={hint} actions={duplicate ? [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }] : otpSent && !verified ? [{ label: 'Change number', onPress: () => changeAadhaar('') }, action] : [action]} />}>
+      footer={<ActionBar layout="row" next={verified && livePhoto ? 'Face match · live photo' : undefined} hint={hint} actions={duplicate ? [{ label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }] : otpSent && !verified ? [{ label: 'Change number', onPress: () => changeAadhaar('') }, action] : [action]} />}>
       {duplicate ? <Callout tone="danger" icon="xOct" title="Already a LoanSetu customer" description={duplicate} /> : null}
       {verified ? null : (
         <Card padded={false} style={styles.consent}>

@@ -138,7 +138,7 @@ const ApiCgtSession = () => {
   if (cgtMode(g) === 'HIDDEN') {
     return (
       <ScreenLayout title="CGT" subtitle={g.name}>
-        <Callout tone="info" icon="alert" title="This branch does not hold the training" description="After the pledge, request the GRT." />
+        <Callout tone="info" icon="alert" title="This branch does not hold the training" description="Go back to the group and follow its next step." />
       </ScreenLayout>
     );
   }

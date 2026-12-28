@@ -8,7 +8,6 @@ import { GrtGroup } from './types';
 export const GROUP_CHECKS = [
   'All members present',
   'Meeting at the center · 40 m',
-  'Leader and Secretary confirmed',
   'No close relatives',
   'Members live within 1 km',
   'Pledge understood by all',
@@ -53,7 +52,7 @@ const KAVERI_GRT: GrtGroup = {
     { name: 'Radha Kori', detail: '5 of 5 answers yes', pass: true },
     { name: 'Shanti Pal', detail: '5 of 5 answers yes', pass: true },
     { name: 'Sunaina Yadav', detail: '5 of 5 answers yes', pass: true },
-    { name: 'Babita Verma', detail: '2 of 5 answers yes', pass: false, failReason: 'Could not say her instalment; purpose not credible' },
+    { name: 'Babita Verma', detail: '2 of 5 answers yes', pass: false, failReason: 'Could not say her installment; purpose not credible' },
     { name: 'Nirmala Devi', detail: 'Absent', pass: false, failReason: 'Absent — every member must attend' },
   ],
 };

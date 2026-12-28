@@ -82,7 +82,7 @@ const ReceiptScreen = () => {
           <AppText variant="caption" tone="muted">RCT number after sync</AppText>
           <AppText variant="display" num style={s.amount}>{formatINR(r.amount)}</AppText>
           <AppText variant="xs" tone="muted">
-            {r.mode}{r.partial ? ' · partial' : ''} · instalment {r.instalment}
+            {r.mode}{r.partial ? ' · partial' : ''} · installment {r.instalment}
           </AppText>
         </View>
         <View style={s.rule}>

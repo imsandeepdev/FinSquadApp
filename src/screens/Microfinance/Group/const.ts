@@ -1,19 +1,15 @@
 import { PEOPLE, Person } from '../mock';
 import { STEP, TOTAL_STAGES } from '../const';
 
-export type Role = 'Leader' | 'Secretary' | 'Member';
-
 export interface GroupMember {
   name: string;
-  role: Role;
   amount: number;
   /** Credit report is stale / being refreshed. */
   cbPending?: boolean;
 }
 
-const member = (p: Person, role: Role, cbPending?: boolean): GroupMember => ({
+const member = (p: Person, cbPending?: boolean): GroupMember => ({
   name: p.name,
-  role,
   amount: p.amount ?? 0,
   cbPending,
 });
@@ -30,11 +26,11 @@ export const LAXMI = {
   /** The one formation check that is still open (Group shows it as a warning). */
   staleReport: 'KYC + CB · Geeta’s report is over 30 days old; refresh before the GRT',
   members: [
-    member(PEOPLE.sunita, 'Leader'),
-    member(PEOPLE.kamla, 'Secretary'),
-    member(PEOPLE.rekha, 'Member'),
-    member(PEOPLE.pushpa, 'Member'),
-    member(PEOPLE.geeta, 'Member', true),
+    member(PEOPLE.sunita),
+    member(PEOPLE.kamla),
+    member(PEOPLE.rekha),
+    member(PEOPLE.pushpa),
+    member(PEOPLE.geeta, true),
   ],
 };
 
@@ -46,11 +42,11 @@ export const DURGA = {
   cgtDone: 2,
   staleReport: undefined as string | undefined,
   members: [
-    member(PEOPLE.meena, 'Leader'),
-    member(PEOPLE.anita, 'Secretary'),
-    member(PEOPLE.lalti, 'Member'),
-    { name: 'Usha Rawat', role: 'Member' as Role, amount: 25000 },
-    { name: 'Phoolwati', role: 'Member' as Role, amount: 20000 },
+    member(PEOPLE.meena),
+    member(PEOPLE.anita),
+    member(PEOPLE.lalti),
+    { name: 'Usha Rawat', amount: 25000 },
+    { name: 'Phoolwati', amount: 20000 },
   ] as GroupMember[],
 };
 

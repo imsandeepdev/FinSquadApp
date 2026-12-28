@@ -9,7 +9,7 @@ import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { TOTAL_STAGES, stageProps } from '../../const';
-import { CENTER, LANGUAGES, LEADER, MEMBERS_TOTAL, POINTS, PRESENT, TAGS, WITNESSES } from './const';
+import { CENTER, LANGUAGES, SIGNER, MEMBERS_TOTAL, POINTS, PRESENT, TAGS } from './const';
 import { styles } from './styles';
 
 interface Signature {
@@ -23,7 +23,7 @@ const clock = () => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-/** S93 centre declaration (stage 8, mockup 182): leader signs once per centre per disbursement batch. */
+/** S93 centre declaration (stage 8, mockup 182): a member signs once per centre per disbursement batch. */
 const CentreDeclarationScreen = () => {
   const navigation = useNavigation<any>();
   const toast = useToast();
@@ -45,7 +45,7 @@ const CentreDeclarationScreen = () => {
       footer={
         <ActionBar
           next="Pre-disbursement checklist"
-          hint={!sig ? 'The centre leader must sign first' : !attested ? 'Tick the confirmation to save' : undefined}
+          hint={!sig ? 'A member must sign first' : !attested ? 'Tick the confirmation to save' : undefined}
           actions={[
             { label: photo ? 'Photo added' : 'Photo', icon: photo ? 'check' : 'camera', onPress: () => setPhoto(true) },
             { label: 'Save declaration', disabled: !sig || !attested, onPress: save },
@@ -53,10 +53,10 @@ const CentreDeclarationScreen = () => {
         />
       }>
       <NextStepCard
-        title={!sig ? `Get ${LEADER.name.split(' ')[0]}'s signature or thumb` : !attested ? 'Confirm the members were present' : 'Save the declaration'}
+        title={!sig ? `Get ${SIGNER.name.split(' ')[0]}'s signature or thumb` : !attested ? 'Confirm the members were present' : 'Save the declaration'}
         description={
           !sig
-            ? 'The center leader signs once for the whole batch. Read the points aloud first.'
+            ? 'The first member present signs once for the whole batch. Read the points aloud first.'
             : !attested
             ? 'Read the points to the members, then tick the confirmation below.'
             : 'Everything is ready. Save it to finish this step.'
@@ -95,7 +95,7 @@ const CentreDeclarationScreen = () => {
 
       <Card variant={sig ? 'default' : 'dashed'} onPress={() => setSigning(true)}>
         <View style={styles.sigHead}>
-          <AppText variant="caps" tone="muted" numberOfLines={1} style={styles.sigTitle}>{`Center leader · ${LEADER.name}`}</AppText>
+          <AppText variant="caps" tone="muted" numberOfLines={1} style={styles.sigTitle}>{`${SIGNER.name} signs for the center`}</AppText>
           {sig ? (
             <StatusChip label="Signed" tone="success" icon="check" size="sm" />
           ) : (
@@ -119,9 +119,8 @@ const CentreDeclarationScreen = () => {
       <SignatureSheet
         visible={signing}
         onClose={() => setSigning(false)}
-        title={`Center leader · ${LEADER.name}`}
+        title={`${SIGNER.name} signs for the center`}
         meta="centre-decl-v1"
-        witnessOptions={WITNESSES}
         onDone={r => {
           setSig({ mode: r.mode, time: clock() });
           setSigning(false);

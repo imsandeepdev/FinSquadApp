@@ -2,13 +2,13 @@ import React, { useCallback } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, AppIcon, AppText, Card, IconName, NextStepCard, ProgressAvatar, ScreenLayout, SectionCard, StatusChip, Timeline,
+  ActionBar, AppButton, AppIcon, AppText, Card, IconName, NextStepCard, ProgressAvatar, ScreenLayout, SectionCard, StatusChip, Timeline,
 } from '../../../../components';
 import { TimelineStatus } from '../../../../components/Timeline';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { readOnlyFile, readOnlyText, withCreditTeam } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { creditCheckDone, readOnlyFile, readOnlyText, withCreditTeam } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { DecisionOutcome, StepStatus } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { STEP, TABS, goToTab } from '../../const';
@@ -62,9 +62,17 @@ const CustomerOnboardingScreen = () => {
   // No next action: with the credit team, decided, not eligible, or in the cool-off after a rejection.
   const credit = withCreditTeam(file);
   const stopped = file.eligibilityStatus === 'Not Eligible' ? 'Not eligible for a loan' : credit ? CREDIT_TITLE[file.decision?.outcome ?? 'WAITING'] : 'Onboarding finished';
+  // A form with only optional fields never comes in `nextAction` (28 Dec 2026): it opens from here, before the credit check.
+  // Only the forms switched on on the panel, and not the one that is next anyway. Not while the profile step is still to do:
+  // its required forms come by `nextAction`, in the server's order.
+  const profileOpen = file.steps.some(st => st.key === 'profile' && (st.status === 'pending' || st.status === 'current'));
+  const optionalForms = readOnly || !file.aadhaar || profileOpen || creditCheckDone(file) ? [] : ([
+    { key: 'personalForm', screen: 'PERSONAL_DETAILS', title: 'Personal details', route: MFI_ROUTES.PERSONAL_DETAILS },
+    { key: 'idsForm', screen: 'OTHER_KYC', title: 'KYC & documents', route: MFI_ROUTES.OTHER_KYC },
+  ] as const).filter(f => file.fields?.[f.key] !== 'hidden' && nextAction?.screen !== f.screen);
   const facts: { icon: IconName; text: string }[] = [
     { icon: 'phone', text: maskMobile(customer.mobile) },
-    { icon: 'idcard', text: otherKyc?.voterId ? `Voter ID XXX${otherKyc.voterId.slice(-4)}` : 'Voter ID next' },
+    ...(file.fields?.voterId === 'hidden' || file.fields?.idsForm === 'hidden' ? [] : [{ icon: 'idcard' as const, text: otherKyc?.voterId ? `Voter ID XXX${otherKyc.voterId.slice(-4)}` : 'Voter ID next' }]),
     { icon: 'calendar', text: `${customer.dobLabel} · ${customer.age}` },
     { icon: 'mapPin', text: `${customer.pin} · ${customer.village}` },
   ];
@@ -138,6 +146,15 @@ const CustomerOnboardingScreen = () => {
           }))}
         />
       </SectionCard>
+      {optionalForms.length ? (
+        <SectionCard title="More details" icon="pen" meta="Before the credit check">
+          <View style={styles.facts}>
+            {optionalForms.map(f => (
+              <AppButton key={f.key} variant="tonal" size="sm" title={f.title} onPress={() => navigation.navigate(f.route)} />
+            ))}
+          </View>
+        </SectionCard>
+      ) : null}
       <AddressCard file={file} />
     </ScreenLayout>
   );

@@ -48,7 +48,7 @@ const DemoGroup: React.FC = () => {
     pledgeParam: params.pledge,
     exclude: [],
     addMembers: (picked: Candidate[]) =>
-      setAdded(cur => [...cur, ...picked.map(c => ({ key: c.appId, name: c.name, role: 'Member' as const, amount: c.amount ?? 0, distanceM: c.distanceM }))]),
+      setAdded(cur => [...cur, ...picked.map(c => ({ key: c.appId, name: c.name, amount: c.amount ?? 0, distanceM: c.distanceM }))]),
     // The demo groups are fixed: assigning a created group is the real flow.
     assign: (_code, name) => toast.show(`${g.name} assigned to ${name} (demo)`),
   };

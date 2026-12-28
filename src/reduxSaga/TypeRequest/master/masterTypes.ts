@@ -31,7 +31,7 @@ export interface LookupLimits {
   /** The largest debit of UPI AutoPay, in rupees. */
   upiAutopayMax?: number;
   /** The group rules of the agent's own branch (Credit policy > Group rules), for help texts. On a group's screen its own values (29) win. */
-  group?: { memberDistanceKm: number; sizeMin: number; sizeMax: number; cgtDistanceKm: number; cgtMinutes: number; /** 2 required, 1 optional, 0 hidden: for help text only. */ cgtMode?: number };
+  group?: { memberDistanceKm: number; sizeMin: number; sizeMax: number; cgtDistanceKm: number; cgtMinutes: number; /** 2 required, 1 optional, 0 hidden: for help text only. */ cgtMode?: number; pledgeMode?: number; declarationMode?: number; noteCountMode?: number };
 }
 
 /** Forms send the `label` ("Female"), never the code. */
@@ -45,8 +45,10 @@ export interface Lookups {
   states: string[];
   languages: LanguageOption[];
   limits: LookupLimits;
-  /** Levels before a customer is open (NEW_CUSTOMER draws the PAN by it). */
+  /** Levels before a customer is open (NEW_CUSTOMER draws the PAN by it), with the form switches: livePhoto, personalForm, addressForm, idsForm, coIncome. */
   fields?: FieldLevels;
+  /** Asked on the first step only when not empty: the products whose onboarding forms differ. Empty: every scheme asks the same. */
+  schemes?: { id: number; name: string; fields?: FieldLevels }[];
   /** Income screen dropdowns (18): codes, not labels, are sent. */
   income?: IncomeLookups;
 }

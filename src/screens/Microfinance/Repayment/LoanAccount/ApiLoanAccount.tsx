@@ -70,9 +70,9 @@ const APPROVAL_TEXT: Record<ReceiptApproval['status'], string> = {
 const coversText = (r: LoanReceipt) => {
   const c = r.covers ?? [];
   if (!c.length) return null;
-  if (c.length === 1) return `For instalment ${c[0].no} (${fromApiDate(c[0].date)})${c[0].advance ? ', in advance' : ''}`;
+  if (c.length === 1) return `For installment ${c[0].no} (${fromApiDate(c[0].date)})${c[0].advance ? ', in advance' : ''}`;
   const nos = c.length > 4 ? `${c[0].no} to ${c[c.length - 1].no}` : c.map(x => x.no).join(', ');
-  return `For instalments ${nos}${c.some(x => x.advance) ? ', some in advance' : ''}`;
+  return `For installments ${nos}${c.some(x => x.advance) ? ', some in advance' : ''}`;
 };
 
 /** Where the officer looks first: what is open, from the last paid instalment on. */
@@ -241,11 +241,11 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
       ) : atBank ? (
         <NextStepCard state="waiting" title={`Autopay of ${formatMoney(atBank.amount)} is at the bank`} description={loan.blocked ?? 'Take no money until the bank answers.'} />
       ) : !loan.canCollect || paidAhead ? (
-        <NextStepCard state={paidAhead ? 'done' : 'waiting'} title={paidAhead ? 'The next instalment is already paid' : 'Nothing can be collected now'} description={whyNot} />
+        <NextStepCard state={paidAhead ? 'done' : 'waiting'} title={paidAhead ? 'The next installment is already paid' : 'Nothing can be collected now'} description={whyNot} />
       ) : loan.dueNow > 0 ? (
         <NextStepCard
           title={`Collect ${formatMoney(loan.dueNow)} now`}
-          description={loan.overdue > 0 ? `${formatMoney(loan.overdue)} overdue · ${loan.missed} ${loan.missed === 1 ? 'instalment' : 'instalments'} · ${loan.daysLate} days late` : 'Today’s instalment'}
+          description={loan.overdue > 0 ? `${formatMoney(loan.overdue)} overdue · ${loan.missed} ${loan.missed === 1 ? 'installment' : 'installments'} · ${loan.daysLate} days late` : 'Today’s installment'}
         />
       ) : (
         <NextStepCard state="done" title="Nothing due today" description={loan.next ? `Next ${formatMoney(loan.next.amount)} on ${fromApiDate(loan.next.date)}` : undefined} />
@@ -298,7 +298,7 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
         ) : null}
       </Card>
 
-      <SectionCard title="Instalments" icon="calendar" titleStyle="bold">
+      <SectionCard title="Installments" icon="calendar" titleStyle="bold">
         <DataTable columns={COLUMNS} rows={nearby(loan.schedule)} rowTone={r => (r.status === 'OVERDUE' ? 'danger' : undefined)} />
         <AppButton size="sm" variant="ghost" title={`View all ${loan.instalments}`} onPress={() => setAllOpen(true)} />
       </SectionCard>
@@ -362,7 +362,7 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
       ) : null}
       <PaymentSheet visible={collecting} onClose={closeSheet} loan={loan} onSaved={(r, repeated) => onSaved(r, repeated, false)} />
       <PaymentSheet visible={payingOff && !!payoff} onClose={closeSheet} loan={loan} payoff={payoff} onSaved={(r, repeated) => onSaved(r, repeated, true)} />
-      <BottomSheet visible={allOpen} onClose={() => setAllOpen(false)} title="All instalments" meta={loan.loanNo} maxHeight={0.95}>
+      <BottomSheet visible={allOpen} onClose={() => setAllOpen(false)} title="All installments" meta={loan.loanNo} maxHeight={0.95}>
         <DataTable columns={COLUMNS} rows={loan.schedule} rowTone={r => (r.status === 'OVERDUE' ? 'danger' : undefined)} />
       </BottomSheet>
       <BottomSheet
@@ -375,6 +375,10 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
             <>
               {next ? (
                 <AppButton size="lg" icon="chevRight" title={`Next: ${next.name}`} onPress={() => navigation.replace(MFI_ROUTES.LOAN_ACCOUNT, { loanId: next.loanId, queue: queue?.slice(1) })} />
+              ) : null}
+              {/* 28 Dec 2026: a cash receipt the branch has not approved yet leads straight to Cash in hand (64). */}
+              {receipt.mode === 'CASH' && !reversed(receipt) && receipt.approval && receipt.approval.status !== 'APPROVED' ? (
+                <AppButton size="lg" variant="secondary" icon="banknote" title="Deposit cash" onPress={() => { setReceipt(null); setJustPaid(false); openCash(); }} />
               ) : null}
               <AppButton size="lg" variant={next ? 'secondary' : undefined} icon="receipt" title="View the receipt" loading={opening === receiptPath} onPress={() => open(receiptPath, `Receipt-${receipt.receiptNo}`)} />
               {canSaveToDownloads ? <AppButton variant="ghost" title="Download" onPress={() => open(receiptPath, `Receipt-${receipt.receiptNo}`, true)} /> : null}
@@ -395,7 +399,7 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
                 { label: 'Date', value: fromApiDate(receipt.collectedAt) },
                 ...(receipt.collectedBy ? [{ label: 'Collected by', value: receipt.collectedBy.name }] : []),
                 ...(receipt.promise ? [{ label: 'Promise', value: `${promiseLabel(receipt.promise)} · ${receipt.promise.reason}` }] : []),
-                ...(coversText(receipt) ? [{ label: 'Instalments', value: coversText(receipt)! }] : []),
+                ...(coversText(receipt) ? [{ label: 'Installments', value: coversText(receipt)! }] : []),
                 ...(receipt.approval && !reversed(receipt) ? [{ label: 'Branch', value: APPROVAL_TEXT[receipt.approval.status] ?? receipt.approval.status }] : []),
               ]}
             />

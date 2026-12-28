@@ -32,11 +32,11 @@ export const CHAINS: Record<StatusScenario, ChainNode[]> = {
 
 export const SENT_BACK = {
   title: 'Loan use is unclear',
-  quote: '“Quotation is ₹38,000 for a sewing machine but the purpose says tailoring shop. Confirm the items and upload a fresh quotation. Business photo missing.”',
+  quote: '“The items are a sewing machine but the purpose says tailoring shop. Confirm the items of the loan use. Business photo missing.”',
   by: `${CREDIT_MANAGER.name} · ${CREDIT_MANAGER.role} · 04 Nov, 3:20 PM`,
 };
 
 export const FIX_ITEMS: Omit<FixItem, 'done'>[] = [
-  { key: 'quotation', title: 'Loan utilisation · quotation', subtitle: 'Stage 2 · items, amount, supplier' },
+  { key: 'utilisation', title: 'Loan utilisation', subtitle: 'Stage 2 · items, amount, supplier' },
   { key: 'photo', title: 'Business photo', subtitle: 'Re-taken 05 Nov, 10:12 · ±7 m' },
 ];

@@ -7,7 +7,7 @@ import { SignatureResult } from '../../../../components/SignatureSheet';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { groupRequests } from '../../../../reduxSaga/Slice/group/groupSlice';
 import { GroupMember } from '../../../../reduxSaga/TypeRequest/group/groupTypes';
-import { WITNESS_LABELS, padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
+import { padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
 import { stageProps, STEP } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError } from '../../Onboarding/useOnboarding';
@@ -15,7 +15,7 @@ import { useGroupApi } from '../../useStageApi';
 
 /**
  * Joint-liability pledge of a server group (route param `groupId`): the text from the group view (29) in English or Hindi,
- * one pad signature per member with POST /groups/:id/pledge (33). Signing again replaces; THUMB needs a witness.
+ * one pad signature per member with POST /groups/:id/pledge (33). Signing again replaces; the witness of a THUMB is the field officer.
  */
 const ApiGroupPledge = () => {
   const navigation = useNavigation<any>();
@@ -91,7 +91,6 @@ const ApiGroupPledge = () => {
             key={m.customerId}
             divider={i > 0}
             title={m.name}
-            subtitle={m.role}
             right={
               m.pledgeSigned ? (
                 <StatusChip label="Signed" tone="success" icon="check" size="sm" />
@@ -107,7 +106,6 @@ const ApiGroupPledge = () => {
         onClose={() => setSigning(null)}
         title={`Pledge · ${signing?.name ?? ''}`}
         meta={g.pledge.version}
-        witnessOptions={WITNESS_LABELS}
         onDone={signed}
       />
     </ScreenLayout>

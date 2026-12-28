@@ -73,7 +73,8 @@ const PersonalDetailsScreen = () => {
   const relations = lookups?.relation.length ? toDropdownOptions(lookups.relation) : RELATIONS;
   const householdMax = lookups?.limits.householdMax ?? HOUSEHOLD_MAX;
 
-  const relativeOk = NAME_RE.test(relativeName.trim());
+  // `relation` (husband or father) may be optional or hidden: then the name is not asked for either.
+  const relativeOk = !rules.shown('relation') || (!relativeName.trim() && !rules.needed('relation')) || NAME_RE.test(relativeName.trim());
   const motherOk = !rules.shown('mother') || (!mother.trim() && !rules.needed('mother')) || NAME_RE.test(mother.trim());
   const alternateOk = !rules.shown('alternate') || !alternate || (MOBILE_RE.test(alternate) && alternate !== customer.mobile);
   const alternateError = serverField('alternate') || (alternate === customer.mobile
@@ -82,7 +83,7 @@ const PersonalDetailsScreen = () => {
 
   const need = (key: string, value: string) => (rules.needed(key) ? value : 'not needed');
   const blank = missingHint([
-    ['Gender', gender], ['Marital status', need('marital', marital)], [`${relation} name`, relativeName], ['Mother’s name', need('mother', mother)],
+    ['Gender', gender], ['Marital status', need('marital', marital)], [`${relation} name`, need('relation', relativeName)], ['Mother’s name', need('mother', mother)],
     ['Education', need('education', education)], ['Occupation', need('occupation', occupation)], ['Alternate mobile', need('alternate', alternate)],
   ]);
 
@@ -92,7 +93,8 @@ const PersonalDetailsScreen = () => {
     if (!(relativeOk && motherOk && alternateOk)) return;
     dispatch(onboardingRequests.savePersonal(
       {
-        gender, relation, relativeName: relativeName.trim(),
+        gender,
+        ...(rules.shown('relation') && relativeName.trim() ? { relation, relativeName: relativeName.trim() } : {}),
         ...visibleBody({ marital, mother: mother.trim(), education, occupation, alternate, household: household || undefined, earning: earning || undefined }, rules),
       },
       {
@@ -135,13 +137,16 @@ const PersonalDetailsScreen = () => {
             </FormField>
           ) : null}
         </FormRow>
-        <FormField label="Husband or father" required error={serverField('relation')}>
-          <ChipGroup compact options={relations} value={relation} onChange={setRelation} />
-        </FormField>
+        {rules.shown('relation') ? (
+          <FormField label="Husband or father" {...rules.label('relation')} error={serverField('relation')}>
+            <ChipGroup compact options={relations} value={relation} onChange={setRelation} />
+          </FormField>
+        ) : null}
         <FormRow>
+          {rules.shown('relation') ? (
           <AppTextInput
             title={`${relation} name`}
-            required
+            {...rules.label('relation')}
             maxLength={200}
             value={relativeName}
             onChangeText={setRelativeName}
@@ -150,6 +155,7 @@ const PersonalDetailsScreen = () => {
             errorMessage={serverField('relativeName') || `Enter the ${relation.toLowerCase()}'s name`}
             helperText={careOf?.name && relativeName === careOf.name ? 'From Aadhaar' : undefined}
           />
+          ) : null}
           {rules.shown('mother') ? (
             <AppTextInput
               title="Mother’s name"

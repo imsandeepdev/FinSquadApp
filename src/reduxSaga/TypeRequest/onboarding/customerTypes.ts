@@ -17,6 +17,8 @@ export interface CustomerFormBody {
   pan?: string;
   pin: string;
   village: string;
+  /** One of `schemes` of 3; left out while not decided. A wrong one comes back in `fields.productId`. */
+  productId?: number;
 }
 
 /** 5 after 89 and 90: name, birth date, gender and address are those of the card. `mobile` is the customer's own (the consent OTP goes there); `pin` and `village` only when she lives elsewhere now. */
@@ -25,6 +27,7 @@ export interface CustomerByAadhaarBody {
   mobile: string;
   pin?: string;
   village?: string;
+  productId?: number;
 }
 
 /** 5: by Aadhaar, or the form typed by hand (no internet, or no Aadhaar OTP can come). */
@@ -94,6 +97,8 @@ export interface Customer {
   pan: string | null;
   pin: string;
   village: string;
+  /** The scheme chosen on the first step; the file's `fields` are those of this scheme. null: not decided. */
+  scheme?: { id: number; name: string } | null;
   branch: string;
   officer: string;
   capturedAt: string;
@@ -190,7 +195,7 @@ export interface CustomerFile {
   documents: CustomerDocument[];
   /** The chosen scheme's documents; null until the loan application is saved. */
   loanDocuments?: CustomerDocument[] | null;
-  /** Levels of the personal, address, PAN and income fields. */
+  /** Levels of the fields, and the form switches `livePhoto`, `personalForm`, `addressForm`, `idsForm`, `coIncome` (hidden = the whole form is off). */
   fields?: FieldLevels;
   creditCheck: CreditCheck | null;
   /** 18. null until the first income save. */

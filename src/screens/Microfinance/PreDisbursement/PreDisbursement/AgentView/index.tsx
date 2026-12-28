@@ -150,7 +150,7 @@ const AgentView: React.FC<Props> = ({ initialMode, declarationSigned, esigned })
       <SectionCard title="Repayment schedule" icon="calendar" titleStyle="bold" meta={`first 4 of ${DEMO_LOAN.instalments}`}>
         <DataTable columns={SCHEDULE_COLUMNS} rows={SCHEDULE_PREVIEW} />
         <Pressable onPress={() => setScheduleOpen(true)} style={s.link} hitSlop={8}>
-          <AppText variant="sm" bold>{`View all ${DEMO_LOAN.instalments} instalments`}</AppText>
+          <AppText variant="sm" bold>{`View all ${DEMO_LOAN.instalments} installments`}</AppText>
         </Pressable>
       </SectionCard>
 

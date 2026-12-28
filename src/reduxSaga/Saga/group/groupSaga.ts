@@ -101,9 +101,8 @@ const removeMember = groupSave<RemoveMemberArgs>(
     if (n < 5 || n > 200) throw clientError('VALIDATION', 'Write the reason in 5 to 200 letters.');
   },
 );
-const signPledge = groupSave<PledgeBody>('signPledge', async (id, body) => groupApi.signPledge(id, { ...(await spotIfKnown()), ...body }), ({ image, mode, witness }) => {
+const signPledge = groupSave<PledgeBody>('signPledge', async (id, body) => groupApi.signPledge(id, { ...(await spotIfKnown()), ...body }), ({ image }) => {
   if (!image) throw clientError('VALIDATION', 'The signature pad is empty.');
-  if (mode === 'THUMB' && !witness) throw clientError('VALIDATION', 'Choose the witness for a thumb impression.');
 });
 const requestGrt = groupSave<GrtRequestBody>('requestGrt', groupApi.requestGrt);
 

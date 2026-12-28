@@ -44,7 +44,7 @@ const STAGE_LIST: Omit<StageDef, 'step'>[] = [
   { key: 'approval', label: 'Approval', title: 'Credit approval', icon: 'shieldCheck', actor: ACTORS.creditTeam, blurb: 'The credit team reviews and sanctions. Fix anything sent back.' },
   { key: 'predisb', label: 'Pre-disb.', title: 'Pre-disbursement', icon: 'clipboard', actor: ACTORS.operations, blurb: 'Sign the agreement, set up autopay, centre declaration, bank check.' },
   { key: 'disburse', label: 'Disburse', title: 'Disbursement', icon: 'banknote', actor: ACTORS.finance, blurb: 'The money goes to the customer\'s bank account.' },
-  { key: 'repay', label: 'Repay', title: 'Repayment', icon: 'wallet', actor: ACTORS.fieldAndCustomer, blurb: 'Collect instalments at the center meeting and give receipts.' },
+  { key: 'repay', label: 'Repay', title: 'Repayment', icon: 'wallet', actor: ACTORS.fieldAndCustomer, blurb: 'Collect installments at the center meeting and give receipts.' },
 ];
 
 export const STAGES: StageDef[] = STAGE_LIST.map((st, i) => ({ ...st, step: i + 1 }));

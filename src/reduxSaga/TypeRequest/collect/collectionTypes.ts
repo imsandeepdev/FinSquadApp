@@ -213,9 +213,16 @@ export interface LoanAccount {
   receipts: LoanReceipt[];
   modes: { value: PayModeCode; label: string }[];
   paidByOptions: { value: string; label: string }[];
-  /** The notes that can be counted: 500, 200, ... */
+  /** The notes that can be counted: 500, 200, ... Empty when `noteCount` is HIDDEN. */
   notes: number[];
+  noteCount?: NoteCount;
 }
+
+/**
+ * Counting notes and coins, a panel setting (28 Dec 2026) in 60, 64 and 70. HIDDEN: only the amount. OPTIONAL: counting may be skipped.
+ * Read from every answer, never kept on the phone; a missing key (older server) is REQUIRED.
+ */
+export type NoteCount = 'REQUIRED' | 'OPTIONAL' | 'HIDDEN';
 
 /** Notes counted: "500": how many; coins: their value in rupees. */
 export type Denominations = Record<string, number>;
@@ -228,7 +235,7 @@ export interface PaymentBody {
   /** UPI: 12 digits. */
   reference?: string;
   paidBy: string;
-  /** CASH: must add up to the amount. */
+  /** CASH, by `noteCount`: REQUIRED must add up to the amount, OPTIONAL only when counted, HIDDEN never sent. */
   denominations?: Denominations;
   /** Required when amount is less than dueNow: why, and the day the rest comes (YYYY-MM-DD). amount left out = all that stays due. */
   promise?: { reason: string; date: string; amount?: number };

@@ -97,7 +97,6 @@ const summaryOf = (form: LoanForm, view: ApplicationView) => {
     use: [
       { label: 'Purpose of loan', value: form.purpose === OTHER ? `${OTHER} · ${form.purposeNote}` : form.purpose },
       ...(asks.rules.shown('utilisation.assetOrActivity') && use.assetOrActivity ? [{ label: 'Details of the purpose', value: use.assetOrActivity }] : []),
-      ...(asks.rules.shown('utilisation.quotationAmount') && use.quotationAmount ? [{ label: 'Quotation', value: money(use.quotationAmount) }] : []),
       ...(asks.rules.shown('utilisation.ownContribution') && use.ownContribution ? [{ label: 'Own contribution', value: money(use.ownContribution) }] : []),
       ...(asks.rules.shown('utilisation.supplierName') && use.supplierName ? [{ label: 'Supplier', value: use.supplierName }] : []),
       ...(asks.premium !== null ? [{ label: 'Insurance', value: asks.insured ? `${COVER_LABEL[form.insuranceCover]} · ${formatINR(asks.premium)}` : 'Not taken' }] : []),
@@ -187,7 +186,6 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
     'coApplicant.mobile': form.coApplicant.mobile.length === 10 ? problems.coMobile : undefined,
     'nominee.dob': problems.nomineeDob,
     'nominee.mobile': form.nominee.mobile.length === 10 ? problems.nomineeMobile : undefined,
-    'coApplicant.aadhaarLast4': problems.coAadhaar,
     'nominee.aadhaarLast4': problems.nomineeAadhaar,
   };
   const errorOf = (field: string) => fieldError(serverError, field) ?? local[field];
@@ -257,7 +255,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
               ]}
             />
           }>
-          <NextStepCard state="done" title="Saved" description="Tell the customer the instalment, the full cost and what she gets in hand." />
+          <NextStepCard state="done" title="Saved" description="Tell the customer the installment, the full cost and what she gets in hand." />
           {q ? <QuoteResult quote={q} flags={result.flags ?? []} onSchedule={() => setScheduleOpen(true)} /> : null}
           {missing.length ? (
             <Callout
@@ -289,7 +287,6 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
   };
   const documents = scheme?.documents ?? [];
   // Both sides of each Aadhaar card; the nominee who is the co-applicant has no card of her own to add.
-  const coCards = asks.coAadhaar ? scheme?.peopleDocuments?.coApplicant ?? [] : [];
   const nomineeCards = asks.nomineeAadhaar ? scheme?.peopleDocuments?.nominee ?? [] : [];
 
   return (
@@ -304,7 +301,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
             <QuoteBar
               label={QUOTE_LABEL[frequency]}
               amount={tenure ? formatINR(quote.emi) : '–'}
-              lines={tenure ? [`× ${quote.count - 1} + ${formatINR(quote.last)} last`, `Interest ${formatINR(quote.interest)} · ${scheme?.interestRate ?? 0}%`] : ['Choose the tenure to see the instalment']}
+              lines={tenure ? [`× ${quote.count - 1} + ${formatINR(quote.last)} last`, `Interest ${formatINR(quote.interest)} · ${scheme?.interestRate ?? 0}%`] : ['Choose the tenure to see the installment']}
               onSchedule={() => setScheduleOpen(true)}
               primaryLabel={`Next: ${PART_LABELS[part + 1]}`}
               onContinue={() => setPart(part + 1)}
@@ -314,11 +311,11 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
             />
           ) : (
             <ActionBar
-              hint={formError ? <SaveError error={formError} onClose={() => { clearFormError(); setServerError(null); }} /> : blocker ?? 'The server prices the final instalment'}
+              hint={formError ? <SaveError error={formError} onClose={() => { clearFormError(); setServerError(null); }} /> : blocker ?? 'The server prices the final installment'}
               layout="row"
               actions={[
                 { label: 'Back', icon: 'chevLeft', onPress: stepBack },
-                { label: 'Save & see the instalment', onPress: save, loading: saving.loading, disabled: !!blocker },
+                { label: 'Save & see the installment', onPress: save, loading: saving.loading, disabled: !!blocker },
               ]}
             />
           )
@@ -397,7 +394,7 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
                 <AppText variant="xs" tone="muted">
                   {centerFrequency
                     ? `${file.center?.name ?? 'Her center'} meets at this frequency, so the loan must too.`
-                    : `${FREQUENCY_HINT[frequency]} · ${quote.count} instalments. Her center must meet at this frequency.`}
+                    : `${FREQUENCY_HINT[frequency]} · ${quote.count} installments. Her center must meet at this frequency.`}
                 </AppText>
               </Card>
             ) : null}
@@ -458,7 +455,6 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
                 values={form.utilisation}
                 onChange={patch => setForm(f => ({ ...f, utilisation: { ...f.utilisation, ...patch } }))}
                 rules={asks.rules}
-                loanAmount={amount}
                 errorOf={errorOf}
               />
             ) : (
@@ -494,10 +490,9 @@ const ApplicationForm: React.FC<{ file: CustomerFile; view: ApplicationView }> =
                 errorOf={errorOf}
               />
             ) : null}
-            {coCards.length || nomineeCards.length ? (
+            {nomineeCards.length ? (
               <InfoNote icon="lock">Before each photo, cover the first 8 digits of the Aadhaar number. The photos are needed to confirm the loan, not to save this form.</InfoNote>
             ) : null}
-            {coCards.length ? <DocumentList customerId={file.customer.id} documents={coCards} onChanged={() => dispatch(loanRequests.fetchApplication())} /> : null}
             {nomineeCards.length ? <DocumentList customerId={file.customer.id} documents={nomineeCards} onChanged={() => dispatch(loanRequests.fetchApplication())} /> : null}
             {!asks.coShown && !asks.nomineeShown ? (
               <Callout tone="info" icon="info" description={`${scheme?.name ?? 'This scheme'} needs no co-applicant or nominee.`} />

@@ -67,7 +67,7 @@ const CenterSheet: React.FC<Props> = ({ ticket, onClose }) => {
   return (
     <BottomSheet visible={!!ticket} onClose={onClose} title={ticket?.name ?? ''} meta={ticket ? [ticket.badge, ticket.time].filter(Boolean).join(' · ') : undefined} maxHeight={0.9} footer={footer}>
       {total ? <AmountBoxes amounts={total} today={today || !!ticket?.today} /> : null}
-      {meeting && !today && total?.date ? <AppText variant="xs" tone="muted">{`For the instalment of ${dayText(total.date)}`}</AppText> : null}
+      {meeting && !today && total?.date ? <AppText variant="xs" tone="muted">{`For the installment of ${dayText(total.date)}`}</AppText> : null}
       {!meeting && read.loading ? <SkeletonList count={2} avatar={false} /> : null}
       {!meeting && read.error && !read.loading && !forming.length ? <Callout tone="warning" icon="alert" description={read.error.message} /> : null}
 
@@ -93,7 +93,7 @@ const CenterSheet: React.FC<Props> = ({ ticket, onClose }) => {
                   <View style={styles.flex}>
                     <AppText variant="sm" bold numberOfLines={1}>{m.name}</AppText>
                     <AppText variant="xs" tone="muted" num numberOfLines={1}>
-                      {m.loanId === null || a.none ? [m.role, 'No loan'].filter(Boolean).join(' · ') : `${formatMoney(a.toCollect)} to collect · ${formatMoney(a.received)} received`}
+                      {m.loanId === null || a.none ? 'No loan' : `${formatMoney(a.toCollect)} to collect · ${formatMoney(a.received)} received`}
                     </AppText>
                   </View>
                   {m.loanId === null || a.none ? null : <AppText variant="sm" bold num tone={a.left > 0 ? (today ? 'danger' : 'warning') : 'success'}>{a.left > 0 ? `${formatMoney(a.left)} left` : 'In'}</AppText>}

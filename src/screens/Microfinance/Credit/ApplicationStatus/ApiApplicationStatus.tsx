@@ -38,7 +38,7 @@ const sanctionItems = (d: CreditDecision): KeyValueItem[] => {
     { label: 'Amount', value: formatINR(s.amount), bold: true, changed: lessAmount, was: lessAmount ? formatINR(d.requestedAmount!) : undefined },
     { label: 'Tenure', value: `${s.tenureMonths} months`, changed: otherTenure, was: otherTenure ? `${d.requestedTenureMonths} months` : undefined },
     { label: 'Interest', value: `${s.interestRate}% p.a.` },
-    { label: 'Instalment', value: formatINR(s.instalment) },
+    { label: 'Installment', value: formatINR(s.instalment) },
     { label: 'Valid until', value: fromApiDate(s.validUntil) },
   ];
 };

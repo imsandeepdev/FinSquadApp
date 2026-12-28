@@ -11,7 +11,7 @@ export const SESSION = {
 export const TOPICS = [
   { id: 'product', label: 'The loan product' },
   { id: 'interest', label: 'Interest and APR' },
-  { id: 'instalment', label: 'Instalment, frequency' },
+  { id: 'instalment', label: 'Installment, frequency' },
   { id: 'fees', label: 'Insurance and fees' },
   { id: 'kfs', label: 'Reading the KFS' },
   { id: 'grievance', label: 'Grievance contact' },

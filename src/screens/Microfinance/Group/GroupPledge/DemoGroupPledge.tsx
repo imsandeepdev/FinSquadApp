@@ -137,7 +137,7 @@ const GroupPledgeScreen = () => {
             key={m.name}
             name={m.name}
             divider={i > 0 || !next}
-            subtitle={signedAt[m.name] ? `${m.role} · ${signedAt[m.name]}` : m.role}
+            subtitle={signedAt[m.name]}
             right={
               signedAt[m.name] ? (
                 <StatusChip label="Signed" tone="success" icon="check" size="md" />

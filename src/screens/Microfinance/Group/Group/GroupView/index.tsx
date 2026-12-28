@@ -31,8 +31,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * The Group screen (stage 5), for a demo group or one made on the phone. The primary button is always the next of the
- * 8 setup steps (name, members, verify, roles, pledge, training, Branch Manager test, center); the NextStepCard names the same
- * step, `GroupSetupSteps` shows all 8, and every open line of the requirements list takes you to its fix.
+ * 7 setup steps (name, members, verify, pledge, training, Branch Manager test, center); the NextStepCard names the same
+ * step, `GroupSetupSteps` shows all 7, and every open line of the requirements list takes you to its fix.
  */
 const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
   const navigation = useNavigation<any>();
@@ -52,7 +52,6 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
   const facts: SetupFacts = {
     size,
     verified: size - unverified.length,
-    hasRoles: ['Leader', 'Secretary'].every(r => g.members.some(m => m.role === r)),
     signed,
     cgtDone: g.cgtDone,
     grt: g.grt,
@@ -86,7 +85,7 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
       toast.show(`${name} removed from ${g.name}`);
     }
   };
-  const canRemove = (role: string) => !!g.removeMember && role === 'Member' && (g.grt === 'none' || g.grt === 'failed') && !g.center;
+  const canRemove = () => !!g.removeMember && (g.grt === 'none' || g.grt === 'failed') && !g.center;
 
   // Why the group can not be sent to the Branch Manager yet (undefined = it can).
   const grtGate = !trained
@@ -112,7 +111,7 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
 
   // The one required step right now.
   const step: Step =
-    now === 'members' || now === 'name' || now === 'roles'
+    now === 'members' || now === 'name'
       ? {
           label: 'Add members',
           icon: 'userPlus',
@@ -209,7 +208,7 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
                   : confirmLoan;
 
   const status =
-    now === 'members' || now === 'name' || now === 'roles'
+    now === 'members' || now === 'name'
       ? ({ label: 'Forming', tone: 'info', icon: 'activity' } as const)
       : now === 'verify'
         ? ({ label: `Verify ${unverified.length} left`, tone: 'warning', icon: 'alert' } as const)
@@ -318,14 +317,13 @@ const GroupView: React.FC<{ model: GroupModel }> = ({ model: g }) => {
             onPress={() => setVerifying(m.key)}
             subtitle={
               <AppText variant="xs" tone="muted" num>
-                {m.role === 'Member' ? 'Member' : <AppText variant="xs" style={s.role}>{m.role}</AppText>}
-                {` · ${formatINR(m.amount)} · ${m.signed ? 'Signed' : 'Pledge pending'}${m.cbPending ? ' · report refresh due' : ''}`}
+                {`${formatINR(m.amount)} · ${m.signed ? 'Signed' : 'Pledge pending'}${m.cbPending ? ' · report refresh due' : ''}`}
               </AppText>
             }
             right={
               <View style={s.rowRight}>
                 <VerifyChip memberKey={m.key} />
-                {canRemove(m.role) ? (
+                {canRemove() ? (
                   <Pressable style={s.remove} onPress={() => confirmRemove(m.key, m.name)} accessibilityRole="button" accessibilityLabel={`Remove ${m.name}`}>
                     <AppIcon name="trash" size={13} color={themeColor.tone.danger.fg} />
                     <AppText variant="xs" bold tone="danger">Remove</AppText>

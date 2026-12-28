@@ -2,7 +2,6 @@
 import type { PadSignature } from '../loan';
 
 export type GroupStatus = 'Forming' | 'CGT' | 'GRT requested' | 'GRT scheduled' | 'Active' | 'GRT failed';
-export type MemberRole = 'Leader' | 'Secretary' | 'Member';
 export type CheckKey = 'relatives' | 'distance' | 'household' | 'pledge' | 'frequency' | 'size_roles' | 'kyc_cb';
 export type CheckStatus = 'passed' | 'warning' | 'failed' | 'pending';
 export type GroupNextKey = 'add_members' | 'fix_checks' | 'cgt' | 'pledge' | 'request_grt' | 'wait_grt' | 'done' | 'none';
@@ -20,7 +19,6 @@ export interface MemberCheck {
 export interface GroupMember {
   customerId: number;
   name: string;
-  role: MemberRole;
   amount: number;
   frequency: string;
   pledgeSigned: Record<string, unknown> | null;
@@ -65,7 +63,7 @@ export interface GroupCheck {
   detail: string | null;
 }
 
-/** REQUIRED: three sessions before the GRT. OPTIONAL: the GRT does not wait for them. HIDDEN: nothing of the training is shown. */
+/** Set on the panel for the training and for the pledge. REQUIRED: before the GRT. OPTIONAL: the GRT does not wait for it. HIDDEN: nothing of it is shown. */
 export type CgtMode = 'REQUIRED' | 'OPTIONAL' | 'HIDDEN';
 
 /** One CGT session held (29 `cgt.sessions`): the group's training log. */
@@ -107,7 +105,8 @@ export interface Group {
   /** The seven formation checks. */
   checks: GroupCheck[];
   noRelativesAttested: boolean;
-  pledge: { version: string; text: { en: string; hi: string }; signed: number; total: number };
+  /** `mode` missing (older server, data kept on the phone) = REQUIRED. */
+  pledge: { mode?: CgtMode; version: string; text: { en: string; hi: string }; signed: number; total: number };
   cgt: {
     /** Set on the panel (Credit policy > Group rules). Missing (older server, data kept on the phone) = REQUIRED. */
     mode?: CgtMode;
@@ -145,8 +144,6 @@ export interface CreateGroupBody {
 /** 30. While Forming or CGT. */
 export interface UpdateGroupBody {
   name?: string;
-  leaderId?: number;
-  secretaryId?: number;
   noRelativesAttested?: boolean;
 }
 

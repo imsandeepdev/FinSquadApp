@@ -203,7 +203,7 @@ describe('stage 3 · loan application (19, 20)', () => {
     await app.type('Co-applicant name', 'Ramesh Yadav');
     await pickDate(app, '01/01/1985');
     await app.press('Next: Documents');
-    await app.press('Save & see the instalment');
+    await app.press('Save & see the installment');
 
     const body = lastCall('PUT', /\/application$/)!.body;
     expect(body).toEqual(expect.objectContaining({ productId: 3, amount: 10000, tenureMonths: 12, frequency: 'MONTHLY', insuranceCover: 'SINGLE', coApplicant: expect.objectContaining({ name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985' }) }));
@@ -222,7 +222,7 @@ describe('stage 3 · loan application (19, 20)', () => {
       setup: () => fake.api().failNext.set('PUT /mobile/customers/1649/application', [400, { error: 'Choose a longer tenure', code: 'VALIDATION', fields: { tenureMonths: 'Choose a longer tenure' } }]),
     });
     for (const part of ['People', 'Documents']) await app.press(`Next: ${part}`);
-    await app.press('Save & see the instalment');
+    await app.press('Save & see the installment');
     app.expectRoute(R.LOAN_APPLICATION);
     expect(app.see('Choose the scheme and amount')).toBe(true); // back on part 1
     expect(app.see('Choose a longer tenure')).toBe(true);
@@ -235,7 +235,7 @@ describe('stage 3 · loan application (19, 20)', () => {
       setup: () => fake.api().failNext.set('PUT /mobile/customers/1649/application', [400, { error: 'The co-applicant is on the negative list', code: 'LEAD_BLOCKED' }]),
     });
     for (const part of ['People', 'Documents']) await app.press(`Next: ${part}`);
-    await app.press('Save & see the instalment');
+    await app.press('Save & see the installment');
     app.expectRoute(R.LOAN_APPLICATION);
     expect(app.see('Not saved')).toBe(true);
     expect(app.see('The co-applicant is on the negative list')).toBe(true);
@@ -266,7 +266,7 @@ describe('stage 3 · loan application (19, 20)', () => {
     await app.unmount();
   });
 
-  test('25 Dec 2026: only the last 4 digits of the Aadhaar are typed, its two photos sit under the person, insurance is No or Single', async () => {
+  test('28 Dec 2026: no co-applicant Aadhaar is asked; insurance is No or Single', async () => {
     const app = await launch(R.LOAN_APPLICATION, undefined, { setup: () => { fake.api().schemes[1].fields = { ...fake.api().schemes[1].fields, 'coApplicant.aadhaar': 'required' }; } });
     await app.press('Emergency');
     await app.press('12 mo');
@@ -276,18 +276,14 @@ describe('stage 3 · loan application (19, 20)', () => {
     await app.press('Next: People');
     await app.type('Co-applicant name', 'Ramesh Yadav');
     await pickDate(app, '01/01/1985');
-    await stuck(app, 'Next: Documents');
-    expect(app.see('Still needed: Co-applicant Aadhaar (last 4 digits)')).toBe(true);
-    await app.type('Last 4 digits only', '67');
-    await stuck(app, 'Next: Documents');
-    await app.type('Last 4 digits only', '6789');
-    expect(app.see('Co-applicant Aadhaar (front)')).toBe(true);
-    expect(app.see('cover the first 8 digits')).toBe(true);
+    // 28 Dec 2026: the co-applicant gives no Aadhaar number and no Aadhaar photo, even when an older scheme still lists the level.
+    expect(app.see('Last 4 digits only')).toBe(false);
+    expect(app.see('Co-applicant Aadhaar (front)')).toBe(false);
     expect(app.see('Nominee Aadhaar (front)')).toBe(false); // she is the nominee too
     await app.press('Next: Documents');
-    await app.press('Save & see the instalment');
+    await app.press('Save & see the installment');
     const body = lastCall('PUT', /\/application$/)!.body;
-    expect(body).toEqual(expect.objectContaining({ insuranceCover: 'NONE', coApplicant: expect.objectContaining({ aadhaarLast4: '6789' }), nominee: { sameAsCoApplicant: true } }));
+    expect(body).toEqual(expect.objectContaining({ insuranceCover: 'NONE', coApplicant: expect.not.objectContaining({ aadhaarLast4: expect.anything() }), nominee: { sameAsCoApplicant: true } }));
     expect(body).not.toHaveProperty('insurance');
     expect(JSON.stringify(body)).not.toMatch(/\d{12}/); // never a whole Aadhaar number
     await app.unmount();
@@ -345,9 +341,9 @@ describe('stages 4-6 · center, group, confirmation (21-38)', () => {
     expect(lastCall('POST', /\/members$/)!.body.customerIds.sort()).toEqual([sunita, ...others].sort());
     app.expectRoute(R.GROUP);
 
-    // roles and the no-relatives tick (30)
-    await choose(app, 'Leader', String(sunita));
-    await choose(app, 'Secretary', String(others[0]));
+    // the no-relatives tick (30); 28 Dec 2026: no Leader and no Secretary are chosen
+    expect(app.see('Leader')).toBe(false);
+    expect(app.see('Secretary')).toBe(false);
     await app.press('No two members are close relatives');
     expect(lastCall('PATCH', /\/groups\/1$/)!.body).toEqual({ noRelativesAttested: true });
 

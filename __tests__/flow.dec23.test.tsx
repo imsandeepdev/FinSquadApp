@@ -209,7 +209,7 @@ describe('branch approval before Paid', () => {
     expect(app.see('Payment received · waiting for the branch')).toBe(true);
     expect(app.see('Received · pending')).toBe(true);
     expect(app.see('Waiting: the collection officer checks it')).toBe(true);
-    expect(app.see('For instalment 2 (20/12/2026)')).toBe(true);
+    expect(app.see('For installment 2 (20/12/2026)')).toBe(true);
     expect(app.see('₹364 received, waiting for the branch')).toBe(true);
     await app.unmount();
   });

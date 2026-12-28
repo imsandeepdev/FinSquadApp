@@ -7,7 +7,7 @@ import {
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
-import { WITNESS_LABELS, padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
+import { padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
 import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
 import { PadSignature } from '../../../../reduxSaga/TypeRequest/loan';
 import { Language } from '../../../../reduxSaga/TypeRequest/payout';
@@ -17,10 +17,8 @@ import { usePayoutApi } from '../../useStageApi';
 import { styles } from './styles';
 
 const LANGUAGES: { label: string; value: Language }[] = [{ label: 'English', value: 'en' }, { label: 'हिन्दी', value: 'hi' }];
-/** The leader signs, so the leader cannot be the witness of their own thumb. */
-const WITNESSES = WITNESS_LABELS.filter(w => !/center/i.test(w));
 
-/** Center declaration (56): the points are read out to the members present, then the center leader signs once for all loans waiting (57). */
+/** Center declaration (56): the points are read out to the members present, then the first member ticked present signs once for all loans waiting (57). */
 const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
   const navigation = useNavigation<any>();
   const toast = useToast();
@@ -41,10 +39,10 @@ const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
 
   if (!d) return <FileGate title="Center declaration" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the declaration" onRetry={load} />;
 
-  const { leader } = d;
   const text = d.texts[language];
-  const leaderHere = !!leader && present.includes(leader.customerId);
-  const missing = [!leaderHere && 'the center leader present', !readAloud && 'tick that you read it out', !signature && 'the leader’s signature'].filter(Boolean);
+  // Nobody is fixed to sign: of the members ticked present, the first one in the server's list signs for the center.
+  const signer = d.members.find(m => present.includes(m.customerId));
+  const missing = [!signer && 'tick the members who are present', !readAloud && 'tick that you read it out', signer && !signature && `${signer.name}’s signature`].filter(Boolean);
 
   // What was read and signed belongs to one language's text.
   const changeLanguage = (v: string) => {
@@ -52,7 +50,11 @@ const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
     setReadAloud(false);
     setSignature(null);
   };
-  const toggle = (id: number) => setPresent(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+  // Another tick can change who signs: the signature is taken again.
+  const toggle = (id: number) => {
+    setPresent(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+    setSignature(null);
+  };
   const onSigned = (r: SignatureResult) => {
     setSigning(false);
     const pad = padSignature(r);
@@ -80,7 +82,7 @@ const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
       ),
     );
 
-  const canSign = d.needed && !!leader;
+  const canSign = d.needed && d.members.length > 0;
   return (
     <ScreenLayout
       title="Center declaration"
@@ -95,14 +97,14 @@ const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
             actions={[{ label: 'Save the declaration', disabled: missing.length > 0, loading: call('signDeclaration').loading, onPress: save }]}
           />
         ) : (
-          // Nothing to sign (signed already, or no leader yet): still a way on, back to where the officer came from.
-          <ActionBar hint={leader ? 'Nothing to sign here now' : 'Comes back once the center has a leader'} actions={[{ label: 'Back to the payout papers', icon: 'chevLeft', onPress: () => navigation.goBack() }]} />
+          // Nothing to sign (signed already, or nobody to sign yet): still a way on, back to where the officer came from.
+          <ActionBar hint={d.needed ? 'Comes back once a group of the center has passed its GRT' : 'Nothing to sign here now'} actions={[{ label: 'Back to the payout papers', icon: 'chevLeft', onPress: () => navigation.goBack() }]} />
         )
       }>
-      {!leader ? (
-        <Callout tone="warning" icon="clock" title="No center leader yet" description="The leader is known once a group of this center has passed its GRT." />
+      {d.needed && !d.members.length ? (
+        <Callout tone="warning" icon="clock" title="No member can sign yet" description="A member signs once a group of this center has passed its GRT." />
       ) : d.needed ? (
-        <NextStepCard title={`${leader.name} signs for the center`} description="Read the points out to the members, tick who is present, then take the leader’s signature or thumb." />
+        <NextStepCard title={signer ? `${signer.name} signs for the center` : 'Tick the members who are present'} description="Read the points out to the members and tick who is present. The first member present signs for the center, by signature or thumb." />
       ) : (
         <NextStepCard
           state="done"
@@ -132,16 +134,16 @@ const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
                 <Toggle
                   key={m.customerId}
                   label={m.name}
-                  description={`${m.group}${m.leader ? ' · center leader' : ''}`}
+                  description={m.customerId === signer?.customerId ? `${m.group} · signs for the center` : m.group}
                   value={present.includes(m.customerId)}
                   onValueChange={() => toggle(m.customerId)}
                 />
               ))}
             </View>
           </SectionCard>
-          <Card variant={signature ? 'default' : 'dashed'} onPress={() => setSigning(true)}>
+          <Card variant={signature ? 'default' : 'dashed'} onPress={() => (signer ? setSigning(true) : toast.show('Tick the members who are present first'))}>
             <View style={styles.sigHead}>
-              <AppText variant="caps" tone="muted" numberOfLines={1} style={styles.sigTitle}>{`Center leader · ${leader!.name}`}</AppText>
+              <AppText variant="caps" tone="muted" numberOfLines={1} style={styles.sigTitle}>{signer ? `${signer.name} signs for the center` : 'Signature'}</AppText>
               <StatusChip label={signature ? 'Signed' : 'Not signed'} tone={signature ? 'success' : 'neutral'} icon={signature ? 'check' : undefined} size="sm" dashed={!signature} />
             </View>
             <View style={styles.sigBody}>
@@ -149,7 +151,7 @@ const ApiCentreDeclaration: React.FC<{ centerId: number }> = ({ centerId }) => {
               <AppText variant="xs" tone="muted">{signature ? 'Tap to sign again' : 'Tap to sign or give a thumb impression'}</AppText>
             </View>
           </Card>
-          <SignatureSheet visible={signing} onClose={() => setSigning(false)} title={`Center leader · ${leader!.name}`} meta={text.version} witnessOptions={WITNESSES} onDone={onSigned} />
+          <SignatureSheet visible={signing} onClose={() => setSigning(false)} title={signer?.name ?? 'Signature'} meta={text.version} onDone={onSigned} />
         </>
       ) : null}
     </ScreenLayout>

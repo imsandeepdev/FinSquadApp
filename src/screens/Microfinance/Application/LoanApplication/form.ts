@@ -24,7 +24,7 @@ const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
  */
 export const initialForm = (view: ApplicationView, centerFrequency?: LoanFrequency): LoanForm => {
   const saved = view.form ?? view.previous;
-  const scheme = view.schemes.find(x => x.id === saved?.productId) ?? eligibleSchemes(view.schemes)[0] ?? view.schemes[0];
+  const scheme = view.schemes.find(x => x.id === saved?.productId) ?? view.schemes.find(x => !saved && x.id === view.preferredProductId) ?? eligibleSchemes(view.schemes)[0] ?? view.schemes[0];
   const frequencies = allowedFrequencies(scheme, centerFrequency);
   const use = saved?.utilisation;
   // Nothing saved: the co-applicant named in the household income (19 `incomeCoApplicant`).
@@ -45,7 +45,6 @@ export const initialForm = (view: ApplicationView, centerFrequency?: LoanFrequen
       mobile: '',
       sharesBorrowerMobile: false,
       occupation: saved?.coApplicant?.occupation ?? fromIncome?.occupation ?? '',
-      aadhaarLast4: saved?.coApplicant?.aadhaarLast4 ?? '',
     },
     sameNominee: saved?.nominee?.sameAsCoApplicant ?? true,
     nominee: saved?.nominee && !saved.nominee.sameAsCoApplicant
@@ -53,7 +52,6 @@ export const initialForm = (view: ApplicationView, centerFrequency?: LoanFrequen
       : { name: '', relation: '', dob: '', mobile: '', aadhaarLast4: '' },
     utilisation: {
       assetOrActivity: text(use?.assetOrActivity),
-      quotationAmount: text(use?.quotationAmount),
       ownContribution: text(use?.ownContribution),
       supplierName: text(use?.supplierName),
       expectedExtraIncome: text(use?.expectedExtraIncome),
@@ -65,7 +63,7 @@ export const initialForm = (view: ApplicationView, centerFrequency?: LoanFrequen
 export const ownMobile = (saved: SavedCoApplicant | null | undefined) =>
   saved?.mobile && !saved.sharesBorrowerMobile ? saved.mobile : undefined;
 
-const UTILISATION_KEYS: (keyof UtilisationValues)[] = ['assetOrActivity', 'quotationAmount', 'ownContribution', 'supplierName', 'expectedExtraIncome'];
+const UTILISATION_KEYS: (keyof UtilisationValues)[] = ['assetOrActivity', 'ownContribution', 'supplierName', 'expectedExtraIncome'];
 
 /** What the chosen scheme asks: who is on the loan, whether there is insurance and loan-use details. */
 export interface LoanAsks {
@@ -85,8 +83,7 @@ export interface LoanAsks {
   /** The co-applicant is the nominee (only when there is one). */
   same: boolean;
   nomineeGiven: boolean;
-  /** The last 4 digits of the Aadhaar are asked (the panel can hide them). */
-  coAadhaar: boolean;
+  /** The last 4 digits of the Aadhaar are asked, of a nominee who is not the co-applicant (the panel can hide them). */
   nomineeAadhaar: boolean;
   useShown: boolean;
 }
@@ -108,8 +105,6 @@ export const loanAsks = (form: LoanForm, scheme: Scheme | undefined): LoanAsks =
   const nomineeGiven = nomineeShown && (nomineeNeeded || same || !!(n.name.trim() || n.dob || n.relation || n.mobile));
   return {
     rules, covers, premium, insured, double: chosen?.cover === 'DOUBLE', coShown, coGiven, nomineeNeeded, nomineeShown, same, nomineeGiven,
-    coAadhaar: coGiven && rules.shown('coApplicant.aadhaar'),
-    // The nominee who is the co-applicant has given hers already.
     nomineeAadhaar: nomineeGiven && !same && rules.shown('nominee.aadhaar'),
     useShown: UTILISATION_KEYS.some(k => rules.shown(`utilisation.${k}`)),
   };
@@ -130,7 +125,6 @@ export const peopleProblems = (form: LoanForm, asks: LoanAsks, today: Date) => {
     coMobile: asks.coGiven && asks.rules.shown('coApplicant.mobile') ? mobileProblem(form.coApplicant.mobile) : undefined,
     nomineeDob: own && nomineeAge !== null && nomineeAge < NOMINEE_MIN_AGE ? `The nominee must be ${NOMINEE_MIN_AGE} or older` : undefined,
     nomineeMobile: own && asks.rules.shown('nominee.mobile') ? mobileProblem(form.nominee.mobile) : undefined,
-    coAadhaar: asks.coAadhaar ? last4Problem(form.coApplicant.aadhaarLast4) : undefined,
     nomineeAadhaar: asks.nomineeAadhaar ? last4Problem(form.nominee.aadhaarLast4) : undefined,
   };
 };
@@ -156,7 +150,6 @@ export const partBlockers = (
       (form.purpose === OTHER && form.purposeNote.trim().length < PURPOSE_NOTE_MIN ? `Write the purpose (at least ${PURPOSE_NOTE_MIN} letters)` : undefined) ??
       missingHint([
         ['Details of the purpose', need('utilisation.assetOrActivity', form.utilisation.assetOrActivity)],
-        ['Quotation', need('utilisation.quotationAmount', form.utilisation.quotationAmount)],
         ['Own contribution', need('utilisation.ownContribution', form.utilisation.ownContribution)],
         ['Supplier', need('utilisation.supplierName', form.utilisation.supplierName)],
         ['Expected extra income', need('utilisation.expectedExtraIncome', form.utilisation.expectedExtraIncome)],
@@ -168,7 +161,6 @@ export const partBlockers = (
             ['Co-applicant name', co.name], ['Co-applicant relationship', co.relation], ['Co-applicant date of birth', co.dob],
             ['Co-applicant mobile', need('coApplicant.mobile', co.mobile || saved.coMobile || '')],
             ['Co-applicant occupation', need('coApplicant.occupation', co.occupation)],
-            ...(asks.coAadhaar ? ([['Co-applicant Aadhaar (last 4 digits)', need('coApplicant.aadhaar', co.aadhaarLast4)]] as [string, string][]) : []),
           ] as [string, string][])
         : []),
       ...(asks.nomineeGiven && !asks.same
@@ -178,7 +170,7 @@ export const partBlockers = (
             ...(asks.nomineeAadhaar ? ([['Nominee Aadhaar (last 4 digits)', need('nominee.aadhaar', form.nominee.aadhaarLast4)]] as [string, string][]) : []),
           ] as [string, string][])
         : []),
-    ]) ?? people.coDob ?? people.coMobile ?? people.nomineeDob ?? people.nomineeMobile ?? people.coAadhaar ?? people.nomineeAadhaar,
+    ]) ?? people.coDob ?? people.coMobile ?? people.nomineeDob ?? people.nomineeMobile ?? people.nomineeAadhaar,
   ];
 };
 
@@ -186,13 +178,12 @@ const amountOf = (digits: string) => (digits ? Number(digits) : undefined);
 
 /** API 20 body: only what the scheme shows and the agent filled (no '' and no 0 for a blank number). */
 export const applicationBody = (form: LoanForm, scheme: Scheme | undefined): ApplicationBody => {
-  const { rules, covers, insured, coGiven, same, nomineeGiven, coAadhaar, nomineeAadhaar } = loanAsks(form, scheme);
-  const { name, relation, dob, mobile, occupation, sharesBorrowerMobile, aadhaarLast4 } = form.coApplicant;
+  const { rules, covers, insured, coGiven, same, nomineeGiven, nomineeAadhaar } = loanAsks(form, scheme);
+  const { name, relation, dob, mobile, occupation, sharesBorrowerMobile } = form.coApplicant;
   const n = form.nominee;
   const use: UtilisationBody = visibleBody(
     {
       assetOrActivity: form.utilisation.assetOrActivity.trim(),
-      quotationAmount: amountOf(form.utilisation.quotationAmount),
       ownContribution: amountOf(form.utilisation.ownContribution),
       supplierName: form.utilisation.supplierName.trim(),
       expectedExtraIncome: amountOf(form.utilisation.expectedExtraIncome),
@@ -214,7 +205,6 @@ export const applicationBody = (form: LoanForm, scheme: Scheme | undefined): App
             name: name.trim(), relation, dob,
             ...visibleBody({ mobile, occupation }, rules, 'coApplicant.'),
             ...(sharesBorrowerMobile && !mobile ? { sharesBorrowerMobile: true } : {}),
-            ...(coAadhaar && aadhaarLast4 ? { aadhaarLast4 } : {}),
           },
         }
       : {}),

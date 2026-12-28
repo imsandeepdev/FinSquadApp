@@ -189,7 +189,7 @@ export interface IncomeForm {
 export const toIncomeBody = (f: IncomeForm, rules: FieldRules): IncomeBody => ({
   activities: f.activities.map(a => activityToApi(a, rules)),
   ...(f.members.length ? { members: f.members.map(earnerToApi) } : {}),
-  ...(isBlankEarner(f.coApplicant) ? {} : { coApplicant: earnerToApi(f.coApplicant) }),
+  ...(isBlankEarner(f.coApplicant) || !rules.shown('coIncome') ? {} : { coApplicant: earnerToApi(f.coApplicant) }),
   otherIncome: amounts(f.otherIncome),
   householdExpenses: amounts(f.household),
   declaredOtherEmi: num(f.notInBureau),

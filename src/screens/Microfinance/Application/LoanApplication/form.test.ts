@@ -18,7 +18,7 @@ const filled = (s: Scheme, patch: Partial<LoanForm> = {}): LoanForm => {
   return {
     ...f,
     coApplicant: { ...f.coApplicant, name: 'Ramesh Yadav', dob: '01/01/1985' },
-    utilisation: { ...f.utilisation, assetOrActivity: 'Buffalo', quotationAmount: '60000' },
+    utilisation: { ...f.utilisation, assetOrActivity: 'Buffalo' },
     ...patch,
   };
 };
@@ -35,7 +35,7 @@ describe('loan application form', () => {
       productId: 1, amount: 10000, tenureMonths: 24, frequency: 'MONTHLY', purpose: 'Tailoring',
       coApplicant: { name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985' },
       nominee: { sameAsCoApplicant: true },
-      utilisation: { assetOrActivity: 'Buffalo', quotationAmount: 60000 },
+      utilisation: { assetOrActivity: 'Buffalo' },
     });
   });
 
@@ -45,7 +45,7 @@ describe('loan application form', () => {
       productId: 1, amount: 20000, tenureMonths: 12, frequency: 'WEEKLY', purpose: 'Other', purposeNote: 'Sewing machine',
       coApplicant: { name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '1985-01-01', mobile: 'XXXXXX0784', sharesBorrowerMobile: false, occupation: 'DAIRY' },
       nominee: { sameAsCoApplicant: false, name: 'Rahul', relation: 'SON', dob: '2004-03-14', mobile: null },
-      utilisation: { assetOrActivity: 'Machine', quotationAmount: 25000, ownContribution: null, supplierName: null, expectedExtraIncome: null },
+      utilisation: { assetOrActivity: 'Machine', ownContribution: null, supplierName: null, expectedExtraIncome: null },
     }));
     const body = applicationBody(f, s);
     expect(body.coApplicant).toEqual({ name: 'Ramesh Yadav', relation: 'HUSBAND', dob: '01/01/1985', occupation: 'DAIRY' });
@@ -93,30 +93,28 @@ describe('loan application form', () => {
   test('the center’s frequency is the only one once a center is chosen; field errors open their part', () => {
     expect(allowedFrequencies(scheme())).toEqual(['weekly', 'monthly']);
     expect(allowedFrequencies(scheme(), 'WEEKLY')).toEqual(['weekly']);
-    expect(['tenureMonths', 'coApplicant.dob', 'nominee.name', 'utilisation.quotationAmount', 'insuranceCover'].map(partOfField)).toEqual([0, 1, 1, 0, 0]);
+    expect(['tenureMonths', 'coApplicant.dob', 'nominee.name', 'utilisation.assetOrActivity', 'insuranceCover'].map(partOfField)).toEqual([0, 1, 1, 0, 0]);
   });
 
-  test('25 Dec 2026: Aadhaar is the last 4 digits, the covers come from the scheme, the co-applicant from the household income', () => {
+  test('28 Dec 2026: no co-applicant Aadhaar; the covers come from the scheme, the co-applicant from the household income', () => {
     const s = scheme({ 'coApplicant.aadhaar': 'required', nominee: 'optional' }, { insuranceCovers: [{ cover: 'SINGLE', percent: 1.5, amount: null }, { cover: 'DOUBLE', percent: null, amount: 400 }] });
     const f = { ...filled(s), tenureMonths: 12 };
     expect(loanAsks(f, s)).toEqual(expect.objectContaining({ covers: [{ cover: 'SINGLE', premium: 150 }, { cover: 'DOUBLE', premium: 400 }], premium: 150, insured: true, double: false }));
-    expect(partBlockers(f, s, TODAY)[1]).toBe('Still needed: Co-applicant Aadhaar (last 4 digits)');
-    const typed = (aadhaarLast4: string) => ({ ...f, coApplicant: { ...f.coApplicant, aadhaarLast4 } });
-    expect(partBlockers(typed('67'), s, TODAY)[1]).toBe('Enter the last 4 digits of the Aadhaar number');
-    expect(partBlockers(typed('6789'), s, TODAY)[1]).toBeUndefined();
-    const body = applicationBody({ ...typed('6789'), insuranceCover: 'DOUBLE' }, s);
-    expect(body.coApplicant).toEqual(expect.objectContaining({ aadhaarLast4: '6789' }));
+    // 28 Dec 2026: the co-applicant gives no Aadhaar, even when an older scheme still lists the level.
+    expect(partBlockers(f, s, TODAY)[1]).toBeUndefined();
+    const body = applicationBody({ ...f, insuranceCover: 'DOUBLE' }, s);
+    expect(body.coApplicant).not.toHaveProperty('aadhaarLast4');
     expect(body.insuranceCover).toBe('DOUBLE');
     expect(body).not.toHaveProperty('insurance');
     // The nominee who is the co-applicant gives no Aadhaar of her own; a cover the scheme does not offer is sent as NONE.
     expect(body.nominee).toEqual({ sameAsCoApplicant: true });
-    expect(applicationBody({ ...typed('6789'), insuranceCover: 'DOUBLE' }, scheme({}, { insuranceAmount: 500 })).insuranceCover).toBe('NONE');
+    expect(applicationBody({ ...f, insuranceCover: 'DOUBLE' }, scheme({}, { insuranceAmount: 500 })).insuranceCover).toBe('NONE');
     // Double covers the co-applicant: without one the People step says so.
     const alone = scheme({ coApplicant: 'optional', nominee: 'optional' }, { insuranceCovers: [{ cover: 'DOUBLE', percent: null, amount: 400 }] });
     expect(partBlockers({ ...initialForm(view(alone)), tenureMonths: 12, insuranceCover: 'DOUBLE' }, alone, TODAY)[1]).toBe('Double insurance covers the co-applicant: add one, or choose Single');
 
     const fromIncome = initialForm({ ...view(s), relations: ['HUSBAND', 'SPOUSE'], incomeCoApplicant: { name: 'Ramesh Yadav', relation: 'SPOUSE', occupation: 'FARMING' } });
-    expect(fromIncome.coApplicant).toEqual(expect.objectContaining({ name: 'Ramesh Yadav', relation: 'SPOUSE', occupation: 'FARMING', aadhaarLast4: '' }));
+    expect(fromIncome.coApplicant).toEqual(expect.objectContaining({ name: 'Ramesh Yadav', relation: 'SPOUSE', occupation: 'FARMING' }));
   });
 
   test('a repeat loan with nothing saved starts from the last loan (`previous`) with the amount left empty', () => {

@@ -1,5 +1,5 @@
 /** Collection · center meetings: today and the next 7 days, attendance, closing with the cash counted (69 to 72). */
-import { Denominations } from './collectionTypes';
+import { Denominations, NoteCount } from './collectionTypes';
 
 /** Money and attendance of one meeting, as in 69 `today` and 70. */
 export interface MeetingTotals {
@@ -105,8 +105,6 @@ export interface MeetingMember {
   present: boolean | null;
   /** SENT: at the bank, take no money yet; FAILED: collect it here. */
   autopay?: { status: 'SENT' | 'PAID' | 'FAILED'; reason: string | null } | null;
-  /** Leader, Secretary or Member; null once they left the group. */
-  role?: string | null;
   /** A payment may be taken now by this officer (the rule of 60). Missing (older server) = as before. */
   canCollect?: boolean;
   /** Not now: the next instalment from this day on. */
@@ -152,8 +150,9 @@ export interface Meeting extends MeetingTotals {
   cashToCount?: number;
   /** Cash another officer took; they count it. */
   cashByOthers?: number;
-  /** The notes to count: 500, 200, ... */
+  /** The notes to count: 500, 200, ... Empty when `noteCount` is HIDDEN. */
   notes?: number[];
+  noteCount?: NoteCount;
   closing?: MeetingClosing | null;
   groups: MeetingGroup[];
   /** 72 only: the same count was sent again. */
@@ -170,7 +169,7 @@ export interface MeetingHistory {
     absent: number;
     closed: boolean;
     collected: number | null;
-    groups: { id: number; name: string; members: { customerId: number; name: string; role: string | null; present: boolean }[] }[];
+    groups: { id: number; name: string; members: { customerId: number; name: string; present: boolean }[] }[];
   }[];
 }
 
@@ -179,7 +178,7 @@ export interface AttendanceBody {
   members: { customerId: number; present: boolean }[];
 }
 
-/** 72. `{}` when there is no cash; reason (5 to 200) only when the count differs from cashToCount. */
+/** 72. `{}` when there is no cash, and always when `noteCount` is HIDDEN (the receipts are then the cash, no reason is asked); reason (5 to 200) only when the count differs from cashToCount. */
 export interface CloseMeetingBody {
   denominations: Denominations;
   reason?: string;

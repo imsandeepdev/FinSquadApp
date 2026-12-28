@@ -7,7 +7,7 @@ import {
 import { useTheme } from '../../../../../utils/provider/themeProvider';
 import { formatMoney, paise } from '../../../../../utils/format';
 import { isSessionError } from '../../../../../reduxSaga/Helper/common/apiHelper';
-import { NOTHING_SAVED, denominationsBody } from '../../../../../reduxSaga/Helper/collect/collectHelper';
+import { NOTHING_SAVED, denominationsBody, noteCountOf } from '../../../../../reduxSaga/Helper/collect/collectHelper';
 import { toUploadFile } from '../../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { collectRequests } from '../../../../../reduxSaga/Slice/collect/collectSlice';
 import { UploadFile } from '../../../../../reduxSaga/TypeRequest/common/apiTypes';
@@ -21,20 +21,23 @@ interface Props {
   onClose: (why?: string) => void;
   cash: Cash;
   /** A deposit the server refused after a check (its slip photo was missing): its entries fill the form. */
-  initial?: { counts: DenominationCounts; to: DepositTo; receivedBy?: number; reference?: string; reason?: string; error?: string } | null;
+  initial?: { counts: DenominationCounts; amount?: number; to: DepositTo; receivedBy?: number; reference?: string; reason?: string; error?: string } | null;
   onSaved: (deposit: Deposit, repeated: boolean) => void;
 }
 
 const REFERENCE_RE = /^[A-Za-z0-9/-]{3,40}$/;
 const MAX_SLIP_BYTES = 5 * 1024 * 1024;
 
-/** Deposit the cash (65): count the notes, say who took it or add the bank slip, and why when some of it stays in hand. */
+/**
+ * Deposit the cash (65). By `cash.noteCount` (28 Dec 2026): HIDDEN asks only the amount, filled with the cash in hand; OPTIONAL adds
+ * the notes, which may stay empty; REQUIRED counts the notes and their sum is the amount. Then: say who took it or add the bank slip, and why when some of it stays in hand. */
 const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSaved }) => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const { dispatch, call } = useCollectApi();
   const saving = call('deposit').loading;
   const [counts, setCounts] = useState<DenominationCounts>({});
+  const [amount, setAmount] = useState('');
   const [to, setTo] = useState<DepositTo>('CASHIER');
   const [receivedBy, setReceivedBy] = useState('');
   const [reference, setReference] = useState('');
@@ -47,6 +50,7 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
   useEffect(() => {
     if (!visible) return;
     setCounts(initial?.counts ?? {});
+    setAmount(String(initial?.amount ?? (cash.cashInHand > 0 ? cash.cashInHand : '')));
     setTo(initial?.to ?? (cash.cashiers.length ? cash.depositTo[0]?.value ?? 'CASHIER' : 'BANK'));
     setReceivedBy(initial?.receivedBy ? String(initial.receivedBy) : cash.cashiers.length === 1 ? String(cash.cashiers[0].id) : '');
     setReference(initial?.reference ?? '');
@@ -59,12 +63,17 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
   }, [visible]);
 
   const counted = denominationTotal(counts);
-  const diff = paise(cash.cashInHand) - paise(counted);
+  const noteCount = noteCountOf(cash);
+  const byNotes = noteCount === 'REQUIRED';
+  const sendNotes = byNotes || (noteCount === 'OPTIONAL' && counted > 0);
+  const deposited = byNotes ? counted : Number(amount) || 0;
+  const diff = paise(cash.cashInHand) - paise(deposited);
   const bank = to === 'BANK';
   const noCashier = !bank && !cash.cashiers.length;
   const reasonLength = reason.trim().length;
   const blocker =
-    counted <= 0 ? 'Count the notes'
+    deposited <= 0 ? (byNotes ? 'Count the notes' : 'Enter the amount')
+    : sendNotes && paise(counted) !== paise(deposited) ? 'The notes must add up to the amount'
     : diff < 0 ? `More than the ${formatMoney(cash.cashInHand)} of your receipts`
     : noCashier ? 'Choose the bank: nobody at the branch takes cash now'
     : !bank && !receivedBy ? 'Choose who took the cash'
@@ -83,7 +92,8 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
     dispatch(
       collectRequests.deposit(
         {
-          denominations: denominationsBody(counts),
+          ...(byNotes ? {} : { amount: deposited }),
+          ...(sendNotes ? { denominations: denominationsBody(counts) } : {}),
           to,
           ...(bank ? { reference: reference.trim(), file: slip ?? undefined } : { receivedBy: Number(receivedBy) }),
           ...(diff > 0 ? { reason: reason.trim() } : {}),
@@ -107,6 +117,7 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
 
   const line =
     errors.denominations ? { tone: 'danger' as const, text: errors.denominations }
+    : !byNotes ? (paise(counted) === paise(deposited) ? { tone: 'success' as const, text: `${formatMoney(counted)} · matches the amount` } : { tone: 'danger' as const, text: `Counted ${formatMoney(counted)} of ${formatMoney(deposited)}` })
     : counted <= 0 ? { tone: 'muted' as const, text: `Count the notes · ${formatMoney(cash.cashInHand)} in hand` }
     : diff === 0 ? { tone: 'success' as const, text: `${formatMoney(counted)} · Matches` }
     : diff > 0 ? { tone: 'warning' as const, text: `${formatMoney(counted)} · ${formatMoney(diff / 100)} stays with you` }
@@ -123,14 +134,33 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
           <>
             {message ? <AppText variant="xs" tone="danger" bold align="center">{message}</AppText> : null}
             {blocker ? <AppText variant="xs" tone="muted" align="center">{blocker}</AppText> : null}
-            <AppButton size="lg" icon="check" title={counted > 0 ? `Deposit ${formatMoney(counted)}` : 'Deposit'} disabled={!!blocker || saving} loading={saving} onPress={save} />
+            <AppButton size="lg" icon="check" title={deposited > 0 ? `Deposit ${formatMoney(deposited)}` : 'Deposit'} disabled={!!blocker || saving} loading={saving} onPress={save} />
           </>
         }>
-        <DenominationGrid counts={counts} onChange={c => edit('denominations', () => setCounts(c))} notes={cash.notes} />
-        <View style={[s.hint, { marginTop: 8 }]}>
-          <AppIcon name={line.tone === 'success' ? 'checkCircle' : 'info'} size={16} color={line.tone === 'muted' ? themeColor.textMuted : themeColor.tone[line.tone].fg} />
-          <AppText variant="xs" bold tone={line.tone}>{line.text}</AppText>
-        </View>
+        {byNotes ? null : (
+          <AppTextInput
+            title="Amount"
+            required
+            prefix="₹"
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={t => edit('amount', () => setAmount(t.replace(/[^0-9.]/g, '')))}
+            isError={!!errors.amount}
+            errorMessage={errors.amount}
+          />
+        )}
+        {noteCount === 'HIDDEN' ? null : (
+          <>
+            {byNotes ? null : <AppText variant="sm" style={s.label}>Count the notes (optional)</AppText>}
+            <DenominationGrid counts={counts} onChange={c => edit('denominations', () => setCounts(c))} notes={cash.notes} />
+            {byNotes || counted > 0 || errors.denominations ? (
+              <View style={[s.hint, { marginTop: 8 }]}>
+                <AppIcon name={line.tone === 'success' ? 'checkCircle' : 'info'} size={16} color={line.tone === 'muted' ? themeColor.textMuted : themeColor.tone[line.tone].fg} />
+                <AppText variant="xs" bold tone={line.tone}>{line.text}</AppText>
+              </View>
+            ) : null}
+          </>
+        )}
         <View style={s.block}>
           <AppText variant="sm" style={s.label}>Deposit to</AppText>
           <SegmentedControl options={cash.depositTo} value={to} onChange={v => edit('to', () => setTo(v as DepositTo))} />
@@ -166,7 +196,7 @@ const DepositSheet: React.FC<Props> = ({ visible, onClose, cash, initial, onSave
             </View>
           </>
         ) : null}
-        {diff > 0 && counted > 0 ? (
+        {diff > 0 && deposited > 0 ? (
           <AppTextInput
             title={`Why does ${formatMoney(diff / 100)} stay with you?`}
             required

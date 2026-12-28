@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppButton, AppDropdown, AppText, AppTextInput, BottomSheet, Callout, Card, ListRow, NextStepCard,
+  ActionBar, ActionBarAction, AppButton, AppText, AppTextInput, BottomSheet, Callout, Card, ListRow, NextStepCard,
   ScreenLayout, SectionCard, StatusChip, Toggle,
 } from '../../../../components';
 import { formatDate } from '../../../../components/AppDatePicker';
@@ -47,7 +47,7 @@ const sessionWhen = (s: CgtSessionRecord) =>
 
 /**
  * A server group (route param `groupId`): GET /groups/:id (29), refreshed whenever it comes into view.
- * Roles and the no-relatives tick save with PATCH (30); members are added (31) and removed with a reason (32) while Forming.
+ * The no-relatives tick saves with PATCH (30); members are added (31) and removed with a reason (32) while Forming.
  * The primary follows the server's nextAction: add members, fix checks, pledge, CGT, request GRT, wait for the Branch Manager.
  */
 const ApiGroupView = () => {
@@ -73,7 +73,7 @@ const ApiGroupView = () => {
 
   if (!g) return <FileGate title="Group" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the group" onRetry={load} />;
 
-  // Members, roles and the rest belong to the center's own officer (NOT_CENTER_OFFICER for anyone else).
+  // Members and the rest belong to the center's own officer (NOT_CENTER_OFFICER for anyone else).
   const officer = g.center?.officer;
   const officerId = officer?.id;
   // Locked only when both ids are known and differ (a number and "20" are the same officer). Not knowing one is no reason to
@@ -82,13 +82,12 @@ const ApiGroupView = () => {
   /** Shown under the grey buttons, so a locked group says why. */
   const lockedWhy = mine ? undefined : `Only ${officer?.name ?? 'the officer of this center'} can change this group's members.`;
   const editable = canEditMembers(g) && mine;
-  const rolesOpen = mine && (g.status === 'Forming' || g.status === 'CGT');
-  const memberOptions = g.members.map(m => ({ label: m.name, value: String(m.customerId) }));
-  const leaderId = g.members.find(m => m.role === 'Leader')?.customerId;
-  const secretaryId = g.members.find(m => m.role === 'Secretary')?.customerId;
+  const attestOpen = mine && (g.status === 'Forming' || g.status === 'CGT');
   const waiting = waitingOnBranchManager(g);
   // HIDDEN: nothing of the training is shown, not even its log. OPTIONAL: the form is offered, the GRT does not wait for it.
   const training = cgtMode(g);
+  // The pledge has the same three levels; HIDDEN: no card and no "Signed" chip.
+  const pledge = g.pledge.mode ?? 'REQUIRED';
   const open = openChecks(g);
 
   const patch = (body: Parameters<typeof groupRequests.updateGroup>[0]) =>
@@ -212,14 +211,14 @@ const ApiGroupView = () => {
             title={m.name}
             onPress={passed ? () => openMember(m.customerId) : m.verify?.length ? () => setChecking(m.customerId) : undefined}
             chevron={passed || !!m.verify?.length}
-            subtitle={[m.role, m.amount ? formatINR(m.amount) : null, m.frequency?.toLowerCase(), m.distanceM != null ? `${m.distanceM} m` : null].filter(Boolean).join(' · ')}
+            subtitle={[m.amount ? formatINR(m.amount) : null, m.frequency?.toLowerCase(), m.distanceM != null ? `${m.distanceM} m` : null].filter(Boolean).join(' · ')}
             right={
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 {passed ? (
                   toConfirm.includes(m)
                     ? <StatusChip label="To confirm" tone="warning" icon="pen" size="sm" keepCase />
                     : <StatusChip label={m.application?.status ?? 'Confirmed'} tone="success" icon="check" size="sm" keepCase />
-                ) : m.pledgeSigned ? <StatusChip label="Signed" tone="success" icon="check" size="sm" /> : null}
+                ) : m.pledgeSigned && pledge !== 'HIDDEN' ? <StatusChip label="Signed" tone="success" icon="check" size="sm" /> : null}
                 {editable ? (
                   <AppButton variant="ghost" size="sm" icon="trash" title="Remove" onPress={() => setRemoving(m)} />
                 ) : null}
@@ -244,22 +243,8 @@ const ApiGroupView = () => {
         </Callout>
       ) : null}
 
-      {rolesOpen && g.members.length ? (
-        <SectionCard title="Roles" icon="user" titleStyle="bold">
-          <AppDropdown
-            title="Leader *"
-            sheetTitle="Leader"
-            value={leaderId ? String(leaderId) : ''}
-            options={memberOptions}
-            onSelect={v => patch({ leaderId: Number(v) })}
-          />
-          <AppDropdown
-            title="Secretary *"
-            sheetTitle="Secretary"
-            value={secretaryId ? String(secretaryId) : ''}
-            options={memberOptions.filter(o => o.value !== String(leaderId))}
-            onSelect={v => patch({ secretaryId: Number(v) })}
-          />
+      {attestOpen && g.members.length ? (
+        <SectionCard title="No close relatives" icon="user" titleStyle="bold">
           <Toggle
             label="No two members are close relatives"
             description="I checked this with the members (officer's attestation)."
@@ -282,16 +267,18 @@ const ApiGroupView = () => {
       </SectionCard>
 
       <Card padded={false}>
-        <ListRow
-          icon="pen"
-          title="Joint-liability pledge"
-          subtitle={`${g.pledge.signed} of ${g.pledge.total} signed`}
-          onPress={() => go(MFI_ROUTES.GROUP_PLEDGE)}
-          chevron
-        />
+        {pledge !== 'HIDDEN' ? (
+          <ListRow
+            icon="pen"
+            title={pledge === 'OPTIONAL' ? 'Joint-liability pledge · optional' : 'Joint-liability pledge'}
+            subtitle={`${g.pledge.signed} of ${g.pledge.total} signed`}
+            onPress={() => go(MFI_ROUTES.GROUP_PLEDGE)}
+            chevron
+          />
+        ) : null}
         {training !== 'HIDDEN' ? (
           <ListRow
-            divider
+            divider={pledge !== 'HIDDEN'}
             icon="clipboard"
             title={training === 'OPTIONAL' ? 'Training (CGT) · optional' : 'Training (CGT)'}
             subtitle={`${g.cgt.done} of 3 sessions${g.cgt.grtDueBy ? ` · GRT by ${fromApiDate(g.cgt.grtDueBy)}` : ''}`}

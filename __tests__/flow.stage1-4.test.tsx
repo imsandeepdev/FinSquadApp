@@ -433,7 +433,7 @@ const SCREENS: [string, string, object?][] = [
   ['Aadhaar KYC', R.AADHAAR_KYC], ['Face match', R.FACE_MATCH], ['Personal details', R.PERSONAL_DETAILS], ['Address', R.ADDRESS],
   ['Other KYC', R.OTHER_KYC], ['Credit check', R.CREDIT_CHECK], ['Credit check · not eligible', R.CREDIT_CHECK, { scenario: 'ineligible' }],
   ['Application hub', R.APPLICATION_HUB], ['Hub · later', R.APPLICATION_HUB, { progress: 'later' }], ['Hub · ready', R.APPLICATION_HUB, { progress: 'ready' }],
-  ['Loan application', R.LOAN_APPLICATION], ['Add co-applicant', R.ADD_CO_APPLICANT],
+  ['Loan application', R.LOAN_APPLICATION],
   ['Centers', R.CENTERS], ['Center form', R.CENTER_FORM], ['Center detail', R.CENTER_DETAIL],
   ['Group', R.GROUP], ['Group · Durga', R.GROUP, { group: 'durga' }], ['Group pledge', R.GROUP_PLEDGE], ['CGT session', R.CGT_SESSION],
   ['GRT request', R.GRT_REQUEST], ['GRT requests', R.GRT_REQUESTS], ['GRT conduct', R.GRT_CONDUCT],

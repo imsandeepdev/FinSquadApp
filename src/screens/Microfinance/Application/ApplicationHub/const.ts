@@ -41,7 +41,7 @@ export const AFTER_SEND: { step: number; owner: string; line: string }[] = [
   { step: 7, owner: 'Credit team', line: 'reviews and sanctions the loan' },
   { step: 8, owner: 'Operations', line: 'prepares the agreement, autopay and bank check' },
   { step: 9, owner: 'Finance', line: 'sends the money to the bank account' },
-  { step: 10, owner: 'Field officer + customer', line: 'collect instalments at the center meeting' },
+  { step: 10, owner: 'Field officer + customer', line: 'collect installments at the center meeting' },
 ];
 
 /** The file's step keys (server) per app stage; onboarding is done when its last step (credit check) is. */

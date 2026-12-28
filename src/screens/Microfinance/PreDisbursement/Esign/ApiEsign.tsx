@@ -72,7 +72,7 @@ const ApiEsign: React.FC<{ customerId: number }> = ({ customerId }) => {
       ) : (
         <NextStepCard
           title={agreement ? `The last link is ${agreement.status.toLowerCase()}: send it again` : 'Send the agreement for signature'}
-          description={agreement?.problem ?? `${papers.customer.name}${papers.coApplicant ? ` and ${papers.coApplicant.name}` : ''} get an SMS link, valid for 24 hours.`}
+          description={agreement?.problem ?? 'Each signer gets an SMS link, valid for 24 hours.'}
         />
       )}
 

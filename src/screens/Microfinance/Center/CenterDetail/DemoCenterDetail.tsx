@@ -7,7 +7,6 @@ import {
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { maskMobile } from '../../../../utils/format';
 import { CENTERS } from '../../mock';
 import AddMembers from '../../Group/AddMembers';
 import { readyCustomers } from '../../Group/CreateGroup/const';
@@ -34,7 +33,7 @@ const DemoCenterDetail = () => {
   const s = getStyles(themeColor);
   const toast = useToast();
   const center = CENTERS.find(c => c.code === route.params?.code) ?? CENTERS[0];
-  const { leader, nextMeeting } = RAMPUR;
+  const { nextMeeting } = RAMPUR;
   const live = center.status !== 'Pending sync';
   const all = useCreatedGroups();
   const [addingTo, setAddingTo] = useState<string>();
@@ -113,20 +112,6 @@ const DemoCenterDetail = () => {
 
       <Card padded={false}>
         <ListRow
-          leading={<Avatar name={leader.name} size={36} />}
-          title={leader.name}
-          subtitle={`Center leader · ${maskMobile(leader.mobile)}`}
-          right={
-            <Pressable
-              style={s.call}
-              accessibilityLabel={`Call ${leader.name}`}
-              onPress={() => toast.show(`Calling ${leader.name} (demo)`, { tone: 'info', icon: 'phone' })}>
-              <AppIcon name="phone" size={18} />
-            </Pressable>
-          }
-        />
-        <ListRow
-          divider
           leading={<Avatar name={RAMPUR.officer} size={36} />}
           title={RAMPUR.officer}
           subtitle={`Assigned officer · ${stats.members} members · ${RAMPUR.distanceKm} km`}
@@ -222,7 +207,7 @@ const DemoCenterDetail = () => {
         visible={!!adding}
         onClose={() => setAddingTo(undefined)}
         onAdd={(n, picked) => {
-          addMembersTo(adding!.id, picked.map(c => ({ name: c.name, appId: c.appId, amount: c.amount ?? 0, role: 'Member' as const })));
+          addMembersTo(adding!.id, picked.map(c => ({ name: c.name, appId: c.appId, amount: c.amount ?? 0 })));
           toast.show(n === 1 ? '1 member added' : `${n} members added`);
         }}
         groupName={adding?.name}

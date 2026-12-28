@@ -22,7 +22,7 @@ import { useOnboarding, useOpenNext, useSaveErrors, useBaseVersion } from '../us
 import { VOTER_RE, maskVoter } from './const';
 
 /**
- * OTHER_KYC: Voter ID + PAN (API 14) and the onboarding documents (API 15). The document list and the PAN's level come from the
+ * OTHER_KYC: Voter ID + PAN (API 14) and the onboarding documents (API 15). The document list and the levels of both IDs come from the
  * customer file. The credit check opens only when the server names CREDIT_CHECK; until then its hint says what is missing.
  */
 const OtherKycScreen = () => {
@@ -49,10 +49,10 @@ const OtherKycScreen = () => {
   // The PAN has its own lock (a missing one may still be added while no application is open); older answers only have `ids`.
   const panLocked = file.customer.locked.pan ?? locked;
   // A saved number may come back masked after the credit check: unchanged is fine.
-  const voterOk = VOTER_RE.test(voter) || (!!savedVoter && voter === savedVoter);
+  const voterOk = !rules.shown('voterId') || (voter ? VOTER_RE.test(voter) || voter === savedVoter : !rules.needed('voterId'));
   const panOk = !rules.shown('pan') || (pan ? pan === savedPan || PAN_RE.test(pan) : !rules.needed('pan'));
   const missing = [
-    ...(voter ? [] : ['Voter ID']),
+    ...(rules.needed('voterId') && !voter ? ['Voter ID'] : []),
     ...(rules.needed('pan') && !pan ? ['PAN'] : []),
     ...missingDocuments(file.documents).map(d => d.name),
   ];
@@ -67,7 +67,7 @@ const OtherKycScreen = () => {
   const goOn = (saved: CustomerFile) => {
     allowLeave();
     if (saved.nextAction?.screen === 'OTHER_KYC') {
-      const hint = saved.nextAction.hint ?? 'Voter ID saved';
+      const hint = saved.nextAction.hint ?? 'Saved';
       setServerHint(hint);
       toast.show(hint, { tone: 'info' });
     } else openNext(saved);
@@ -76,7 +76,7 @@ const OtherKycScreen = () => {
   // API 14 with only what changed, then the credit check when the server says it is next.
   const saveAndRun = () => {
     clearErrors();
-    const body: KycIdsBody = { ...(voter !== savedVoter ? { voterId: voter } : {}), ...(rules.shown('pan') && pan !== savedPan ? { pan } : {}) };
+    const body: KycIdsBody = { ...(rules.shown('voterId') && voter !== savedVoter ? { voterId: voter } : {}), ...(rules.shown('pan') && pan !== savedPan ? { pan } : {}) };
     if (!Object.keys(body).length) return goOn(file);
     dispatch(onboardingRequests.saveKycIds(body, {
       onSuccess: saved => {
@@ -100,16 +100,17 @@ const OtherKycScreen = () => {
       footer={
         <ActionBar
           next={checked ? undefined : 'Credit check'}
-          hint={checked ? undefined : formError ? <SaveError error={formError} onClose={dismiss} /> : inputProblem || serverHint || fileHint || blocker || 'Needs internet · bureau by Aadhaar reference and Voter ID'}
+          hint={checked ? undefined : formError ? <SaveError error={formError} onClose={dismiss} /> : inputProblem || serverHint || fileHint || blocker || (rules.shown('voterId') ? 'Needs internet · bureau by Aadhaar reference and Voter ID' : 'Needs internet · bureau by Aadhaar reference')}
           actions={[action]}
         />
       }>
       <SectionCard title="KYC IDs" icon="idcard" bodyStyle={formBody}>
         {file.aadhaar?.aadhaarLast4 ? <AppTextInput title="Aadhaar · verified" locked verified value={maskAadhaar(file.aadhaar.aadhaarLast4)} /> : null}
         <FormRow>
+          {rules.shown('voterId') ? (
           <MaskedInput
             title="Voter ID (EPIC)"
-            required
+            {...rules.label('voterId')}
             placeholder="ABC1234567"
             autoCapitalize="characters"
             maxLength={10}
@@ -117,10 +118,11 @@ const OtherKycScreen = () => {
             value={voter}
             onChangeText={t => setVoter(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
             mask={maskVoter}
-            verified={voterOk}
+            verified={!!voter && voterOk}
             isError={!!voterError}
             errorMessage={voterError}
           />
+          ) : null}
           {rules.shown('pan') ? (
             <AppTextInput
               title="PAN"

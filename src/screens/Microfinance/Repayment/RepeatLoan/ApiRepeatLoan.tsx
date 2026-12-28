@@ -109,7 +109,7 @@ const ApiRepeatLoan: React.FC<{ loanId: number }> = ({ loanId }) => {
         <KeyValueList
           items={[
             { label: `Cycle ${p.cycle}`, value: `${formatMoney(p.amount)} · ${offer.loanNo}` },
-            { label: 'Closed on', value: p.closedAt ? `${fromApiDate(p.closedAt)} · ${p.instalments} instalments` : '–' },
+            { label: 'Closed on', value: p.closedAt ? `${fromApiDate(p.closedAt)} · ${p.instalments} installments` : '–' },
             { label: 'Most days late', value: `${p.maxDaysLate} ${p.maxDaysLate === 1 ? 'day' : 'days'}` },
             { label: 'Attendance', value: p.attendancePercent === null ? 'Not marked' : `${p.attendancePercent}%` },
           ]}

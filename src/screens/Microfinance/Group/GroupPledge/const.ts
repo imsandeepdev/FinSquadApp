@@ -7,7 +7,7 @@ export const LANGUAGES = [
 
 export const PLEDGE_POINTS = [
   'Attend every center meeting',
-  'Repay every instalment on time',
+  'Repay every installment on time',
   'Support each other; if one can’t pay, the group helps',
   'Pay money only against a LoanSetu receipt',
 ];

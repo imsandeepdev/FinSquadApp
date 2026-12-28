@@ -133,7 +133,7 @@ const CollectPayment: React.FC<Props> = ({ visible, onClose, member = MEMBERS.ge
           </View>
         </View>
         <AppText variant="caption" tone="muted" style={s.block}>
-          {formatINR(member.due - member.arrears)} instalment + {formatINR(member.arrears)} arrears
+          {formatINR(member.due - member.arrears)} installment + {formatINR(member.arrears)} arrears
         </AppText>
 
         <View style={s.block}>

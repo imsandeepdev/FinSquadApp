@@ -110,7 +110,10 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const [activities, setActivities] = useState<Activity[]>(initial.activities);
   const [currentId, setCurrentId] = useState(initial.activities[0].id);
   const [members, setMembers] = useState<Earner[]>(initial.members);
-  const [coApplicant, setCoApplicant] = useState<Earner>(initial.coApplicant);
+  // `fields.coIncome` hidden (28 Dec 2026): no Co-applicant step; the spouse is then written as an earning member.
+  const coIncome = rules.shown('coIncome');
+  const sections = coIncome ? SECTIONS : SECTIONS.filter(sec => sec !== 'coApplicant');
+  const [coApplicant, setCoApplicant] = useState<Earner>(coIncome ? initial.coApplicant : BLANK_EARNER);
   const [otherIncome, setOtherIncome] = useState<Values>(initial.otherIncome);
   const [household, setHousehold] = useState<Values>(initial.household);
   const [notInBureau, setNotInBureau] = useState(initial.notInBureau);
@@ -149,7 +152,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const fresh = resultFresh && serverResult ? serverResult : null;
   const r = fresh ? fromServerResult(fresh, local, activities) : local;
   const eligible = !!fresh?.eligible;
-  const index = SECTIONS.indexOf(section);
+  const index = sections.indexOf(section);
   // 18 answers APPLICATION_SUBMITTED once the application went to credit: the income is read-only then.
   const submitted = applicationLocked(file);
   const nameOf = (a: Activity) =>
@@ -214,7 +217,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
 
   /** 18: the server checks and saves; the result page shows its answer. */
   const check = () => {
-    const bad = SECTIONS.slice(0, 3).find(sec => problem(sec));
+    const bad = sections.filter(sec => sec !== 'result').find(sec => problem(sec));
     if (bad) {
       go(bad);
       setAttempted(true);
@@ -236,7 +239,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
           if (!field) return report(e);
           const n = /^activities\.(\d+)/.exec(field);
           if (n && activities[Number(n[1])]) setCurrentId(activities[Number(n[1])].id);
-          go(/^(activities|members|otherIncome)/.test(field) ? 'activity' : field.startsWith('coApplicant') ? 'coApplicant' : 'expenses');
+          go(/^(activities|members|otherIncome)/.test(field) ? 'activity' : field.startsWith('coApplicant') && coIncome ? 'coApplicant' : 'expenses');
           setServerMsg(e.fields![field]);
           setFieldErrors(incomeFieldErrors(e.fields!, body, activities));
         },
@@ -247,9 +250,9 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   const next = () => {
     if (problem()) setAttempted(true);
     else if (section === 'expenses') check();
-    else go(SECTIONS[index + 1]);
+    else go(sections[index + 1]);
   };
-  const stepBack = index > 0 ? () => go(SECTIONS[index - 1]) : undefined;
+  const stepBack = index > 0 ? () => go(sections[index - 1]) : undefined;
   useStepBack(stepBack);
 
   const toLoan = file.nextAction?.screen === 'LOAN_APPLICATION';
@@ -266,13 +269,13 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
   if (section !== 'result') {
     actions = [
       {
-        label: NEXT_LABEL[section],
+        label: section === 'activity' && !coIncome ? NEXT_LABEL.coApplicant : NEXT_LABEL[section],
         onPress: next,
         loading: saving.loading,
         disabled: section === 'expenses' && submitted,
       },
     ];
-    nextStep = STEP_CARD[section].leadsTo;
+    nextStep = STEP_CARD[section === 'activity' && !coIncome ? 'coApplicant' : section].leadsTo;
     if (section === 'expenses' && submitted) hint = 'Application already submitted · the income can no longer change';
   } else if (!resultFresh) {
     actions = [{ label: 'Check eligibility', onPress: check, loading: saving.loading, disabled: submitted }];
@@ -340,7 +343,7 @@ const IncomeForm: React.FC<{ file: CustomerFile; view: IncomeView }> = ({ file, 
       }>
       <NextStepCard title={step.title} description={step.description} />
       <Card>
-        <PartStepper parts={PART_LABELS} current={index} onPress={i => go(SECTIONS[i])} />
+        <PartStepper parts={coIncome ? PART_LABELS : PART_LABELS.filter(l => l !== 'Co-applicant')} current={index} onPress={i => go(sections[i])} />
       </Card>
       {section === 'activity' ? (
         <ActivitySection

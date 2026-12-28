@@ -5,7 +5,7 @@ import { ApplicationFlag, LoanQuote } from '../../../../../reduxSaga/TypeRequest
 
 interface Props {
   quote: LoanQuote;
-  /** UTILISATION_GAP and the like: warnings, the form is saved. */
+  /** CO_APPLICANT_DIFFERS and the like: warnings, the form is saved. */
   flags: ApplicationFlag[];
   onSchedule: () => void;
 }

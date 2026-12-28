@@ -3,18 +3,17 @@ import { SIGNED_BY_GROUP } from '../GroupPledge/const';
 import type { GrtStatus } from '../groupStore';
 
 /** The official "Group setup" sequence, in order. The center comes last: only an approved group joins one. */
-export type StepId = 'name' | 'members' | 'verify' | 'roles' | 'pledge' | 'training' | 'test' | 'center';
+export type StepId = 'name' | 'members' | 'verify' | 'pledge' | 'training' | 'test' | 'center';
 export type StepState = 'done' | 'now' | 'open' | 'locked';
 
-export const STEP_COUNT = 8;
-export const STEP_IDS: StepId[] = ['name', 'members', 'verify', 'roles', 'pledge', 'training', 'test', 'center'];
+export const STEP_COUNT = 7;
+export const STEP_IDS: StepId[] = ['name', 'members', 'verify', 'pledge', 'training', 'test', 'center'];
 
-/** Plain name of each step, used in lines like "Step 3 of 8 · Verify members". */
+/** Plain name of each step, used in lines like "Step 3 of 7 · Verify members". */
 export const STEP_TITLES: Record<StepId, string> = {
   name: 'Name the group',
   members: 'Add members (4 to 10)',
   verify: 'Verify every member',
-  roles: 'Choose Leader and Secretary',
   pledge: 'Members sign the pledge',
   training: 'Three training sessions (CGT 1–3)',
   test: 'Branch Manager’s group test (GRT) and approval',
@@ -22,7 +21,7 @@ export const STEP_TITLES: Record<StepId, string> = {
 };
 
 export const STEP_SHORT: Record<StepId, string> = {
-  name: 'Name', members: 'Members', verify: 'Verify', roles: 'Roles', pledge: 'Pledge', training: 'CGT', test: 'BM test', center: 'Center',
+  name: 'Name', members: 'Members', verify: 'Verify', pledge: 'Pledge', training: 'CGT', test: 'BM test', center: 'Center',
 };
 
 /** What a group looks like right now: everything the steps are computed from. */
@@ -30,7 +29,6 @@ export interface SetupFacts {
   size: number;
   /** Members with all five checks done. */
   verified: number;
-  hasRoles: boolean;
   signed: number;
   cgtDone: number;
   grt: GrtStatus;
@@ -66,7 +64,6 @@ export const setupSteps = (f: SetupFacts): SetupStep[] => {
     name: true,
     members: f.size >= MIN_GROUP_SIZE,
     verify: f.size >= MIN_GROUP_SIZE && f.verified >= f.size,
-    roles: f.hasRoles,
     pledge: pledgeDone,
     training: f.cgtDone >= CGT_SESSIONS,
     test: f.approved,
@@ -114,7 +111,7 @@ const nowText = (id: StepId, f: SetupFacts) =>
 
 export const currentStep = (f: SetupFacts) => setupSteps(f).find(s => s.state === 'now');
 
-/** "Step 3 of 8"; a finished group reads "All steps done". */
+/** "Step 3 of 7"; a finished group reads "All steps done". */
 export const stepNumber = (f: SetupFacts) => {
   const now = currentStep(f);
   return now ? `Step ${STEP_IDS.indexOf(now.id) + 1} of ${STEP_COUNT}` : 'All steps done';
@@ -126,13 +123,13 @@ export const stepText = (f: SetupFacts) => {
   return now ? nowText(now.id, f) : 'Active in a center';
 };
 
-/** "Step 3 of 8 · Verify members · 2 left" */
+/** "Step 3 of 7 · Verify members · 2 left" */
 export const setupLine = (f: SetupFacts) => `${stepNumber(f)} · ${stepText(f)}`;
 
 const demoFacts = (key: GroupKey): SetupFacts => {
   const g = GROUPS[key];
   const size = g.members.length;
-  return { size, verified: size, hasRoles: true, signed: Object.keys(SIGNED_BY_GROUP[key]).length, cgtDone: g.cgtDone, grt: 'none', approved: false, assigned: false };
+  return { size, verified: size, signed: Object.keys(SIGNED_BY_GROUP[key]).length, cgtDone: g.cgtDone, grt: 'none', approved: false, assigned: false };
 };
 
 /** Setup facts of the two demo groups at their starting point (Laxmi: pledge 4 of 5; Durga: CGT 2 of 3). */

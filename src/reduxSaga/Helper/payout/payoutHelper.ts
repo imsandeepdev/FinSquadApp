@@ -1,5 +1,5 @@
 /** Payout papers: the checks made before a call, and what the server's codes mean on screen. */
-import { BankAccountBody, CoApplicant, PaperItem, PayoutPapers } from '../../TypeRequest/payout';
+import { BankAccountBody, PaperItem, PayoutPapers } from '../../TypeRequest/payout';
 
 const ACCOUNT_RE = /^\d{9,18}$/;
 const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
@@ -21,6 +21,3 @@ export const officerTask = (papers: PayoutPapers, known: (action: string) => boo
 export const agreementPending = (p: PayoutPapers) => p.agreement?.status === 'Pending';
 export const mandatePending = (p: PayoutPapers) => p.mandate?.status === 'Initiated';
 
-/** What is left to say when the co-applicant has no next step. */
-export const coApplicantLine = (c: CoApplicant) =>
-  c.done ? 'Consent, Aadhaar and credit report are done.' : c.credit.waitingForCredit || c.credit.done ? 'The credit team decides on the report. Nothing to do for you.' : 'Nothing to do for you now.';

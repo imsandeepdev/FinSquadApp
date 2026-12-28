@@ -103,7 +103,7 @@ const ApiMandate: React.FC<{ customerId: number }> = ({ customerId }) => {
       ) : (
         <NextStepCard
           title={mandate ? 'Autopay did not go through: try again' : 'Send the Autopay link'}
-          description={mandate?.failureReason ?? 'Instalments are then taken from her bank account on each due date.'}
+          description={mandate?.failureReason ?? 'Installments are then taken from her bank account on each due date.'}
         />
       )}
 

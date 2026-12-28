@@ -158,7 +158,7 @@ describe('center, group and confirmation (26 to 39)', () => {
   test('group screens opened from the center, with no customer of the group: no onboarding step strip', async () => {
     const setup = () => {
       const ids = [1, 2, 3, 4].map(i => fake.seedCustomer('applied', { name: `Member ${i}`, mobile: `981230000${i}` }).id);
-      fake.seedGroup(fake.seedCenter().id, ids, { leaderId: ids[0], secretaryId: ids[1], noRelativesAttested: true });
+      fake.seedGroup(fake.seedCenter().id, ids, { noRelativesAttested: true });
     };
     for (const route of [R.GROUP_PLEDGE, R.CGT_SESSION]) {
       const app = await launch(route, { groupId: 1 }, { stage: null, setup });
@@ -245,9 +245,9 @@ describe('center, group and confirmation (26 to 39)', () => {
 });
 
 describe('collection and cash (40 to 72)', () => {
-  test('nothing more may be taken and nothing blocks it: "The next instalment is already paid"', async () => {
+  test('nothing more may be taken and nothing blocks it: "The next installment is already paid"', async () => {
     const app = await launch(R.LOAN_ACCOUNT, { loanId: 8 }, { setup: () => Object.assign(money().loan, { canCollect: false, most: 0, blocked: null }) });
-    expect(app.see('The next instalment is already paid')).toBe(true);
+    expect(app.see('The next installment is already paid')).toBe(true);
     expect(app.see('Collect payment')).toBe(false);
     await app.unmount();
   });

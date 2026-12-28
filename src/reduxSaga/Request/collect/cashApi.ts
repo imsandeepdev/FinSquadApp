@@ -14,7 +14,7 @@ export const cashApi = {
     apiRequest<DepositResponse>({
       url: ENDPOINTS.DEPOSITS,
       method: 'POST',
-      body: fileForm(file, { ...rest, denominations: JSON.stringify(denominations) }),
+      body: fileForm(file, { ...rest, ...(denominations ? { denominations: JSON.stringify(denominations) } : {}) }),
       timeoutMs: UPLOAD_TIMEOUT_MS,
     }),
 };

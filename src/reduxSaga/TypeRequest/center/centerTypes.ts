@@ -20,7 +20,7 @@ export interface CenterGroupSummary {
   status: string;
   memberCount: number;
   /** 24 only: who is in the group, and their running loan in this center (null = none). */
-  members?: { customerId: number; name: string; role: string | null; loanId: number | null }[];
+  members?: { customerId: number; name: string; loanId: number | null }[];
 }
 
 export interface Center {
@@ -48,8 +48,6 @@ export interface Center {
   /** Groups that passed the GRT. */
   activeGroupCount?: number;
   targetGroups?: number;
-  /** Leader of the first group that passed its GRT. */
-  leader?: { customerId: number; name: string; mobile?: string } | null;
   memberCount: number;
   latitude?: number;
   longitude?: number;

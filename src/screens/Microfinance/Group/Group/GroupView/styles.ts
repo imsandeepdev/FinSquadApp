@@ -7,7 +7,6 @@ export const getStyles = (c: ThemeColorType) =>
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
     titleText: { flex: 1 },
     name: { fontSize: rs(20), lineHeight: rs(26) },
-    role: { color: c.primaryLightText, fontWeight: '600' },
     addRow: {
       flexDirection: 'row',
       alignItems: 'center',

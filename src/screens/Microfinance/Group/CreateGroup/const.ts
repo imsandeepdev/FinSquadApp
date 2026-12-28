@@ -5,7 +5,7 @@ import { Candidate } from '../AddMembers/types';
 import { MAX_GROUP_SIZE, MIN_GROUP_SIZE } from '../const';
 import { CreatedGroup } from '../groupStore';
 
-export const PARTS = ['Name', 'Members', 'Roles'];
+export const PARTS = ['Name', 'Members', 'Review'];
 
 /** Route param `centerCode`: the center the group is planned for (a hint; the group joins it only after approval). */
 export const plannedCenterOf = (code?: string) => CENTERS.find(c => c.code === code);
@@ -37,11 +37,6 @@ export const readyCustomers = (created: CreatedGroup[]): Candidate[] =>
     ...c,
     inGroup: created.find(g => g.members.some(m => m.appId === c.appId))?.name ?? groupOf(c.appId),
   }));
-
-export const ROLE_HELP = {
-  Leader: 'Speaks for the group, brings everyone to the meeting and follows up when an instalment is late.',
-  Secretary: 'Keeps the attendance, the meeting notes and the group’s papers.',
-} as const;
 
 /** The four formation rules, evaluated on the people picked. */
 export const formationChecks = (picked: Candidate[]) => [

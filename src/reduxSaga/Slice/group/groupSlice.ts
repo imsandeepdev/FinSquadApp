@@ -26,7 +26,7 @@ export const groupRequests = {
   createGroup: apiAction<{ centerId: number; name: string }, Group>('group/createGroup'),
   /** 29. Group screen: open / refresh. */
   fetchGroup: apiAction<number, Group>('group/fetchGroup'),
-  /** 30. Leader, secretary, no-relatives tick, name. */
+  /** 30. No-relatives tick, name. */
   updateGroup: apiAction<UpdateGroupBody, Group>('group/updateGroup'),
   /** 31. Add members (customer ids). */
   addMembers: apiAction<number[], Group>('group/addMembers'),

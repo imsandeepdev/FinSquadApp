@@ -39,7 +39,7 @@ const JourneyGuideScreen = () => {
     <ScreenLayout title="Loan journey" subtitle={`${STAGES.length} stages · who does what`}>
       <Card variant="ink" padded={16} style={styles.hero}>
         <AppText variant="caps" style={styles.heroEyebrow}>Right now</AppText>
-        <AppText variant="h" style={styles.heroTitle}>From first visit to last instalment</AppText>
+        <AppText variant="h" style={styles.heroTitle}>From first visit to last installment</AppText>
         <View style={styles.total}>
           <AnimatedNumber value={total} variant="display" num style={styles.totalNumber} />
           <AppText variant="sm" style={styles.muted}>open items in {open.length} {open.length === 1 ? 'stage' : 'stages'}</AppText>

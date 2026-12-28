@@ -22,7 +22,6 @@ import OtherKycScreen from '../screens/Microfinance/Onboarding/OtherKyc';
 import CreditCheckScreen from '../screens/Microfinance/Onboarding/CreditCheck';
 import ApplicationHubScreen from '../screens/Microfinance/Application/ApplicationHub';
 import LoanApplicationScreen from '../screens/Microfinance/Application/LoanApplication';
-import AddCoApplicantScreen from '../screens/Microfinance/Application/AddCoApplicant';
 import CentersScreen from '../screens/Microfinance/Center/Centers';
 import CenterFormScreen from '../screens/Microfinance/Center/CenterForm';
 import CenterDetailScreen from '../screens/Microfinance/Center/CenterDetail';
@@ -42,7 +41,6 @@ import PreDisbursementScreen from '../screens/Microfinance/PreDisbursement/PreDi
 import RevisedKfsScreen from '../screens/Microfinance/PreDisbursement/RevisedKfs';
 import MandateScreen from '../screens/Microfinance/PreDisbursement/Mandate';
 import EsignScreen from '../screens/Microfinance/PreDisbursement/Esign';
-import CoApplicantScreen from '../screens/Microfinance/PreDisbursement/CoApplicant';
 import PayoutsScreen from '../screens/Microfinance/Disbursement/Payouts';
 import CashScreen from '../screens/Microfinance/Repayment/Cash';
 import MyReceiptsScreen from '../screens/Microfinance/Repayment/MyReceipts';
@@ -79,7 +77,6 @@ export const MFI_SCREENS: { name: string; component: React.ComponentType<any> }[
   { name: MFI_ROUTES.CREDIT_CHECK, component: CreditCheckScreen },
   { name: MFI_ROUTES.APPLICATION_HUB, component: ApplicationHubScreen },
   { name: MFI_ROUTES.LOAN_APPLICATION, component: LoanApplicationScreen },
-  { name: MFI_ROUTES.ADD_CO_APPLICANT, component: AddCoApplicantScreen },
   { name: MFI_ROUTES.CENTERS, component: CentersScreen },
   { name: MFI_ROUTES.CENTER_FORM, component: CenterFormScreen },
   { name: MFI_ROUTES.CENTER_DETAIL, component: CenterDetailScreen },
@@ -108,11 +105,10 @@ export const MFI_SCREENS: { name: string; component: React.ComponentType<any> }[
   { name: MFI_ROUTES.OVERDUE, component: OverdueScreen },
   { name: MFI_ROUTES.LOAN_ACCOUNT, component: LoanAccountScreen },
   { name: MFI_ROUTES.REPEAT_LOAN, component: RepeatLoanScreen },
-  { name: MFI_ROUTES.CO_APPLICANT, component: CoApplicantScreen },
   { name: MFI_ROUTES.PAYOUTS, component: PayoutsScreen },
   { name: MFI_ROUTES.CASH, component: CashScreen },
   { name: MFI_ROUTES.MY_RECEIPTS, component: MyReceiptsScreen },
 ];
 
 /** Full-screen forms with an X close button: they rise from the bottom instead of sliding in. */
-export const MFI_MODAL_ROUTES: string[] = [MFI_ROUTES.NEW_CUSTOMER, MFI_ROUTES.ADD_CO_APPLICANT, MFI_ROUTES.CENTER_FORM, MFI_ROUTES.CREATE_GROUP];
+export const MFI_MODAL_ROUTES: string[] = [MFI_ROUTES.NEW_CUSTOMER, MFI_ROUTES.CENTER_FORM, MFI_ROUTES.CREATE_GROUP];

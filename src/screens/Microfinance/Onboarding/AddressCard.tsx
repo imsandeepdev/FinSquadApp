@@ -14,9 +14,9 @@ const AddressCard: React.FC<{ file: CustomerFile }> = ({ file }) => {
   const navigation = useNavigation<any>();
   const a = file.address;
   if (!a?.house) return null;
-  // No button when the address is locked, or when the file is another officer's (`canEdit` false).
+  // No button when the address is locked, when the address form is switched off (the Aadhaar address is used), or when the file is another officer's (`canEdit` false).
   const lock = file.customer.addressLock;
-  const fixed = !!lock || readOnlyFile(file);
+  const fixed = !!lock || readOnlyFile(file) || file.fields?.addressForm === 'hidden';
   return (
     <SectionCard
       title="Address"

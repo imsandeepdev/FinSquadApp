@@ -88,12 +88,6 @@ export const ENDPOINTS = {
   CONFIRMATION_DECLINE: (id: number) => `${customer(id)}/confirmation/decline`,
   // After the approval: the customer's loans (40), co-applicant (41 to 46), payout papers (47 to 58)
   CUSTOMER_LOANS: (id: number) => `${customer(id)}/loans`,
-  CO_APPLICANT: (id: number) => `${customer(id)}/co-applicant`,
-  CO_APPLICANT_OTP_SEND: (id: number) => `${customer(id)}/co-applicant/otp/send`,
-  CO_APPLICANT_OTP_VERIFY: (id: number) => `${customer(id)}/co-applicant/otp/verify`,
-  CO_APPLICANT_AADHAAR_OTP: (id: number) => `${customer(id)}/co-applicant/aadhaar/otp`,
-  CO_APPLICANT_AADHAAR_VERIFY: (id: number) => `${customer(id)}/co-applicant/aadhaar/verify`,
-  CO_APPLICANT_CREDIT_CHECK: (id: number) => `${customer(id)}/co-applicant/credit-check`,
   PRE_DISBURSEMENT: (id: number) => `${customer(id)}/pre-disbursement`,
   PRE_DISBURSEMENT_REFRESH: (id: number) => `${customer(id)}/pre-disbursement/refresh`,
   BANK_ACCOUNTS: (id: number) => `${customer(id)}/bank-accounts`,

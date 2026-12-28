@@ -1,12 +1,10 @@
 /** Loan helpers: income result, scheme amounts, confirmation consents and blockers. */
 import { fromApiDate } from '../common/apiHelper';
 import {
-  ApplicationFlag,
   IncomeAssessment,
   LoanConsentText,
   PadSignature,
   Scheme,
-  Witness,
 } from '../../TypeRequest/loan';
 
 // ---------- Income (17, 18) ----------
@@ -55,24 +53,13 @@ export const amountProblem = (scheme: Scheme | null | undefined, amount: number)
   return null;
 };
 
-/** 20: the UTILISATION_GAP warning (loan above quotation less own contribution), if any. */
-export const utilisationGap = (flags: ApplicationFlag[] | null | undefined) => flags?.find(f => f.code === 'UTILISATION_GAP');
-
 // ---------- Pad signatures (33 pledge, 38 confirmation) ----------
 
-/** Witness labels the signature sheet offers -> API codes (THUMB needs one). */
-const WITNESS_BY_LABEL: Record<string, Witness> = {
-  'Group leader': 'GROUP_LEADER',
-  'Center leader': 'CENTER_LEADER',
-  'Field officer': 'FIELD_OFFICER',
-};
-export const WITNESS_LABELS = Object.keys(WITNESS_BY_LABEL);
-
 /** The signature sheet's result -> PadSignature; null when the pad image could not be read (sign again). */
-export const padSignature = (r: { mode: 'sign' | 'thumb'; witness?: string; image?: string }): PadSignature | null =>
+export const padSignature = (r: { mode: 'sign' | 'thumb'; image?: string }): PadSignature | null =>
   !r.image
     ? null
-    : { image: r.image, mode: r.mode === 'thumb' ? 'THUMB' : 'SIGN', ...(r.mode === 'thumb' ? { witness: WITNESS_BY_LABEL[r.witness ?? ''] } : {}) };
+    : { image: r.image, mode: r.mode === 'thumb' ? 'THUMB' : 'SIGN', ...(r.mode === 'thumb' ? { witness: 'FIELD_OFFICER' as const } : {}) };
 
 // ---------- Loan confirmation (36 to 39) ----------
 

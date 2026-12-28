@@ -40,8 +40,8 @@ const ApiGrtRequest = () => {
     return <FileGate title="Request GRT" loading={read.loading || !read.error} error={read.error} errorTitle="Could not load the group" onRetry={() => dispatch(groupRequests.fetchGroup(groupId))} />;
   }
 
-  // Only a branch that requires the training waits for its three sessions (29 `cgt.mode`).
-  const notReady = cgtMode(g) === 'REQUIRED' && g.cgt.done < 3 ? `Finish CGT ${g.cgt.done + 1} first` : g.pledge.signed < g.pledge.total ? 'Every member must sign the pledge first' : undefined;
+  // Only what the panel requires holds the request back (29 `cgt.mode`, `pledge.mode`).
+  const notReady = cgtMode(g) === 'REQUIRED' && g.cgt.done < 3 ? `Finish CGT ${g.cgt.done + 1} first` : (g.pledge.mode ?? 'REQUIRED') === 'REQUIRED' && g.pledge.signed < g.pledge.total ? 'Every member must sign the pledge first' : undefined;
   const send = () =>
     dispatch(
       groupRequests.requestGrt(

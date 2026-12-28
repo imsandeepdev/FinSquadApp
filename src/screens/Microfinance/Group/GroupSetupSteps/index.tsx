@@ -8,7 +8,7 @@ import { getStyles } from './styles';
 
 interface Props {
   facts: SetupFacts;
-  /** Opens the screen of a step. Steps without a target of their own (name, roles) are not tappable. */
+  /** Opens the screen of a step. Steps without a target of their own (name) are not tappable. */
   onStep?: (id: StepId) => void;
 }
 
@@ -16,7 +16,7 @@ interface Props {
 const TARGETS: StepId[] = ['members', 'verify', 'pledge', 'training', 'test', 'center'];
 
 /**
- * "Group setup · step 3 of 8": the 8 official steps as a compact row. Graphite tick = done, crimson ring = now,
+ * "Group setup · step 3 of 7": the 7 official steps as a compact row. Graphite tick = done, crimson ring = now,
  * outline = open, lock = not yet (tap it to read why). Computed from the group's facts, so it follows the group.
  */
 const GroupSetupSteps: React.FC<Props> = ({ facts, onStep }) => {

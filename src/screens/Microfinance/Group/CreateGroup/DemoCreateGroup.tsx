@@ -13,13 +13,13 @@ import { useCelebrate, useDirty } from '../../Onboarding/hooks';
 import { MAX_GROUP_SIZE, MIN_GROUP_SIZE, stepLine } from '../const';
 import { createGroup, useCreatedGroups } from '../groupStore';
 import MembersPart from './MembersPart';
-import RolesPart from './RolesPart';
+import ReviewPart from './ReviewPart';
 import SelectedStrip from './SelectedStrip';
 import { PARTS, nameError, plannedCenterOf, readyCustomers, suggestNames, usedNames } from './const';
 import { styles as s } from './styles';
 
 /**
- * Create a group (stage 5, step 1 of 8) in three parts: Name, Members, Roles (the last part ends with a review and "Create group").
+ * Create a group (stage 5, step 1 of 7) in three parts: Name, Members, Review (the last part ends with "Create group").
  * A group joins no center until the Branch Manager approves it, so there is no center to choose here; the optional route
  * param `centerCode` (from a center screen) only shows as a "planned center" hint. Header back and Android back step to the
  * previous part first; leaving a half-made group asks to discard. Creating hands the new group to `groupStore` and opens it.
@@ -32,9 +32,7 @@ const CreateGroupScreen = () => {
   const [part, setPart] = useState(0);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const [leaderId, setLeader] = useState<string>();
-  const [secretaryId, setSecretary] = useState<string>();
-  const { allowLeave } = useDiscardGuard(useDirty({ name, picked, leaderId, secretaryId }));
+  const { allowLeave } = useDiscardGuard(useDirty({ name, picked }));
   const { celebrating, celebrate } = useCelebrate();
 
   const used = usedNames(created);
@@ -42,10 +40,6 @@ const CreateGroupScreen = () => {
   const err = nameError(name, used);
   const customers = readyCustomers(created);
   const members = picked.flatMap(id => customers.filter(c => c.appId === id));
-  // Someone removed from the group in part 2 no longer holds a role.
-  const leader = picked.includes(leaderId ?? '') ? leaderId : undefined;
-  const secretary = picked.includes(secretaryId ?? '') ? secretaryId : undefined;
-  const missingRole = !leader ? 'a Leader' : !secretary ? 'a Secretary' : undefined;
 
   const stepBack = part > 0 ? () => setPart(p => p - 1) : undefined;
   useStepBack(stepBack);
@@ -63,16 +57,6 @@ const CreateGroupScreen = () => {
     if (next.length > MAX_GROUP_SIZE) toast.show(`A group can have at most ${MAX_GROUP_SIZE} members`, { tone: 'info' });
   };
 
-  // A person holds one role only: choosing them for one role frees the other.
-  const chooseLeader = (id: string) => {
-    setLeader(id);
-    if (secretaryId === id) setSecretary(undefined);
-  };
-  const chooseSecretary = (id: string) => {
-    setSecretary(id);
-    if (leaderId === id) setLeader(undefined);
-  };
-
   const create = () => {
     allowLeave();
     const groupName = name.trim();
@@ -83,7 +67,6 @@ const CreateGroupScreen = () => {
         name: c.name,
         appId: c.appId,
         amount: c.amount ?? 0,
-        role: c.appId === leader ? 'Leader' : c.appId === secretary ? 'Secretary' : 'Member',
       })),
     });
     toast.show(`Group created · ${groupName}`);
@@ -101,7 +84,7 @@ const CreateGroupScreen = () => {
         />
       ) : part === 1 ? (
         <ActionBar
-          next="Roles · Leader and Secretary"
+          next="Review · check the group"
           hint={
             customers.length === 0
               ? 'No customers are ready · finish onboarding first'
@@ -111,16 +94,15 @@ const CreateGroupScreen = () => {
           }
           actions={[
             { label: 'Back', onPress: () => setPart(0) },
-            { label: 'Next: Roles', disabled: members.length < MIN_GROUP_SIZE, onPress: () => setPart(2) },
+            { label: 'Next: Review', disabled: members.length < MIN_GROUP_SIZE, onPress: () => setPart(2) },
           ]}
         />
       ) : (
         <ActionBar
           next={`${name.trim()} · then verify, pledge, training and the group test`}
-          hint={missingRole ? `Choose ${missingRole} to continue` : undefined}
           actions={[
             { label: 'Back', onPress: () => setPart(1) },
-            { label: 'Create group', icon: 'users', disabled: !!missingRole, onPress: create },
+            { label: 'Create group', icon: 'users', onPress: create },
           ]}
         />
       )}
@@ -184,14 +166,10 @@ const CreateGroupScreen = () => {
               onOpenCustomers={() => goToTab(navigation, TABS.CUSTOMERS)}
             />
           ) : (
-            <RolesPart
+            <ReviewPart
               groupName={name.trim()}
               centerLine={planned ? `Not in a center yet · planned ${planned.name}` : 'Not in a center yet'}
               members={members}
-              leader={leader}
-              secretary={secretary}
-              onLeader={chooseLeader}
-              onSecretary={chooseSecretary}
             />
           )}
         </>

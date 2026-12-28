@@ -27,7 +27,7 @@ export const groupApi = {
   /** 29. Members, the seven checks, pledge, CGT, GRT and what is next. */
   getGroup: (groupId: number) => apiRequest<Group>({ url: ENDPOINTS.GROUP(groupId) }),
 
-  /** 30. Name, leader, secretary, no-relatives tick. */
+  /** 30. Name, no-relatives tick. */
   updateGroup: (groupId: number, body: UpdateGroupBody) =>
     apiRequest<Group>({ url: ENDPOINTS.GROUP(groupId), method: 'PATCH', body }),
 

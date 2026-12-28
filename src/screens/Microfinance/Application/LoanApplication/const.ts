@@ -22,8 +22,8 @@ export const FREQUENCIES: { label: string; value: Frequency }[] = [
 /** Label of the big number in the quote bar. */
 export const QUOTE_LABEL: Record<Frequency, string> = {
   monthly: 'Monthly EMI',
-  fortnightly: 'Fortnightly instalment',
-  weekly: 'Weekly instalment',
+  fortnightly: 'Fortnightly installment',
+  weekly: 'Weekly installment',
 };
 
 export const FREQUENCY_HINT: Record<Frequency, string> = {
@@ -37,12 +37,12 @@ export const PART_LABELS = ['Scheme & use', 'People', 'Documents'];
 export const PART_CARD = [
   { title: 'Choose the scheme and amount', description: 'Pick a scheme, then the amount, the tenure, how often she repays, the purpose, the insurance and how the loan is used.' },
   { title: 'Add the people on the loan', description: 'The co-applicant shares the repayment. The nominee is who gets the insurance claim if something happens to her.' },
-  { title: 'Check the instalment, add the documents, then save', description: 'Read this summary with the customer. Documents can also be added after saving.' },
+  { title: 'Check the installment, add the documents, then save', description: 'Read this summary with the customer. Documents can also be added after saving.' },
 ];
 /** Step with the scheme's documents (a rejected document opens it). */
 export const DOCUMENTS_PART = 2;
 
 /** Shown in the quote bar under steps 1 and 2: where "Next" leads. */
-export const LEADS_TO = ['Co-applicant and nominee', 'Instalment and documents'];
+export const LEADS_TO = ['Co-applicant and nominee', 'Installment and documents'];
 export const COVER_LABEL = { NONE: 'No', SINGLE: 'Single', DOUBLE: 'Double' } as const;
 export const AADHAAR_LAST4 = /^\d{4}$/;

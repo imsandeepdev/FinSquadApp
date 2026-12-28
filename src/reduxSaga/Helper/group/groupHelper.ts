@@ -15,7 +15,7 @@ export const openChecks = (group: Group | null | undefined): GroupCheck[] =>
 /** True while the GRT is with the Branch Manager (web panel). */
 export const waitingOnBranchManager = (group: Group | null | undefined) => group?.nextAction.waitingOn === 'branch_manager';
 
-/** Members, adding, removing and roles are open only while Forming (30 also while CGT). */
+/** Members, adding and removing are open only while Forming (30 also while CGT). */
 export const canEditMembers = (group: Group | null | undefined) => group?.status === 'Forming';
 
 /** How the branch runs the training (29 `cgt.mode`); a group that does not say is REQUIRED. */

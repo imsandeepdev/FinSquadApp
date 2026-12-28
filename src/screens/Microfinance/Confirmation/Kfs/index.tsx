@@ -12,7 +12,7 @@ import { formatINR } from '../../../../utils/format';
 import { useStepBack } from '../../../../utils/hooks/useStepBack';
 import { motionEnabled } from '../../../../utils/motion';
 import { hasCode, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
-import { WITNESS_LABELS, allLoanConsents, padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
+import { allLoanConsents, padSignature } from '../../../../reduxSaga/Helper/loan/loanHelper';
 import { isWrongOtp, targetForScreen } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { loanRequests } from '../../../../reduxSaga/Slice/loan/loanSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
@@ -319,7 +319,6 @@ const KfsScreen = () => {
             onClose={() => setSigning(null)}
             title={signing === 'coApplicant' ? `Co-applicant · ${view.coApplicant?.name ?? ''}` : `Borrower · ${view.borrower.name}`}
             meta={view.kfs?.sha256 ? `KFS ${view.kfs.sha256.slice(0, 6)}` : undefined}
-            witnessOptions={WITNESS_LABELS}
             onDone={onSigned}
           />
           <DeclineSheet

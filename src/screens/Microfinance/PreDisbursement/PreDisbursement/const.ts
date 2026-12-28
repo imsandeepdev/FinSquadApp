@@ -90,12 +90,12 @@ export const CASH_CASE: PreDisbCase = {
     declaration: {
       card: {
         title: 'Sign the centre declaration',
-        description: 'The center leader signs once for the whole batch, and the members present hear it read out.',
+        description: 'The first member present signs once for the whole batch, and the members present hear it read out.',
       },
       label: 'Sign centre declaration',
       icon: 'pen',
       route: MFI_ROUTES.CENTRE_DECLARATION,
-      next: 'Centre declaration · the leader signs',
+      next: 'Centre declaration · a member signs',
       hint: true,
     },
   },

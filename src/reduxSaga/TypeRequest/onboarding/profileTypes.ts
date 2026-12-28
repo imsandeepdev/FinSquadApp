@@ -4,8 +4,9 @@
 export interface PersonalBody {
   gender: string;
   marital?: string;
-  relation: string;
-  relativeName: string;
+  /** Both left out when `fields.relation` is hidden, or optional and blank. */
+  relation?: string;
+  relativeName?: string;
   mother?: string;
   education?: string;
   occupation?: string;

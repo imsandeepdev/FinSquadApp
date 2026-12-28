@@ -62,7 +62,7 @@ const CashScreen = () => {
           // CLIENT_REF_USED: another deposit is saved under this id; NO_BRANCH: nothing to fix in the form. Neither opens it again.
           if (pending && NOTHING_SAVED.includes(e.status) && e.code !== 'CLIENT_REF_USED' && e.code !== 'NO_BRANCH') {
             setRefill({
-              counts: denominationCounts(pending.denominations), to: pending.to, receivedBy: pending.receivedBy, reference: pending.reference, reason: pending.reason,
+              counts: denominationCounts(pending.denominations ?? {}), amount: pending.amount, to: pending.to, receivedBy: pending.receivedBy, reference: pending.reference, reason: pending.reason,
               error: e.fields?.file ? 'It was not saved: take the photo of the slip again.' : e.message,
             });
             setSheet(true);

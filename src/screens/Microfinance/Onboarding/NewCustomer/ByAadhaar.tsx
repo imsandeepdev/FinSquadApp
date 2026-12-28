@@ -23,6 +23,7 @@ import { FieldNote, FormRow, formBody } from '../FormField';
 import MaskedInput from '../MaskedInput';
 import OnboardingSteps from '../OnboardingSteps';
 import SaveError from '../SaveError';
+import SchemeField, { schemeId } from '../SchemeField';
 import { useCountdown } from '../useCountdown';
 import { useApiError, useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
 
@@ -59,10 +60,11 @@ const ByAadhaar: React.FC<Props> = ({ onByHand }) => {
   const [mobile, setMobile] = useState('');
   const [pin, setPin] = useState('');
   const [village, setVillage] = useState('');
+  const [scheme, setScheme] = useState('');
   const [tried, setTried] = useState(false);
   const resend = useCountdown(RESEND_SECONDS);
   const values = { mobile, pin, village };
-  const { fieldError: serverField, formError, clearErrors, dismiss, onError } = useSaveErrors(values);
+  const { fieldError: serverField, formError, clearErrors, dismiss, onError } = useSaveErrors({ ...values, scheme });
   const { allowLeave } = useDiscardGuard(!!aadhaar || !!sent || !!card);
 
   // A new customer starts a fresh file; the consent text and its version (6) go with the OTP request.
@@ -150,7 +152,7 @@ const ByAadhaar: React.FC<Props> = ({ onByHand }) => {
     setTried(true);
     clearErrors();
     if (!card || !mobileOk || (elsewhere && !(pinServed && villageOk))) return;
-    const body = { verificationId: card.verificationId, mobile, ...(elsewhere ? { pin, village: village.trim() } : {}) };
+    const body = { verificationId: card.verificationId, mobile, ...(elsewhere ? { pin, village: village.trim() } : {}), productId: schemeId(scheme) };
     dispatch(onboardingRequests.createCustomer(body, {
       onSuccess: res => {
         allowLeave();
@@ -340,6 +342,7 @@ const ByAadhaar: React.FC<Props> = ({ onByHand }) => {
                   isError={!!mobileError}
                   errorMessage={mobileError}
                 />
+                <SchemeField value={scheme} onChange={setScheme} error={serverField('productId')} />
               </View>
             </>
           )}

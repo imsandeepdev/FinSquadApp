@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import BottomSheet from '../BottomSheet';
 import SegmentedControl from '../SegmentedControl';
 import SignaturePad from '../SignaturePad';
-import AppDropdown from '../AppDropdown';
 import { AppButton } from '../AppButton';
 import AppText from '../AppText';
 import { View } from 'react-native';
@@ -10,8 +9,6 @@ import { responsiveSize as rs } from '../../res';
 
 export interface SignatureResult {
   mode: 'sign' | 'thumb';
-  /** Required for a thumb impression. */
-  witness?: string;
   /** The pad as "data:image/png;base64,..."; undefined when the pad could not be read. */
   image?: string;
 }
@@ -42,31 +39,24 @@ interface Props {
   title: string;
   /** Small text at the right of the title ("KFS v1"). */
   meta?: string;
-  /** Who can witness a thumb impression. */
-  witnessOptions?: string[];
   onDone: (result: SignatureResult) => void;
 }
 
-const DEFAULT_WITNESSES = ['Group leader', 'Center leader', 'Field officer · Simran Kaur'];
-
 /** Sign / Thumb sheet used by the group pledge, KFS and centre declaration. */
-const SignatureSheet: React.FC<Props> = ({ visible, onClose, title, meta, witnessOptions = DEFAULT_WITNESSES, onDone }) => {
+const SignatureSheet: React.FC<Props> = ({ visible, onClose, title, meta, onDone }) => {
   const [mode, setMode] = useState<'sign' | 'thumb'>('sign');
   const [hasInk, setHasInk] = useState(false);
   const [resetKey, setResetKey] = useState(0);
-  const [witness, setWitness] = useState('');
   const svgRef = useRef<any>(null);
 
   useEffect(() => {
     if (visible) {
       setMode('sign');
       setHasInk(false);
-      setWitness('');
       setResetKey(k => k + 1);
     }
   }, [visible]);
 
-  const ready = hasInk && (mode === 'sign' || !!witness);
   return (
     <BottomSheet
       visible={visible}
@@ -79,10 +69,10 @@ const SignatureSheet: React.FC<Props> = ({ visible, onClose, title, meta, witnes
           <AppButton
             variant="primary"
             title="Done"
-            disabled={!ready}
+            disabled={!hasInk}
             containerStyle={{ flex: 1 }}
             onPress={() =>
-              capturePad(svgRef.current).then(image => onDone({ mode, witness: mode === 'thumb' ? witness : undefined, image }))
+              capturePad(svgRef.current).then(image => onDone({ mode, image }))
             }
           />
         </View>
@@ -94,7 +84,8 @@ const SignatureSheet: React.FC<Props> = ({ visible, onClose, title, meta, witnes
       />
       <SignaturePad mode={mode} resetKey={resetKey} onChange={setHasInk} svgRef={svgRef} />
       {mode === 'thumb' ? (
-        <AppDropdown title="Witnessed by" placeholder="Choose a witness" value={witness} options={witnessOptions} onSelect={setWitness} />
+        // The witness of a thumb impression is always the field officer (28 Dec 2026).
+        <AppText variant="xs" tone="muted">You, the field officer, are the witness.</AppText>
       ) : (
         <AppText variant="xs" tone="muted">Signature is stored with time, GPS and device as evidence.</AppText>
       )}

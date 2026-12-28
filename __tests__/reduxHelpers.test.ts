@@ -91,9 +91,9 @@ describe('loanHelper', () => {
     expect(incomeRefused(null)).toBe(false);
   });
 
-  test('pad signatures: thumb carries the witness code; no image = sign again', () => {
+  test('pad signatures: the witness of a thumb is always the field officer (28 Dec 2026); no image = sign again', () => {
     expect(padSignature({ mode: 'sign', image: 'data:image/png;base64,AA' })).toEqual({ image: 'data:image/png;base64,AA', mode: 'SIGN' });
-    expect(padSignature({ mode: 'thumb', witness: 'Group leader', image: 'x' })).toEqual({ image: 'x', mode: 'THUMB', witness: 'GROUP_LEADER' });
+    expect(padSignature({ mode: 'thumb', image: 'x' })).toEqual({ image: 'x', mode: 'THUMB', witness: 'FIELD_OFFICER' });
     expect(padSignature({ mode: 'sign' })).toBeNull();
   });
 

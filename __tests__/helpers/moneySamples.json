@@ -278,10 +278,6 @@
       "name": "Center RSP688",
       "code": "BAN-C15"
     },
-    "leader": {
-      "customerId": 900819,
-      "name": "Sunita Devi"
-    },
     "texts": {
       "en": {
         "version": "centre-decl-v1",
@@ -306,20 +302,17 @@
       {
         "customerId": 900819,
         "name": "Sunita Devi",
-        "group": "Durga IXB",
-        "leader": true
+        "group": "Durga IXB"
       },
       {
         "customerId": 900821,
         "name": "Rekha Yadav",
-        "group": "Durga IXB",
-        "leader": false
+        "group": "Durga IXB"
       },
       {
         "customerId": 900822,
         "name": "Meena Kumari",
-        "group": "Durga IXB",
-        "leader": false
+        "group": "Durga IXB"
       }
     ],
     "needed": true,

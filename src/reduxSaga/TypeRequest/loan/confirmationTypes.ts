@@ -4,7 +4,8 @@ import { FeeLine, ScheduleRow } from './applicationTypes';
 
 export type SignatureMode = 'SIGN' | 'THUMB';
 
-export type Witness = 'GROUP_LEADER' | 'CENTER_LEADER' | 'FIELD_OFFICER';
+/** Always the field officer (28 Dec 2026). */
+export type Witness = 'FIELD_OFFICER';
 
 /** Pad signature as a PNG data URL (300 to 300,000 characters); THUMB needs a witness. */
 export interface PadSignature {

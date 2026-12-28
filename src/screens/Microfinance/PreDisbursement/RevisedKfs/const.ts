@@ -13,7 +13,7 @@ interface Term {
 
 export const CHANGED_TERMS: Term[] = [
   { label: 'Sanctioned amount', now: formatINR(20000), was: formatINR(25000) },
-  { label: 'Instalments', now: `${formatINR(1057)} × 23 + ${formatINR(1070)}`, was: formatINR(1322) },
+  { label: 'Installments', now: `${formatINR(1057)} × 23 + ${formatINR(1070)}`, was: formatINR(1322) },
   { label: 'Processing fee', now: formatINR(236), was: formatINR(295) },
   { label: 'Insurance premium', now: formatINR(300), was: formatINR(375) },
   { label: 'Net disbursal', now: formatINR(19464), was: formatINR(24330) },

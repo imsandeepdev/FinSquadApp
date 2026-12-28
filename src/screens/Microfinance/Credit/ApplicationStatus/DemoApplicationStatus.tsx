@@ -23,18 +23,18 @@ const ApplicationStatusScreen = () => {
   const sentBack = scenario === 'sentBack';
   const person = sentBack ? PEOPLE.kamla : PEOPLE.sunita;
 
-  // The quotation counts as fixed once the officer is back from the loan form.
-  const [quotationFixed, setQuotationFixed] = useState(false);
+  // The loan use counts as fixed once the officer is back from the loan form.
+  const [utilisationFixed, setUtilisationFixed] = useState(false);
   const fixing = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (fixing.current) {
         fixing.current = false;
-        setQuotationFixed(true);
+        setUtilisationFixed(true);
       }
     }, []),
   );
-  const items = FIX_ITEMS.map(i => ({ ...i, done: i.key === 'photo' || quotationFixed }));
+  const items = FIX_ITEMS.map(i => ({ ...i, done: i.key === 'photo' || utilisationFixed }));
   const left = items.filter(i => !i.done).length;
 
   const resend = () => {

@@ -1,13 +1,14 @@
 /** Payout · center declaration (56, 57). */
 import type { PadSignature } from '../loan';
-import { Language } from './coApplicantTypes';
+
+export type Language = 'en' | 'hi';
 
 export interface CenterDeclaration {
   center: { id: number; name: string; code: string | null };
-  /** null: nobody can sign yet (no group of the center passed its GRT). */
-  leader: { customerId: number; name: string } | null;
   texts: Record<Language, { version: string; points: string[] }>;
-  members: { customerId: number; name: string; group: string; leader: boolean }[];
+  /** Of those ticked present, the first one in this list signs for the center. Empty: no group has passed its GRT yet. */
+  members: { customerId: number; name: string; group: string }[];
+  /** false: nothing to sign now (signed already, or the panel has switched the declaration off). */
   needed: boolean;
   loans: { applicationId: number; applicationNo: string; name: string; amount: number; covered: boolean }[];
   last: { signedAt: string; signedBy: string; membersPresent: number; memberCount: number } | null;

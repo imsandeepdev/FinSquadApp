@@ -232,8 +232,7 @@ const ApiCenterMeeting: React.FC<{ centerId: number; groupId?: number }> = ({ ce
                       leading={<Avatar name={m.name} size={36} />}
                       title={m.name}
                       subtitle={[
-                        m.role && m.role !== 'Member' ? m.role : null,
-                        noLoan ? (m.role === 'Member' || !m.role ? 'Member' : null) : m.loanNo,
+                        noLoan ? 'No loan' : m.loanNo,
                         noLoan ? null : m.mode === 'CASH' ? 'Cash' : m.mode,
                         m.paidToday > 0 ? `${formatMoney(m.paidToday)} today` : null,
                         // Nothing due today: the next instalment instead.

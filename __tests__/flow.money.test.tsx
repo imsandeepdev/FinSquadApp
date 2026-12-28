@@ -21,21 +21,6 @@ const act = (fn: () => unknown) => ReactTestRenderer.act(async () => { fn(); awa
 const sent = (method: string, path: RegExp) => fake.calls.filter(c => c.method === method && path.test(c.path));
 const stuck = (app: App, label: string) => expect(app.press(label)).rejects.toThrow(/disabled/);
 const count = (app: App, notes: Record<string, string>) => act(() => app.tree.root.findAllByType(DenominationGrid).pop()!.props.onChange(notes));
-/** Holds back the answer of the next call to `path` until the returned function runs. */
-const holdAnswer = (path: RegExp) => {
-  const real = globalThis.fetch;
-  let release!: () => void;
-  const gate = new Promise<void>(ok => { release = ok; });
-  (globalThis as any).fetch = async (url: string, init: any) => {
-    const answer = await real(url, init);
-    if (path.test(url)) {
-      (globalThis as any).fetch = real;
-      await gate;
-    }
-    return answer;
-  };
-  return release;
-};
 /** The secure storage cannot be read for `service` until something is removed there. */
 const breakStorage = (service: string) => {
   const kc = require('react-native-keychain');
@@ -54,8 +39,6 @@ const breakStorage = (service: string) => {
   });
   return restore;
 };
-const typeOtp = (app: App, value: string) =>
-  act(() => app.tree.root.findAll(n => typeof n.type === 'string' && n.props.textContentType === 'oneTimeCode').pop()!.props.onChangeText(value));
 
 beforeEach(async () => {
   await keepPending(pendingPaymentKey(fake.USER.id, LOAN), null);
@@ -110,16 +93,19 @@ describe('payout papers (47 to 57)', () => {
     // 49, 52
     await app.press('Autopay');
     expect(sent('PUT', /repayment-mode$/)[0].body).toEqual({ mode: 'AUTOPAY' });
-    // 56, 57: the leader must be there, the text read out, then signed.
+    // 56, 57: the text read out, then the first member ticked present signs for the center (28 Dec 2026: no leader).
     await app.press('Sign the declaration');
     app.expectRoute(R.CENTRE_DECLARATION);
     await stuck(app, 'Save the declaration');
     await app.press('I read the points out to the members');
-    await app.press('Sunita Devi');
+    await app.press('Rekha Yadav');
+    expect(app.see('Rekha Yadav signs for the center')).toBe(true);
+    await app.press('Sunita Devi'); // earlier in the list: she signs now
+    expect(app.see('Sunita Devi signs for the center')).toBe(true);
     await app.press('Tap to sign or give a thumb impression');
     await sign(app);
     await app.press('Save the declaration');
-    expect(sent('POST', /declaration$/)[0].body).toEqual(expect.objectContaining({ language: 'hi', version: 'centre-decl-hi-v1', membersPresent: [900819], readAloud: true, latitude: 26.8512 }));
+    expect(sent('POST', /declaration$/)[0].body).toEqual(expect.objectContaining({ language: 'hi', version: 'centre-decl-hi-v1', membersPresent: expect.arrayContaining([900819, 900821]), readAloud: true, latitude: 26.8512 }));
     app.expectRoute(R.PRE_DISBURSEMENT);
 
     await app.press('Set up Autopay');
@@ -150,47 +136,10 @@ describe('payout papers (47 to 57)', () => {
     await app.unmount();
   });
 
-  test('co-applicant: consent read out with OTP, Aadhaar, credit report (41 to 46); the Aadhaar number is not kept', async () => {
-    const app = await launch(R.CO_APPLICANT, { customerId: 1649 });
-    for (const title of ['सह-आवेदक के रूप में जुड़ना', 'क्रेडिट रिपोर्ट की जांच', 'आधार e-KYC (OTP)', 'उपयोग की शर्तें', 'निजता सूचना']) await app.press(title);
-    await stuck(app, 'Send OTP'); // Hindi: not read out yet
-    await app.press('I read the texts out to Ramesh');
-    await app.press('Send OTP');
-    await typeOtp(app, '000000');
-    await app.press('Verify OTP');
-    expect(app.see('4 tries left')).toBe(true);
-    await typeOtp(app, fake.OTP);
-    await app.press('Verify OTP');
-    const consent = sent('POST', /co-applicant\/otp\/verify$/)[1].body;
-    expect(consent).toEqual(expect.objectContaining({ language: 'hi', readAloud: true }));
-    expect(consent.consents).toContainEqual({ type: 'co_applicant', version: 'coapp-hi-v1' });
-
-    await app.type('12 digits', fake.AADHAAR);
-    await app.press('Send OTP');
-    expect(sent('POST', /co-applicant\/aadhaar\/otp$/)[0].body).toEqual({ aadhaarNumber: fake.AADHAAR }); // same birth date: not sent
-    await typeOtp(app, fake.OTP);
-    await app.press('Verify OTP');
-    expect(JSON.stringify(store.getState())).not.toContain(fake.AADHAAR);
-    await app.press('Run the credit check');
-    expect(app.see('Co-applicant verified')).toBe(true);
-    await app.unmount();
-  });
-
-  test('an Aadhaar OTP or a check that answers after another customer was opened is not stored under her', async () => {
-    const app = await launch(R.CO_APPLICANT, { customerId: 1649 });
-    const otpLater = holdAnswer(/co-applicant\/aadhaar\/otp$/);
-    await act(() => store.dispatch(payoutRequests.sendCoApplicantAadhaar({ aadhaarNumber: fake.AADHAAR })));
-    await act(() => store.dispatch(payoutRequests.fetchCoApplicant(1700)));
-    await act(otpLater);
-    expect(store.getState().payout).toEqual(expect.objectContaining({ customerId: 1700, aadhaarOtp: null }));
-
-    const checkLater = holdAnswer(/co-applicant\/credit-check$/);
-    await act(() => store.dispatch(payoutRequests.coApplicantCreditCheck()));
-    Object.assign(money().co.coApplicant, { done: false, next: 'CONSENT' }); // the next customer's own co-applicant
-    await act(() => store.dispatch(payoutRequests.fetchCoApplicant(1800)));
-    await act(checkLater);
-    expect(store.getState().payout.coApplicant!.coApplicant.done).toBe(false);
-    await app.unmount();
+  test('28 Dec 2026: the co-applicant is not verified any more: no screen, no request, no state for 41 to 46', () => {
+    expect(R).not.toHaveProperty('CO_APPLICANT');
+    expect(Object.keys(payoutRequests).filter(k => /coapplicant/i.test(k))).toEqual([]);
+    expect(store.getState().payout).not.toHaveProperty('coApplicant');
   });
 
   test('payouts (58): the officer’s rows open the papers, a paid one its loan', async () => {
@@ -265,7 +214,10 @@ describe('collection (59 to 63)', () => {
     expect(app.see('Nothing can be collected now')).toBe(true);
     expect(sent('GET', /\/mobile\/cash$/)).toHaveLength(1);
     expect(app.text()).not.toMatch(/Next: deposit/);
-    expect(app.see('Deposit cash')).toBe(false);
+    // Only the receipt's own button (28 Dec 2026) is there: it opens Cash in hand, which reads the cash again.
+    await app.press('Deposit cash');
+    app.expectRoute(R.CASH);
+    expect(sent('GET', /\/mobile\/cash$/).length).toBeGreaterThan(1);
     await app.unmount();
   });
 

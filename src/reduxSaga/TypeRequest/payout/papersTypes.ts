@@ -1,13 +1,12 @@
 /** Payout · the checklist: bank account, repayment mode, agreement, Autopay, conditions (47 to 55). */
 import type { UploadFile } from '../common/apiTypes';
-import { CoApplicant } from './coApplicantTypes';
 
 export type PaperStatus = 'done' | 'todo' | 'failed';
 
 export type PaperOwner = 'officer' | 'operations' | 'credit' | 'customer';
 
 /** What the row opens. The server may send others (INSURANCE): then no button. */
-export type PaperAction = 'CO_APPLICANT' | 'BANK_ACCOUNT' | 'AGREEMENT' | 'MANDATE' | 'CENTER_DECLARATION' | 'CONDITION' | 'LOAN_CONFIRMATION';
+export type PaperAction = 'BANK_ACCOUNT' | 'AGREEMENT' | 'MANDATE' | 'CENTER_DECLARATION' | 'CONDITION' | 'LOAN_CONFIRMATION';
 
 export interface PaperItem {
   key: string;
@@ -111,7 +110,8 @@ export interface PayoutPapers {
   payoutStarted: boolean;
   payout: { netAmount: number; loanAmount: number; fees: number; instalment: number; instalments: number; frequency: string };
   repaymentModes: { value: RepaymentModeCode; label: string }[];
-  repaymentMode: RepaymentModeCode;
+  /** null: the officer chooses first (`repayment_mode` item). */
+  repaymentMode: RepaymentModeCode | null;
   /** The account the loan is paid into; null until one passed. */
   bankAccount: BankAccount | null;
   lastTried: BankAccount | null;
@@ -119,7 +119,6 @@ export interface PayoutPapers {
   nameMatchNeeded: number;
   agreement: Agreement | null;
   mandate: Mandate | null;
-  coApplicant: CoApplicant | null;
   center: { id: number; name: string } | null;
   schedule: { no: number; date: string; instalment: number }[];
   payoutStatus: PayoutStatus;

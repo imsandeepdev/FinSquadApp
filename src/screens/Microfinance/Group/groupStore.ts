@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import { CANDIDATES } from './AddMembers/const';
-import { Role } from './const';
 import type { SetupFacts } from './GroupSetupSteps/const';
 import { FULL, Verification, isVerified } from './verification';
 
@@ -8,7 +7,6 @@ export interface CreatedMember {
   name: string;
   appId: string;
   amount: number;
-  role: Role;
   /** Signed the group pledge. */
   signed?: boolean;
 }
@@ -17,7 +15,7 @@ export type GrtStatus = 'none' | 'requested' | 'passed' | 'failed';
 
 /**
  * A group made on the phone with "Create group"; the demo groups (Laxmi, Durga) live in const.ts.
- * A group joins no center until the Branch Manager approves it (step 8 assigns it).
+ * A group joins no center until the Branch Manager approves it (step 7 assigns it).
  */
 export interface CreatedGroup {
   id: string;
@@ -67,11 +65,10 @@ export const setVerification = (key: string, patch: Partial<Verification>) => {
   notify();
 };
 
-/** Where a group made on the phone is in its 8 setup steps. */
+/** Where a group made on the phone is in its 7 setup steps. */
 export const createdFacts = (g: CreatedGroup): SetupFacts => ({
   size: g.members.length,
   verified: g.members.filter(m => isVerified(getVerification(m.appId))).length,
-  hasRoles: ['Leader', 'Secretary'].every(r => g.members.some(m => m.role === r)),
   signed: g.pledgeSigned,
   cgtDone: g.cgtDone,
   grt: g.grt,

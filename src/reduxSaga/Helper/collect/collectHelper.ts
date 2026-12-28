@@ -2,7 +2,7 @@
 import { formatMoney } from '../../../utils/format';
 import type { DenominationCounts } from '../../../components/DenominationGrid';
 import { ApiError } from '../../TypeRequest/common/apiTypes';
-import { Denominations, MeetingAhead, MeetingMember, Meetings, OwnReceipt, ReceiptTurn } from '../../TypeRequest/collect';
+import { Denominations, NoteCount, MeetingAhead, MeetingMember, Meetings, OwnReceipt, ReceiptTurn } from '../../TypeRequest/collect';
 
 /** Answers that prove nothing was saved. Every other failure may hide a saved payment. */
 export const NOTHING_SAVED = [400, 404, 409];
@@ -19,6 +19,10 @@ export const newClientRef = () => {
 export const pendingPaymentKey = (userId: number, loanId: number) => `pay.${userId}.${loanId}`;
 export const pendingDepositKey = (userId: number) => `deposit.${userId}`;
 export const pendingFollowupKey = (userId: number, loanId: number) => `followup.${userId}.${loanId}`;
+
+/** How notes are counted for this answer of 60, 64 or 70: a missing key (older server) is REQUIRED; no notes to count is HIDDEN. */
+export const noteCountOf = (from: { noteCount?: NoteCount; notes?: number[] }): NoteCount =>
+  from.notes && !from.notes.length ? 'HIDDEN' : from.noteCount ?? 'REQUIRED';
 
 /** The counted notes in the shape 61 and 65 take; zero counts are left out. */
 export const denominationsBody = (counts: DenominationCounts): Denominations =>

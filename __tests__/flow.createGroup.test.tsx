@@ -1,5 +1,5 @@
 /**
- * Flow tests for group setup (stage 5). The group comes first and the center last: name, members, verification, roles, pledge,
+ * Flow tests for group setup (stage 5). The group comes first and the center last: name, members, verification, pledge,
  * training, Branch Manager test + approval, then "assign to a center" (only for an approved group).
  * Covers the three parts of Create group, the member verification sheet, the full lifecycle (create -> verify -> pledge -> CGT 1-3
  * -> GRT request -> Branch Manager passes and approves -> assign -> ACTIVE in Center detail), add / remove members and the back stack.
@@ -15,7 +15,7 @@ jest.useFakeTimers();
 const act = (fn: () => void) => ReactTestRenderer.act(async () => { fn(); });
 const stuck = (app: App, label: string) => expect(app.press(label)).rejects.toThrow(/disabled/);
 
-/** A control found by its accessibility label: the radio row "Leader: Savitri Verma", "Remove Babli Nishad"... */
+/** A control found by its accessibility label: "Remove Babli Nishad", "Step 4: Members sign the pledge"... */
 const tap = (app: App, label: string) =>
   act(() => app.tree.root.findAll(n => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function').pop()!.props.onPress({ nativeEvent: {} }));
 const count = (app: App, label: string) => app.tree.root.findAll(n => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function').length;
@@ -32,10 +32,10 @@ const pressHeaderClose = (app: App) =>
 const FOUR = ['Savitri Verma', 'Radha Maurya', 'Sarita Devi', 'Munni Bind'];
 const FOUR_TOTAL = 30000 + 20000 + 25000 + 30000;
 const MEMBERS = [
-  { name: 'Savitri Verma', appId: 'APP-1071', amount: 30000, role: 'Leader' as const },
-  { name: 'Radha Maurya', appId: 'APP-1078', amount: 20000, role: 'Secretary' as const },
-  { name: 'Sarita Devi', appId: 'APP-1079', amount: 25000, role: 'Member' as const },
-  { name: 'Munni Bind', appId: 'APP-1080', amount: 30000, role: 'Member' as const },
+  { name: 'Savitri Verma', appId: 'APP-1071', amount: 30000 },
+  { name: 'Radha Maurya', appId: 'APP-1078', amount: 20000 },
+  { name: 'Sarita Devi', appId: 'APP-1079', amount: 25000 },
+  { name: 'Munni Bind', appId: 'APP-1080', amount: 30000 },
 ];
 const made = (members = MEMBERS, plannedCenter?: string) => createGroup({ name: 'Laxmi JLG-5', plannedCenter, members });
 
@@ -117,7 +117,7 @@ describe('Create group · part 2, the members', () => {
   test('needs 4 members, says how many more, and explains every blocked row and every missing check', async () => {
     const app = await launch(R.CREATE_GROUP);
     await toMembers(app);
-    await stuck(app, 'Next: Roles');
+    await stuck(app, 'Next: Review');
     expect(app.see('Pick 4 more to reach 4')).toBe(true);
     expect(app.see('0 of 4 minimum · up to 10')).toBe(true);
 
@@ -140,8 +140,8 @@ describe('Create group · part 2, the members', () => {
     expect(app.see('2 picked · tap a name to remove')).toBe(true);
     await app.press('Sarita Devi');
     await app.press('Munni Bind');
-    await app.press('Next: Roles');
-    expect(app.see('Choose a Leader and a Secretary')).toBe(true);
+    await app.press('Next: Review');
+    expect(app.see('Check the group, then create it')).toBe(true);
     await app.unmount();
   });
 
@@ -207,25 +207,13 @@ describe('Create group · part 2, the members', () => {
   });
 });
 
-describe('Create group · part 3, roles and review', () => {
-  test('needs a Leader and a Secretary, nobody holds both, review shows the checks and the total', async () => {
+describe('Create group · part 3, review (28 Dec 2026: no Leader, no Secretary)', () => {
+  test('no role is asked; review shows the members, the checks and the total, and the group can be created', async () => {
     const app = await launch(R.CREATE_GROUP);
     await toMembers(app);
     await pickFour(app);
-    await app.press('Next: Roles');
-    await stuck(app, 'Create group');
-    expect(app.see('Choose a Leader to continue')).toBe(true);
-    expect(app.see('Speaks for the group')).toBe(true);
-    expect(app.see('Keeps the attendance')).toBe(true);
-
-    await tap(app, 'Leader: Savitri Verma');
-    expect(app.see('Choose a Secretary to continue')).toBe(true);
-    await tap(app, 'Secretary: Savitri Verma'); // moves her over: she can not hold both
-    expect(app.see('Choose a Leader to continue')).toBe(true);
-    await tap(app, 'Leader: Radha Maurya');
-    expect(app.see('Leader · ₹20,000')).toBe(true);
-    expect(app.see('Secretary · ₹30,000')).toBe(true);
-    expect(app.see('Member · ₹25,000')).toBe(true);
+    await app.press('Next: Review');
+    for (const gone of ['Leader', 'Secretary', 'Speaks for the group', 'Keeps the attendance']) expect(app.see(gone)).toBe(false);
 
     // review: the group is not in a center yet
     expect(app.see('Laxmi JLG-5')).toBe(true);
@@ -235,21 +223,22 @@ describe('Create group · part 3, roles and review', () => {
       expect(app.see(check)).toBe(true);
     }
     expect(app.see('Check the group, then create it')).toBe(true);
+    await app.press('Create group'); // nothing else to choose
+    app.expectRoute(R.GROUP);
     await app.unmount();
   });
 
-  test('a person removed in Members loses their role', async () => {
+  test('a person removed in Members is not in the review', async () => {
     const app = await launch(R.CREATE_GROUP);
     await toMembers(app);
     await pickFour(app);
-    await app.press('Next: Roles');
-    await tap(app, 'Leader: Savitri Verma');
-    await tap(app, 'Secretary: Radha Maurya');
+    await app.press('Next: Review');
     await app.press('Back');
     await app.press('Savitri'); // remove her from the strip
     await app.press('Babli Nishad');
-    await app.press('Next: Roles');
-    expect(app.see('Choose a Leader to continue')).toBe(true);
+    await app.press('Next: Review');
+    expect(app.see('Savitri Verma')).toBe(false);
+    expect(app.see('Babli Nishad')).toBe(true);
     await app.unmount();
   });
 });
@@ -260,16 +249,14 @@ describe('Create group · done', () => {
     await center.press('Create a group');
     await toMembers(center);
     await pickFour(center);
-    await center.press('Next: Roles');
-    await tap(center, 'Leader: Savitri Verma');
-    await tap(center, 'Secretary: Radha Maurya');
+    await center.press('Next: Review');
     await center.press('Create group');
 
     center.expectRoute(R.GROUP);
     expect(center.see('Group created · Laxmi JLG-5')).toBe(true); // the toast
     expect(center.see('Step 5 of 10 · Not in a center yet')).toBe(true);
     expect(center.see('Forming')).toBe(false); // 4 members: it is at the verification step
-    expect(center.see('Group setup · step 3 of 8')).toBe(true);
+    expect(center.see('Group setup · step 3 of 7')).toBe(true);
     expect(center.see('Verify every member')).toBe(true); // Munni has no house photo yet
     expect(getCreatedGroups()).toEqual([
       expect.objectContaining({
@@ -281,10 +268,10 @@ describe('Create group · done', () => {
         grt: 'none',
         status: 'Forming',
         members: [
-          expect.objectContaining({ name: 'Savitri Verma', role: 'Leader', amount: 30000 }),
-          expect.objectContaining({ name: 'Radha Maurya', role: 'Secretary' }),
-          expect.objectContaining({ name: 'Sarita Devi', role: 'Member' }),
-          expect.objectContaining({ name: 'Munni Bind', role: 'Member' }),
+          expect.objectContaining({ name: 'Savitri Verma', amount: 30000 }),
+          expect.objectContaining({ name: 'Radha Maurya' }),
+          expect.objectContaining({ name: 'Sarita Devi' }),
+          expect.objectContaining({ name: 'Munni Bind' }),
         ],
       }),
     ]);
@@ -293,7 +280,7 @@ describe('Create group · done', () => {
     center.expectRoute(R.CENTER_DETAIL); // not the finished CreateGroup
     // the group is not in the center: it waits for approval, with its setup step
     expect(center.see('Waiting for approval')).toBe(true);
-    expect(center.see('Step 3 of 8 · Verify members · 1 left')).toBe(true);
+    expect(center.see('Step 3 of 7 · Verify members · 1 left')).toBe(true);
     expect(center.see('Groups · 2 active · 3 waiting')).toBe(true);
     await center.press('Laxmi JLG-5');
     center.expectRoute(R.GROUP);
@@ -374,7 +361,7 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
     await gate.unmount();
 
     const app = await launch(R.GROUP, { group: id });
-    expect(app.see('Group setup · step 3 of 8')).toBe(true);
+    expect(app.see('Group setup · step 3 of 7')).toBe(true);
     expect(app.see('Not in a center yet')).toBe(true);
 
     // ③ verify
@@ -384,7 +371,7 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
     await app.press('Close');
 
     // ⑤ pledge: the whole group signs on the pledge screen
-    expect(app.see('Group setup · step 5 of 8')).toBe(true);
+    expect(app.see('Group setup · step 4 of 7')).toBe(true);
     await app.press('Collect pledge signatures (0 of 4)');
     app.expectRoute(R.GROUP_PLEDGE);
     for (const first of ['Savitri', 'Radha', 'Sarita', 'Munni']) {
@@ -399,7 +386,7 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
 
     // ⑥ three training sessions, each back to the group
     for (const no of [1, 2, 3]) {
-      expect(app.see('Group setup · step 6 of 8')).toBe(true);
+      expect(app.see('Group setup · step 5 of 7')).toBe(true);
       await app.press(`Start CGT ${no}`);
       app.expectRoute(R.CGT_SESSION);
       expect(app.see(`CGT ${no} of 3`)).toBe(true);
@@ -410,9 +397,9 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
     expect(getCreatedGroups()[0].cgtDone).toBe(3);
 
     // ⑦ send to the Branch Manager: the center step is locked until approval
-    expect(app.see('Group setup · step 7 of 8')).toBe(true);
+    expect(app.see('Group setup · step 6 of 7')).toBe(true);
     await stuck(app, 'Choose a center');
-    await app.press('Center', { exact: true }); // the locked step 8 says why
+    await app.press('Center', { exact: true }); // the locked step 7 says why
     expect(app.see('Locked · the Branch Manager must approve the group first')).toBe(true);
     await app.press('Request GRT');
     app.expectRoute(R.GRT_REQUEST);
@@ -437,7 +424,7 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
 
     // ⑧ assign to a center: full centers are greyed and say why
     expect(app.see('Approved by Rajesh Tiwari · 03 Nov')).toBe(true);
-    expect(app.see('Group setup · step 8 of 8')).toBe(true);
+    expect(app.see('Group setup · step 7 of 7')).toBe(true);
     await app.press('Assign to a center');
     expect(app.see('Full · 3 of 3 groups')).toBe(true); // Bhatpur
     expect(app.see('Within 1 km of the group')).toBe(true);
@@ -480,7 +467,7 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
 
     const group = await launch(R.GROUP, { group: id });
     expect(group.see('Ask for a new group test (GRT)')).toBe(true);
-    expect(group.see('Group setup · step 7 of 8')).toBe(true);
+    expect(group.see('Group setup · step 6 of 7')).toBe(true);
     await stuck(group, 'Choose a center'); // never without approval
     expect(getCreatedGroups()[0].approvedBy).toBeUndefined();
     await group.press('Request GRT'); // ask again
@@ -512,7 +499,7 @@ describe('Group setup · the full lifecycle of a group made on the phone', () =>
 });
 
 describe('Add and remove members of a group made on the phone', () => {
-  test('the sheet adds to the stored group; a plain member can be removed (with a confirm), Leader and Secretary stay', async () => {
+  test('the sheet adds to the stored group; any member can be removed (with a confirm): nobody holds a role', async () => {
     const id = made(MEMBERS.slice(0, 2));
     const app = await launch(R.GROUP, { group: id });
     expect(app.see('Add 2 more members')).toBe(true);
@@ -532,8 +519,8 @@ describe('Add and remove members of a group made on the phone', () => {
     expect(app.see('Verify members (3 left)')).toBe(true); // Munni, Phulmati and Babli miss checks
     expect(app.see('Step 5 of 10 · Not in a center yet')).toBe(true);
 
-    expect(count(app, 'Remove Savitri Verma')).toBe(0);
-    expect(count(app, 'Remove Radha Maurya')).toBe(0);
+    expect(count(app, 'Remove Savitri Verma')).toBe(1);
+    expect(count(app, 'Remove Radha Maurya')).toBe(1);
     await tap(app, 'Remove Babli Nishad');
     expect(app.see('Remove Babli Nishad?')).toBe(true); // custom confirm dialog
     await app.press('Remove', { exact: true });
@@ -555,14 +542,14 @@ describe('Add and remove members of a group made on the phone', () => {
   test('Center detail: a waiting group has an "Add members" quick action that opens the same sheet', async () => {
     made(MEMBERS.slice(0, 3), 'RMP-C04');
     const app = await launch(R.CENTER_DETAIL);
-    expect(app.see('Step 2 of 8 · Add members')).toBe(true);
+    expect(app.see('Step 2 of 7 · Add members')).toBe(true);
     await app.press('Add members');
     expect(app.see('3 of 10 max')).toBe(true);
     await app.press('Babli Nishad');
     await app.press('Add 1 member');
     expect(app.see('1 member added')).toBe(true);
     expect(getCreatedGroups()[0].members).toHaveLength(4);
-    expect(app.see('Step 3 of 8 · Verify members · 1 left')).toBe(true); // Babli has no Voter ID yet
+    expect(app.see('Step 3 of 7 · Verify members · 1 left')).toBe(true); // Babli has no Voter ID yet
     await app.unmount();
   });
 
@@ -575,20 +562,20 @@ describe('Add and remove members of a group made on the phone', () => {
   });
 });
 
-describe('Group setup · everywhere the 8 steps show', () => {
-  test('demo groups: Laxmi JLG-2 is at step 5, Durga JLG-3 at step 6; the row follows what the screen asks', async () => {
+describe('Group setup · everywhere the 7 steps show', () => {
+  test('demo groups: Laxmi JLG-2 is at step 4, Durga JLG-3 at step 5; the row follows what the screen asks', async () => {
     const laxmi = await launch(R.GROUP);
-    expect(laxmi.see('Group setup · step 5 of 8')).toBe(true);
+    expect(laxmi.see('Group setup · step 4 of 7')).toBe(true);
     expect(laxmi.see('All members verified (5 of 5)')).toBe(true);
     expect(laxmi.see('Choose a center')).toBe(true);
     await stuck(laxmi, 'Choose a center'); // not approved yet
-    await tap(laxmi, 'Step 5: Members sign the pledge');
+    await tap(laxmi, 'Step 4: Members sign the pledge');
     laxmi.expectRoute(R.GROUP_PLEDGE);
     await laxmi.unmount();
 
     const durga = await launch(R.GROUP, { group: 'durga' });
-    expect(durga.see('Group setup · step 6 of 8')).toBe(true);
-    await tap(durga, 'Step 6: Three training sessions (CGT 1–3)');
+    expect(durga.see('Group setup · step 5 of 7')).toBe(true);
+    await tap(durga, 'Step 5: Three training sessions (CGT 1–3)');
     durga.expectRoute(R.CGT_SESSION);
     await durga.unmount();
 
@@ -603,8 +590,8 @@ describe('Group setup · everywhere the 8 steps show', () => {
     expect(app.see('Groups · 2 active · 2 waiting')).toBe(true);
     expect(app.see('Target 4 groups')).toBe(true);
     expect(app.see('Waiting for approval')).toBe(true);
-    expect(app.see('Step 5 of 8 · Collect pledge signatures')).toBe(true);
-    expect(app.see('Step 6 of 8 · Training · CGT 3 of 3')).toBe(true);
+    expect(app.see('Step 4 of 7 · Collect pledge signatures')).toBe(true);
+    expect(app.see('Step 5 of 7 · Training · CGT 3 of 3')).toBe(true);
     expect(app.see('Laxmi JLG-1')).toBe(true);
     await app.press('Durga JLG-3');
     app.expectRoute(R.GROUP);
@@ -615,10 +602,10 @@ describe('Group setup · everywhere the 8 steps show', () => {
     await pending.unmount();
   });
 
-  test('Journey guide: "Set up a group · 8 steps", each step opens its screen', async () => {
+  test('Journey guide: "Set up a group · 7 steps", each step opens its screen', async () => {
     const app = await launch(R.JOURNEY_GUIDE);
-    expect(app.see('Set up a group · 8 steps')).toBe(true);
-    for (const t of ['Name the group', 'Add members', 'Verify every member', 'Choose Leader and Secretary', 'Members sign the pledge', 'Three training sessions', 'Send to the Branch Manager', 'Join a center']) {
+    expect(app.see('Set up a group · 7 steps')).toBe(true);
+    for (const t of ['Name the group', 'Add members', 'Verify every member', 'Members sign the pledge', 'Three training sessions', 'Send to the Branch Manager', 'Join a center']) {
       expect(app.see(t)).toBe(true);
     }
     await app.press('Members sign the pledge');

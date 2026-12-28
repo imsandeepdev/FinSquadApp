@@ -27,7 +27,6 @@ import { getStyles } from '../AgentView/styles';
 /** What each row's action opens; an action not listed here gets no button (INSURANCE is for Operations). */
 // `cta` shares the footer's one line with Refresh: keep it short enough for a small phone.
 const ACTIONS: Record<PaperAction, { row: string; cta: string; icon: IconName }> = {
-  CO_APPLICANT: { row: 'Verify', cta: 'Verify the co-applicant', icon: 'user' },
   BANK_ACCOUNT: { row: 'Add', cta: 'Add the bank account', icon: 'banknote' },
   AGREEMENT: { row: 'Open', cta: 'Loan agreement', icon: 'pen' },
   MANDATE: { row: 'Open', cta: 'Set up Autopay', icon: 'repeat' },
@@ -67,8 +66,6 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
 
   const open = (item: PaperItem) => {
     switch (item.action) {
-      case 'CO_APPLICANT':
-        return navigation.navigate(MFI_ROUTES.CO_APPLICANT, { customerId });
       case 'BANK_ACCOUNT':
         return setBankOpen(true);
       case 'AGREEMENT':
@@ -128,7 +125,7 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
   const columns = [
     { key: 'n' as const, title: '#', flex: 0.5 },
     { key: 'due' as const, title: 'Due date', align: 'right' as const },
-    { key: 'emi' as const, title: 'Instalment', align: 'right' as const },
+    { key: 'emi' as const, title: 'Installment', align: 'right' as const },
   ];
 
   return (
@@ -158,16 +155,16 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
       <View style={s.modeGroup}>
         <AppText variant="sm" bold tone="muted">Repayment mode</AppText>
         {papers.payoutStarted ? (
-          <AppText variant="sm" bold>{papers.repaymentModes.find(m => m.value === papers.repaymentMode)?.label ?? papers.repaymentMode}</AppText>
+          <AppText variant="sm" bold>{papers.repaymentModes.find(m => m.value === papers.repaymentMode)?.label ?? papers.repaymentMode ?? ''}</AppText>
         ) : (
           <SegmentedControl
             small
             options={papers.repaymentModes.map(m => ({ value: m.value, label: m.value === 'UPI' ? 'UPI' : m.value.charAt(0) + m.value.slice(1).toLowerCase() }))}
-            value={papers.repaymentMode}
+            value={papers.repaymentMode ?? ''}
             onChange={v => v !== papers.repaymentMode && dispatch(payoutRequests.setRepaymentMode(v as RepaymentModeCode, { onError: onApiError }))}
           />
         )}
-        {papers.payoutStarted ? null : <AppText variant="xs" tone="muted">{papers.repaymentModes.find(m => m.value === papers.repaymentMode)?.label}</AppText>}
+        {papers.payoutStarted ? null : <AppText variant="xs" tone="muted">{papers.repaymentModes.find(m => m.value === papers.repaymentMode)?.label ?? 'Choose how the customer repays'}</AppText>}
       </View>
 
       {bank ? (
@@ -201,13 +198,13 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
             { label: 'Loan amount', value: formatMoney(payout.loanAmount) },
             { label: 'Fees', value: `−${formatMoney(payout.fees)}` },
             { label: 'Customer receives', value: formatMoney(payout.netAmount), bold: true },
-            { label: 'Instalments', value: `${formatMoney(payout.instalment)} × ${payout.instalments}` },
+            { label: 'Installments', value: `${formatMoney(payout.instalment)} × ${payout.instalments}` },
           ]}
         />
       </SectionCard>
 
       {first.length ? (
-        <SectionCard title="Instalments" icon="calendar" titleStyle="bold" meta={paid ? undefined : 'dates are fixed at the payout'}>
+        <SectionCard title="Installments" icon="calendar" titleStyle="bold" meta={paid ? undefined : 'dates are fixed at the payout'}>
           <DataTable columns={columns} rows={first} />
           {all.length > first.length ? <AppButton size="sm" variant="ghost" title={`View all ${all.length}`} onPress={() => setScheduleOpen(true)} /> : null}
         </SectionCard>
@@ -215,7 +212,7 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
 
       <BankSheet visible={bankOpen} onClose={() => setBankOpen(false)} customerName={papers.customer.name} nameMatchNeeded={papers.nameMatchNeeded} />
       <DocUploadSheet visible={condition.open} onClose={() => setCondition(c => ({ ...c, open: false }))} docName={condition.name} cameraOnly onPicked={sendPhoto} />
-      <BottomSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} title="Instalments" maxHeight={0.95}>
+      <BottomSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} title="Installments" maxHeight={0.95}>
         <DataTable columns={columns} rows={all} />
       </BottomSheet>
     </ScreenLayout>

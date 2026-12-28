@@ -9,7 +9,7 @@ import { formatMoney, paise } from '../../../../utils/format';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
-import { denominationsBody } from '../../../../reduxSaga/Helper/collect/collectHelper';
+import { denominationsBody, noteCountOf } from '../../../../reduxSaga/Helper/collect/collectHelper';
 import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
 import FileGate from '../../Onboarding/FileGate';
 import { useCollectApi } from '../../useStageApi';
@@ -21,7 +21,8 @@ import { getStyles } from './styles';
 const REASON_MIN = 5;
 
 /**
- * Close the meeting (72): count the cash, which must equal the officer's own cash receipts of this center today (`cashToCount`), else
+ * Close the meeting (72). By `noteCount` (28 Dec 2026): HIDDEN shows "Cash with you" and sends no count, no reason is asked;
+ * OPTIONAL may count; REQUIRED must. Counting: count the cash, which must equal the officer's own cash receipts of this center today (`cashToCount`), else
  * say why. It cannot be undone; payments after it count as late. Back while it saves: the answer does not move the app.
  */
 const ApiCloseMeeting: React.FC<{ centerId: number }> = ({ centerId }) => {
@@ -52,7 +53,10 @@ const ApiCloseMeeting: React.FC<{ centerId: number }> = ({ centerId }) => {
 
   const toCount = meeting.cashToCount ?? 0;
   const counted = denominationTotal(counts);
-  const diff = (paise(counted) - paise(toCount)) / 100;
+  const noteCount = noteCountOf(meeting);
+  // Nothing counted when counting is off, or optional and left empty: the receipts are then the cash.
+  const countedAny = noteCount !== 'HIDDEN' && (noteCount === 'REQUIRED' || Object.keys(denominationsBody(counts)).length > 0);
+  const diff = countedAny ? (paise(counted) - paise(toCount)) / 100 : 0;
   const text = reason.trim();
   const closed = !!meeting.closing;
   const blocker = closed
@@ -64,7 +68,7 @@ const ApiCloseMeeting: React.FC<{ centerId: number }> = ({ centerId }) => {
   const close = () =>
     dispatch(
       collectRequests.closeMeeting(
-        { centerId, body: { denominations: denominationsBody(counts), ...(diff !== 0 ? { reason: text } : {}) } },
+        { centerId, body: { denominations: countedAny ? denominationsBody(counts) : {}, ...(diff !== 0 ? { reason: text } : {}) } },
         {
           onSuccess: res => {
             toast.show(res.repeated ? 'The meeting was already closed' : 'Meeting closed');
@@ -94,8 +98,8 @@ const ApiCloseMeeting: React.FC<{ centerId: number }> = ({ centerId }) => {
       }>
       <NextStepCard
         state={closed ? 'done' : 'now'}
-        title={closed ? 'This meeting is closed' : diff === 0 ? 'Cash matches · close the meeting' : 'Count the cash in hand'}
-        description={closed ? 'Deposit the cash next.' : `Count every note and coin. It must match your ${formatMoney(toCount)} of cash receipts here today.`}
+        title={closed ? 'This meeting is closed' : !countedAny ? 'Close the meeting' : diff === 0 ? 'Cash matches · close the meeting' : 'Count the cash in hand'}
+        description={closed ? 'Deposit the cash next.' : noteCount === 'HIDDEN' ? `Cash with you: ${formatMoney(toCount)} of cash receipts here today.` : `Count every note and coin. It must match your ${formatMoney(toCount)} of cash receipts here today.`}
       />
 
       <Card padded={false}>
@@ -125,13 +129,28 @@ const ApiCloseMeeting: React.FC<{ centerId: number }> = ({ centerId }) => {
 
       {closed ? null : (
         <>
+          {noteCount === 'REQUIRED' ? null : (
+            <Card style={s.tally}>
+              <View style={s.between}>
+                <View style={s.inline}>
+                  <AppIcon name="wallet" size={18} color={themeColor.textMuted} />
+                  <AppText variant="h2">Cash with you</AppText>
+                </View>
+                <AppText variant="h2" num>{formatMoney(toCount)}</AppText>
+              </View>
+              {noteCount === 'HIDDEN' && meeting.cashByOthers ? (
+                <AppText variant="xs" tone="muted" num>{`${formatMoney(meeting.cashByOthers)} taken by another officer is with them, not here.`}</AppText>
+              ) : null}
+            </Card>
+          )}
+          {noteCount === 'HIDDEN' ? null : (
           <Card style={s.tally}>
             <View style={s.between}>
               <View style={s.inline}>
                 <AppIcon name="wallet" size={18} color={themeColor.textMuted} />
-                <AppText variant="h2">Count the cash</AppText>
+                <AppText variant="h2">{noteCount === 'OPTIONAL' ? 'Count the cash (optional)' : 'Count the cash'}</AppText>
               </View>
-              <StatusChip label={diff === 0 ? 'Matches' : diff < 0 ? `${formatMoney(-diff)} short` : `${formatMoney(diff)} over`} tone={diff === 0 ? 'success' : 'danger'} icon={diff === 0 ? 'check' : 'alert'} size="sm" keepCase />
+              {!countedAny ? null : <StatusChip label={diff === 0 ? 'Matches' : diff < 0 ? `${formatMoney(-diff)} short` : `${formatMoney(diff)} over`} tone={diff === 0 ? 'success' : 'danger'} icon={diff === 0 ? 'check' : 'alert'} size="sm" keepCase />}
             </View>
             <DenominationGrid
               counts={counts}
@@ -150,6 +169,7 @@ const ApiCloseMeeting: React.FC<{ centerId: number }> = ({ centerId }) => {
               <AppText variant="xs" tone="muted" num>{`${formatMoney(meeting.cashByOthers)} taken by another officer is counted by them, not here.`}</AppText>
             ) : null}
           </Card>
+          )}
           {diff > 0 ? (
             // More cash than receipts: that money is on no loan. Counting saves no payment (72).
             <Callout

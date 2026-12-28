@@ -1,7 +1,8 @@
 import { CENTERS, PEOPLE } from '../../mock';
 
 export const CENTER = CENTERS[0];
-export const LEADER = PEOPLE.sunita;
+/** The first member ticked present signs for the center. */
+export const SIGNER = PEOPLE.sunita;
 
 export const LANGUAGES = [
   { label: 'English', value: 'en' },
@@ -26,4 +27,3 @@ export const PRESENT = [
   'Lata Awasthi', 'Kusum Upreti', 'Manju Pal', 'Anita Kushwaha', 'Lalti Devi', 'Usha Rawat',
 ];
 
-export const WITNESSES = ['Field officer · Simran Kaur', 'Group leader'];

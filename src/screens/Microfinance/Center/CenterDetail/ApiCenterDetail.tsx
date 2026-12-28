@@ -22,7 +22,6 @@ import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError, useOpenNext } from '../../Onboarding/useOnboarding';
 import { useCenterApi } from '../../useStageApi';
-import CallButton from '../../CallButton';
 import MapPreview from '../MapPreview';
 import { getStyles } from './styles';
 
@@ -59,7 +58,6 @@ const ApiCenterDetail = () => {
   const { dispatch, file, center: state, call } = useCenterApi();
   const groups = useAppSelector(st => st.group.byCenter[centerId] ?? NO_GROUPS);
   const myId = useAppSelector(st => st.auth.user?.id);
-  const contact = useAppSelector(st => st.master.lookups?.limits.contact);
   // 88: only this center's answer; a role without collections gets none, and the section is not drawn.
   const past = useAppSelector(st => (st.collect.history?.centerId === centerId ? st.collect.history.items : NO_GROUPS as MeetingHistory['items']));
   const [pastOpen, setPastOpen] = useState<MeetingHistory['items'][number] | null>(null);
@@ -207,11 +205,6 @@ const ApiCenterDetail = () => {
           />
         </Card>
       ) : null}
-      {center.leader ? (
-        <Card padded={false}>
-          <ListRow leading={<Avatar name={center.leader.name} size={36} />} title={center.leader.name} subtitle="Center leader" right={center.leader.mobile ? <CallButton phone={center.leader.mobile} hours={contact} /> : undefined} />
-        </Card>
-      ) : null}
       {center.farFromBranch ? <Callout tone="neutral" icon="info" description="More than 25 km from the branch." /> : null}
 
       <SectionCard
@@ -222,7 +215,7 @@ const ApiCenterDetail = () => {
         flush>
         {groups.length ? (
           groups.map((g, i) => {
-            // 24 `groups[].members`: who is in the group, the role, and whether a loan runs.
+            // 24 `groups[].members`: who is in the group and whether a loan runs.
             const members = center.groups?.find(x => x.id === g.id)?.members ?? [];
             return (
               <View key={g.id}>
@@ -238,7 +231,7 @@ const ApiCenterDetail = () => {
                   <View style={s.members}>
                     {members.map(m => (
                       <AppText key={m.customerId} variant="xs" tone="muted">
-                        <AppText variant="xs" bold>{m.name}</AppText>{` · ${[m.role, m.loanId === null ? 'no loan' : 'loan running'].filter(Boolean).join(' · ')}`}
+                        <AppText variant="xs" bold>{m.name}</AppText>{` · ${m.loanId === null ? 'no loan' : 'loan running'}`}
                       </AppText>
                     ))}
                   </View>
@@ -275,7 +268,6 @@ const ApiCenterDetail = () => {
                 divider={i > 0}
                 leading={<Avatar name={m.name} size={32} />}
                 title={m.name}
-                subtitle={m.role ?? undefined}
                 right={<StatusChip size="sm" label={m.present ? 'Came' : 'Absent'} tone={m.present ? 'success' : 'neutral'} />}
               />
             ))}

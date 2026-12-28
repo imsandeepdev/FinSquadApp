@@ -1,7 +1,7 @@
 import { IconName } from '../../../components';
 import { ToneName } from '../../../res/colors/theme.types';
 import { MFI_ROUTES } from '../../../utils/const';
-import { CenterInfo, OFFICER, PEOPLE } from '../mock';
+import { CenterInfo, OFFICER } from '../mock';
 import { DEMO_FACTS, SetupFacts } from '../Group/GroupSetupSteps/const';
 import type { CreatedGroup } from '../Group/groupStore';
 
@@ -13,7 +13,6 @@ export const RAMPUR = {
   place: 'Panchayat bhawan verandah',
   landmark: 'Opposite primary school',
   meetingLine: 'Monthly · 2nd Tuesday · 10:00 AM',
-  leader: PEOPLE.sunita,
   officer: OFFICER.name,
   distanceKm: 6.2,
   members: 20,

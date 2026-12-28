@@ -252,7 +252,7 @@ describe('flow: Loan journey guide', () => {
 
   test('shows the hero numbers (Home, 74), legend and all 10 stages', async () => {
     const app = await launch(R.JOURNEY_GUIDE);
-    expect(app.see('From first visit to last instalment')).toBe(true);
+    expect(app.see('From first visit to last installment')).toBe(true);
     expect(app.see('open items in 6 stages')).toBe(true); // the backend's sample: stages 1, 5, 6, 7, 8 and 10
     ['Field officer', 'Customer', 'Group', 'Credit team', 'Operations', 'Finance'].forEach(a => expect(app.see(a)).toBe(true));
     expect(app.see('Busiest: Customer onboarding · 13')).toBe(true);

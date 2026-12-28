@@ -12,7 +12,7 @@ import { existingCustomerId, pinProblem } from '../../../../reduxSaga/Helper/onb
 import { masterRequests } from '../../../../reduxSaga/Slice/master/masterSlice';
 import { onboardingActions, onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { useAppSelector } from '../../../../reduxSaga/Store';
-import { CreateCustomerBody } from '../../../../reduxSaga/TypeRequest/onboarding';
+import { CustomerFormBody } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { AGE_POLICY, GENDERS, MOBILE_RE, NAME_RE, PAN_RE, PIN_RE } from '../const';
 import FormField, { FieldNote, FormRow, formBody } from '../FormField';
 import { missingHint, useDirty } from '../hooks';
@@ -21,6 +21,7 @@ import MaskedInput from '../MaskedInput';
 import OnboardingSteps from '../OnboardingSteps';
 import { onboardingApi } from '../../../../reduxSaga/Request/onboarding';
 import SaveError from '../SaveError';
+import SchemeField, { schemeId } from '../SchemeField';
 import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
 import ByAadhaar from './ByAadhaar';
 import { ageOn } from './const';
@@ -50,9 +51,11 @@ const CustomerForm = () => {
   const [pan, setPan] = useState(source?.pan ?? '');
   const [pin, setPin] = useState(source?.pin ?? '');
   const [village, setVillage] = useState(source?.village ?? '');
+  const savedScheme = edit && file!.customer.scheme ? String(file!.customer.scheme.id) : '';
+  const [scheme, setScheme] = useState(savedScheme);
   const [tried, setTried] = useState(false);
   const values = { name, mobile, gender, dob, pan, pin, village };
-  const { fieldError: serverField, formError, clearErrors, dismiss, onError, blame } = useSaveErrors(values);
+  const { fieldError: serverField, formError, clearErrors, dismiss, onError, blame } = useSaveErrors({ ...values, scheme });
   // "Already your customer, with another mobile or PAN" does not say which one is hers already. Her file does: the mobile when it is
   // the same, else the PAN. Read straight from the API: through the store it would become the open customer of this form.
   const existing = existingCustomerId(formError);
@@ -72,7 +75,7 @@ const CustomerForm = () => {
     // The values are those of the refused save: typing clears the error, and with it `existing`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing]);
-  const dirty = useDirty(values);
+  const dirty = useDirty({ ...values, scheme });
   const { allowLeave } = useDiscardGuard(dirty);
   // The PAN is not kept on the phone.
   useFormDraft(edit ? null : 'newCustomer', { name, mobile, gender, dob, pin, village }, dirty, d => {
@@ -103,7 +106,8 @@ const CustomerForm = () => {
   const genders = lookups?.gender.length ? toDropdownOptions(lookups.gender) : GENDERS;
   const locks = source ? source.locked : undefined;
   // The PAN's level comes from the admin panel; until the lookups arrive it is optional.
-  const rules = fieldRules(lookups?.fields ?? { pan: 'optional' });
+  // A chosen scheme has its own form.
+  const rules = fieldRules(lookups?.schemes?.find(s => String(s.id) === scheme)?.fields ?? lookups?.fields ?? { pan: 'optional' });
 
   const age = ageOn(parseDate(dob), new Date());
   const ageOk = age !== null && age >= limits.min && age <= limits.max;
@@ -134,10 +138,11 @@ const CustomerForm = () => {
     if (edit) {
       // Only what changed; locked fields are never sent.
       const changed = Object.fromEntries(
-        (Object.keys(values) as (keyof CreateCustomerBody)[])
+        (Object.keys(values) as (keyof typeof values)[])
           .filter(k => values[k] !== (source![k] ?? ''))
           .map(k => [k, values[k]]),
-      ) as Partial<CreateCustomerBody>;
+      ) as Partial<CustomerFormBody>;
+      if (scheme && scheme !== savedScheme) changed.productId = schemeId(scheme);
       dispatch(onboardingRequests.updateCustomer(changed, {
         onSuccess: () => {
           allowLeave();
@@ -148,7 +153,7 @@ const CustomerForm = () => {
       }));
       return;
     }
-    dispatch(onboardingRequests.createCustomer({ ...values, name: name.trim(), village: village.trim(), pan: pan || undefined }, {
+    dispatch(onboardingRequests.createCustomer({ ...values, name: name.trim(), village: village.trim(), pan: (rules.shown('pan') && pan) || undefined, productId: schemeId(scheme) }, {
       onSuccess: res => {
         allowLeave();
         if (res.resumed) toast.show(`${res.customer.name} was already started · continuing her file`, { tone: 'info' });
@@ -236,6 +241,7 @@ const CustomerForm = () => {
             errorMessage={serverField('pan') || 'PAN has 5 letters, 4 digits and 1 letter, like ABCDE1234F'}
           />
         ) : null}
+        <SchemeField value={scheme} onChange={setScheme} error={serverField('productId')} decided={!!savedScheme} />
       </SectionCard>
 
       <SectionCard title="Village" icon="mapPin" bodyStyle={formBody}>

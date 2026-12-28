@@ -6,7 +6,7 @@ import { Callout,
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { cleanAmount, formatMoney, paise } from '../../../../utils/format';
 import { fromApiDate, isSessionError, toApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
-import { dayText, denominationsBody, nothingSaved, promiseWindow } from '../../../../reduxSaga/Helper/collect/collectHelper';
+import { dayText, denominationsBody, noteCountOf, nothingSaved, promiseWindow } from '../../../../reduxSaga/Helper/collect/collectHelper';
 import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { LoanAccount, LoanReceipt, PayModeCode, PayoffQuote } from '../../../../reduxSaga/TypeRequest/collect';
@@ -65,6 +65,10 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
   const cash = mode === 'CASH';
   const tooMuch = !payoff && paise(value) > paise(loan.most);
   const matches = paise(counted) === paise(value);
+  // Counting notes is a panel setting (28 Dec 2026): HIDDEN = only the amount; OPTIONAL = notes that were counted must still match.
+  const noteCount = noteCountOf(loan);
+  const counting = cash && noteCount !== 'HIDDEN';
+  const sendNotes = counting && (noteCount === 'REQUIRED' || counted > 0);
   // Less than what is due now: the rest stays due, and the customer says why and when it comes (22 Dec 2026).
   const staysDue = !payoff && value > 0 && paise(value) < paise(loan.dueNow) ? (paise(loan.dueNow) - paise(value)) / 100 : 0;
   const promised = Number(promiseAmount) || 0;
@@ -75,7 +79,7 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
     : staysDue && !reason ? 'Choose why the rest is not paid'
     : staysDue && !promiseDate ? 'Choose the day the customer pays the rest'
     : staysDue && paise(promised) > paise(staysDue) ? `At most ${formatMoney(staysDue)} can be promised`
-    : cash && !matches ? 'Count the notes to match the amount'
+    : sendNotes && !matches ? 'Count the notes to match the amount'
     : !cash && reference.length !== 12 ? 'Enter the 12-digit UPI reference'
     : undefined;
 
@@ -104,7 +108,7 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
     onClose(e.status ? e.message : undefined);
   };
   const callbacks = { onSuccess: (res: { receipt: LoanReceipt; repeated: boolean }) => onSaved(res.receipt, res.repeated), onError };
-  const money = { amount: value, mode, paidBy, ...(cash ? { denominations: denominationsBody(counts) } : { reference }) };
+  const money = { amount: value, mode, paidBy, ...(sendNotes ? { denominations: denominationsBody(counts) } : cash ? {} : { reference }) };
   const save = () =>
     payoff
       ? dispatch(collectRequests.payoff({ loanId: loan.loanId, form: money }, callbacks))
@@ -169,7 +173,7 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
       ) : null}
       <AppText variant="sm" tone="muted">
         {payoff ? '' : [loan.overdue ? `${formatMoney(loan.overdue)} overdue` : null, loan.dueToday ? `${formatMoney(loan.dueToday)} due today` : null].filter(Boolean).join(' + ') ||
-          (loan.next ? `Next instalment ${formatMoney(loan.next.amount)}` : '')}
+          (loan.next ? `Next installment ${formatMoney(loan.next.amount)}` : '')}
       </AppText>
       <AppTextInput
         title="Amount received"
@@ -181,7 +185,7 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
         onChangeText={t => edit('amount', () => setAmount(cleanAmount(t)))}
         locked={!!payoff}
         isError={tooMuch || !!errors.amount}
-        errorMessage={errors.amount || `At most ${formatMoney(loan.most)} now: what is due and the next instalment`}
+        errorMessage={errors.amount || `At most ${formatMoney(loan.most)} now: what is due and the next installment`}
       />
       {staysDue ? (
         <View style={s.block}>
@@ -216,9 +220,9 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
         <AppText variant="sm" style={s.label}>Payment mode</AppText>
         <SegmentedControl options={loan.modes} value={mode} onChange={v => edit('mode', () => setMode(v as PayModeCode))} />
       </View>
-      {cash ? (
+      {counting ? (
         <View style={s.block}>
-          <AppText variant="sm" style={s.label}>Count the notes</AppText>
+          <AppText variant="sm" style={s.label}>{noteCount === 'OPTIONAL' ? 'Count the notes (optional)' : 'Count the notes'}</AppText>
           <DenominationGrid counts={counts} onChange={c => edit('denominations', () => setCounts(c))} notes={loan.notes} />
           <View style={s.hint}>
             <AppIcon name={matches && value > 0 ? 'checkCircle' : 'info'} size={16} color={matches && value > 0 ? themeColor.tone.success.fg : themeColor.textMuted} />
@@ -227,7 +231,7 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
             </AppText>
           </View>
         </View>
-      ) : (
+      ) : cash ? null : (
         <AppTextInput
           title="UPI reference no. (UTR)"
           required

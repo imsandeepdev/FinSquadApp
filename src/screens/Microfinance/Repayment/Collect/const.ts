@@ -9,8 +9,8 @@ export const VIEWS: { label: string; value: CollectView }[] = [
 ];
 
 export const EMPTY: Record<CollectView, { title: string; description: string }> = {
-  today: { title: 'Nothing to collect today', description: 'See Upcoming for the next instalments.' },
-  overdue: { title: 'Nobody is overdue', description: 'Every instalment so far is paid.' },
+  today: { title: 'Nothing to collect today', description: 'See Upcoming for the next installments.' },
+  overdue: { title: 'Nobody is overdue', description: 'Every installment so far is paid.' },
   upcoming: { title: 'Nothing upcoming', description: 'Loans come here after their payout.' },
   all: { title: 'No running loans', description: 'Loans come here after their payout.' },
 };

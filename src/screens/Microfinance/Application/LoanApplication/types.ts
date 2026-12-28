@@ -13,8 +13,6 @@ export interface CoApplicantValues {
   sharesBorrowerMobile: boolean;
   /** A code of lookups.occupation. */
   occupation: string;
-  /** Only the last 4 digits of the Aadhaar number: the whole number is never typed here. */
-  aadhaarLast4: string;
 }
 
 export interface NomineeValues {
@@ -23,13 +21,13 @@ export interface NomineeValues {
   /** DD/MM/YYYY. */
   dob: string;
   mobile: string;
+  /** Only the last 4 digits of the Aadhaar number: the whole number is never typed here. */
   aadhaarLast4: string;
 }
 
 /** Digits only for the amounts; formatted on display. Keys as the API names them, so levels and server errors match. */
 export interface UtilisationValues {
   assetOrActivity: string;
-  quotationAmount: string;
   ownContribution: string;
   supplierName: string;
   expectedExtraIncome: string;

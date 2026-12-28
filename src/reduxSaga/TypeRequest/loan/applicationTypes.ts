@@ -25,7 +25,7 @@ export interface Scheme {
   /** What can be chosen, each with its price (25 Dec 2026). DOUBLE only when the panel has a fee for both. */
   insuranceCovers?: { cover: Exclude<InsuranceCover, 'NONE'>; percent: number | null; amount: number | null }[];
   /** The two sides of each Aadhaar card, first 8 digits covered (upload with 15); empty when the field is hidden. */
-  peopleDocuments?: { coApplicant?: CustomerDocument[]; nominee?: CustomerDocument[] };
+  peopleDocuments?: { nominee?: CustomerDocument[] };
   /** YYYY-MM-DD: not offered before this day. */
   startsOn: string | null;
   /** Only when another rule lowers the amount (OTP e-KYC: at most ₹60,000 in 12 months): shown under the amount. */
@@ -48,8 +48,6 @@ export interface CoApplicantBody {
   sharesBorrowerMobile?: boolean;
   /** A code of lookups.occupation. */
   occupation?: string;
-  /** Only the last 4 digits, never the whole number. */
-  aadhaarLast4?: string;
 }
 
 export interface NomineeBody {
@@ -59,14 +57,13 @@ export interface NomineeBody {
   relation?: string;
   dob?: string;
   mobile?: string;
-  /** Of a nominee who is not the co-applicant. */
+  /** Of a nominee who is not the co-applicant. Only the last 4 digits, never the whole number. */
   aadhaarLast4?: string;
 }
 
 /** Only the fields the scheme shows (`utilisation.*` levels). */
 export interface UtilisationBody {
   assetOrActivity?: string;
-  quotationAmount?: number;
   ownContribution?: number;
   supplierName?: string;
   expectedExtraIncome?: number;
@@ -99,7 +96,6 @@ export interface SavedCoApplicant {
   mobile: string | null;
   sharesBorrowerMobile?: boolean;
   occupation?: string | null;
-  aadhaarLast4?: string | null;
 }
 
 export interface SavedNominee {
@@ -169,7 +165,7 @@ export interface LoanQuote {
   schedule: ScheduleRow[];
 }
 
-/** 20: UTILISATION_GAP is a warning, not an error. */
+/** 20: CO_APPLICANT_DIFFERS is a warning, not an error. */
 export interface ApplicationFlag {
   code: string;
   message: string;
@@ -188,6 +184,8 @@ export interface ApplicationView {
   relations: string[];
   /** The co-applicant named in the household income: an empty form is filled with it. */
   incomeCoApplicant?: { name: string; relation: string; occupation?: string | null } | null;
+  /** The scheme the customer came for (5 `productId`): chosen first in an empty form. */
+  preferredProductId?: number | null;
   form: SavedApplication | null;
   /** Repeat loan, nothing saved yet: the last loan's form to fill in (amount, insurance and utilisation empty). Null after the first save. */
   previous?: (Omit<SavedApplication, 'amount'> & { amount: number | null }) | null;

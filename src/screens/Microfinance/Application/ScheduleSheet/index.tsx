@@ -120,7 +120,7 @@ const ScheduleSheet: React.FC<Props> = ({
       maxHeight={0.95}
       footer={<AppButton variant="secondary" title="Close" onPress={onClose} />}>
       <View style={styles.chips}>
-        <StatusChip label={schedule ? `${rows.length} instalments` : SCHEDULE_LABEL[frequency]} icon="calendar" keepCase />
+        <StatusChip label={schedule ? `${rows.length} installments` : SCHEDULE_LABEL[frequency]} icon="calendar" keepCase />
         <StatusChip label={`Total ${formatINR(total)}`} icon="banknote" keepCase />
       </View>
       <DataTable
@@ -129,7 +129,7 @@ const ScheduleSheet: React.FC<Props> = ({
         rowTone={r => (r.movedTo ? 'warning' : undefined)}
       />
       {note ? <InfoNote icon="calendar" tone="warning">{note}</InfoNote> : null}
-      <InfoNote icon="info">Amounts rounded to the rupee · the last instalment absorbs the rounding</InfoNote>
+      <InfoNote icon="info">Amounts rounded to the rupee · the last installment absorbs the rounding</InfoNote>
     </BottomSheet>
   );
 };

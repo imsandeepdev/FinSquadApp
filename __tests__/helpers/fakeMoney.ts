@@ -63,6 +63,7 @@ export const resetMoney = () => {
 };
 export const money = () => state;
 
+const notesNeeded = () => ((state.loan as any).noteCount ?? 'REQUIRED') === 'REQUIRED';
 const item = (key: string) => state.papers.items.find((i: any) => i.key === key);
 const papersOut = (id: number) => {
   const p = state.papers;
@@ -84,7 +85,8 @@ const pay = (body: any): Reply => {
   if (before) return before.amount === body.amount ? [200, { receipt: before, repeated: true, loan: copy(loan) }] : err(409, 'CLIENT_REF_USED', 'this clientRef was used for another payment');
   if (loan.autopay?.status === 'SENT') return err(409, 'AUTOPAY_IN_PROGRESS', `an Autopay of ₹${loan.autopay.amount} is at the bank; wait for its result`);
   if (body.amount < loan.dueNow && !body.promise) return err(400, 'PROMISE_REQUIRED', `₹${loan.dueNow - body.amount} stays due: ask why, and which day the customer pays it`);
-  if (body.mode === 'CASH' && total(body.denominations ?? {}) !== body.amount) {
+  // 28 Dec 2026: notes are checked by the loan's noteCount (missing = REQUIRED); when sent they must always add up.
+  if (body.mode === 'CASH' && (notesNeeded() || body.denominations) && total(body.denominations ?? {}) !== body.amount) {
     const text = `The notes make ₹${total(body.denominations ?? {})}, not ₹${body.amount}`;
     return err(400, 'VALIDATION', text, { fields: { denominations: text } });
   }
@@ -125,7 +127,7 @@ const payoff = (body: any): Reply => {
     const text = `The loan closes with exactly ₹${q.total} today`;
     return err(409, 'PAYOFF_AMOUNT_CHANGED', text, { fields: { amount: text }, quote: copy(q) });
   }
-  if (body.mode === 'CASH' && total(body.denominations ?? {}) !== body.amount) return err(400, 'VALIDATION', 'The notes do not make the amount', { fields: { denominations: 'The notes do not make the amount' } });
+  if (body.mode === 'CASH' && (notesNeeded() || body.denominations) && total(body.denominations ?? {}) !== body.amount) return err(400, 'VALIDATION', 'The notes do not make the amount', { fields: { denominations: 'The notes do not make the amount' } });
   const receipt = {
     id: 261, receiptNo: 'RCT-00000261', amount: body.amount, mode: body.mode, reference: body.reference ?? null, paidBy: body.paidBy, principal: q.principal, interest: q.interest,
     collectedAt: '2026-12-20T08:32:46.257Z', collectedBy: { id: 19, name: 'Pinky Sharma' }, status: 'Posted', reversedAt: null, reversalReason: null,
@@ -199,8 +201,10 @@ const deposit = (form: Record<string, any>): Reply => {
   const { cash } = state;
   const saved = state.deposits.get(form.clientRef);
   if (saved) return [200, { deposit: saved, repeated: true, cash: copy(cash) }];
-  const denominations = JSON.parse(form.denominations);
-  const amount = total(denominations);
+  // 28 Dec 2026: `amount` when notes are not counted (noteCount HIDDEN or OPTIONAL), else the sum of the notes.
+  const denominations = form.denominations ? JSON.parse(form.denominations) : {};
+  const amount = form.denominations ? total(denominations) : Number(form.amount);
+  if (!(amount > 0)) return err(400, 'VALIDATION', 'Enter the amount', { fields: { amount: 'Enter the amount' } });
   if (form.to === 'BANK' && !form.file) return err(400, 'VALIDATION', 'Add the photo of the slip', { fields: { file: 'Add the photo of the slip' } });
   if (amount > cash.cashInHand) return err(409, 'DEPOSIT_ABOVE_CASH', `You counted ₹${amount}`, { fields: { denominations: `You counted ₹${amount}` } });
   if (amount < cash.cashInHand && !form.reason) return err(409, 'REASON_REQUIRED', 'Say why', { fields: { reason: 'Say why' } });
@@ -270,8 +274,10 @@ export const handleMoney = (method: string, path: string, query: URLSearchParams
     const d = state.declaration;
     d.center.id = Number(m[1]);
     if (method === 'GET') return [200, copy(d)];
-    if (!body.membersPresent.includes(d.leader.customerId)) return err(400, 'VALIDATION', 'The center leader must be present', { fields: { membersPresent: 'The center leader must be present' } });
-    Object.assign(d, { needed: false, last: { signedAt: '2026-12-20T13:16:59.246Z', signedBy: d.leader.name, membersPresent: body.membersPresent.length, memberCount: d.members.length } });
+    // 28 Dec 2026: no leader; of the members ticked present, the first one in the list signs.
+    const signer = d.members.find((x: any) => body.membersPresent.includes(x.customerId));
+    if (!signer) return err(400, 'VALIDATION', 'Tick who is present', { fields: { membersPresent: 'Tick who is present' } });
+    Object.assign(d, { needed: false, last: { signedAt: '2026-12-20T13:16:59.246Z', signedBy: signer.name, membersPresent: body.membersPresent.length, memberCount: d.members.length } });
     Object.assign(item('center_declaration'), { status: 'done', action: null });
     return [200, copy(d)];
   }

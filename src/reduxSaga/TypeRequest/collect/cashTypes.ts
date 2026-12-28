@@ -1,6 +1,6 @@
 /** Collection · cash in hand and deposits (64 to 66). */
 import type { UploadFile } from '../common/apiTypes';
-import { Denominations } from './collectionTypes';
+import { Denominations, NoteCount } from './collectionTypes';
 
 export type DepositTo = 'CASHIER' | 'BANK';
 
@@ -39,6 +39,7 @@ export interface Cash {
   cashiers: { id: number; name: string; role?: string }[];
   depositTo: { value: DepositTo; label: string }[];
   notes: number[];
+  noteCount?: NoteCount;
   /** The last 30. */
   deposits: Deposit[];
   /** What this officer collected (cash and UPI) that waits for the collection officer, then the branch manager. */
@@ -48,7 +49,10 @@ export interface Cash {
 /** 65, as it is kept on the phone: the slip's photo is not kept (a saved deposit comes back without it). */
 export interface DepositBody {
   clientRef: string;
-  denominations: Denominations;
+  /** noteCount HIDDEN or OPTIONAL: what is deposited. REQUIRED: left out, the server adds up the notes. */
+  amount?: number;
+  /** noteCount REQUIRED; OPTIONAL only when counted. */
+  denominations?: Denominations;
   to: DepositTo;
   receivedBy?: number;
   reference?: string;

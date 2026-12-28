@@ -337,6 +337,8 @@ interface State {
   nextGroupId: number;
   /** Panel settings: field levels, more onboarding documents, the schemes. */
   fields: Record<string, 'required' | 'optional' | 'hidden'>;
+  /** `schemes` of the lookups (3): not empty = the scheme is asked on the first step (28 Dec 2026). */
+  lookupSchemes: { id: number; name: string; fields?: Record<string, string> }[];
   extraDocs: ReturnType<typeof doc>[];
   schemes: any[];
   /** Pairs of customers who cannot be in one group (same household). */
@@ -350,7 +352,7 @@ export const reset = () => {
   state = {
     customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, phone: 'approved', registerTokens: new Set(), faceMismatchNext: false, newAadhaar: null, failNext: new Map(), loseNext: new Set(), saved: new Map(),
     centers: new Map(), groups: new Map(), nextCenterId: 1, nextGroupId: 1,
-    fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)), clashes: [],
+    fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)), clashes: [], lookupSchemes: [],
   };
   calls.length = 0;
 };
@@ -562,7 +564,7 @@ const groupOut = (g: any) => {
   const members = g.memberIds.map((id: number) => {
     const r = state.customers.get(id)!;
     return {
-      customerId: id, name: r.name, role: g.leaderId === id ? 'Leader' : g.secretaryId === id ? 'Secretary' : 'Member',
+      customerId: id, name: r.name,
       amount: r.loan?.form.amount ?? 0, frequency: r.loan?.form.frequency ?? 'WEEKLY', pledgeSigned: g.pledges[id] ?? null, distanceM: 120,
       application: r.application ?? null,
       verify: [
@@ -571,9 +573,11 @@ const groupOut = (g: any) => {
       ],
     };
   });
-  const sized = members.length >= 4 && members.length <= 10 && !!g.leaderId && !!g.secretaryId;
+  const sized = members.length >= 4 && members.length <= 10; // 28 Dec 2026: no leader, no secretary
   const signed = Object.keys(g.pledges).length;
-  const checks = CHECK_KEYS.map(key => ({
+  // 28 Dec 2026: a pledge switched off on the panel is no check and no step.
+  const pledgeMode = g.pledgeMode ?? 'REQUIRED';
+  const checks = CHECK_KEYS.filter(key => key !== 'pledge' || pledgeMode !== 'HIDDEN').map(key => ({
     key, label: key,
     status: key === 'relatives' ? (g.noRelativesAttested ? 'passed' : 'pending') : key === 'size_roles' ? (sized ? 'passed' : 'pending') : key === 'pledge' ? (signed && signed === members.length ? 'passed' : 'pending') : 'passed',
     detail: '',
@@ -583,13 +587,13 @@ const groupOut = (g: any) => {
     : g.status === 'GRT requested' ? 'wait_grt'
     : members.length < 4 ? 'add_members'
     : checks.some(c => c.status !== 'passed' && c.key !== 'pledge') ? 'fix_checks'
-    : signed < members.length ? 'pledge'
+    : signed < members.length && pledgeMode === 'REQUIRED' ? 'pledge'
     : g.cgtDone < 3 && (g.cgtMode ?? 'REQUIRED') === 'REQUIRED' ? 'cgt'
     : 'request_grt';
   return {
     id: g.id, code: g.code, name: g.name, status: g.status, statusText: g.status, center: { id: g.centerId, name: state.centers.get(g.centerId)?.name, officer: state.centers.get(g.centerId)?.officer ?? null },
     size: { min: 4, max: 10, members: members.length }, members, checks, noRelativesAttested: g.noRelativesAttested,
-    pledge: { version: 'pledge-v1', text: { en: 'We stand together for each other’s loans.', hi: 'हम एक दूसरे के ऋण के लिए साथ खड़े हैं।' }, signed, total: members.length },
+    pledge: { version: 'pledge-v1', text: { en: 'We stand together for each other’s loans.', hi: 'हम एक दूसरे के ऋण के लिए साथ खड़े हैं।' }, signed, total: members.length, ...(g.pledgeMode ? { mode: g.pledgeMode } : {}) },
     cgt: { ...(g.cgtMode ? { mode: g.cgtMode } : {}), sessions: g.sessions, done: g.cgtDone, next: g.cgtDone < 3 ? g.cgtDone + 1 : null, topics: [{ code: 'JLG', label: 'Joint liability' }, { code: 'RATES', label: 'Interest and fees' }], minMinutes: 45, grtDueBy: g.cgtDone >= 3 ? '2026-12-28' : null },
     grt: g.status === 'GRT requested' || g.status === 'Active' ? { attempt: 1, status: g.status === 'Active' ? 'Passed' : 'Requested', proposedFor: g.grtFor } : null,
     nextAction: { key: nextKey, text: nextKey.replace('_', ' '), ...(nextKey === 'wait_grt' ? { waitingOn: 'branch_manager' } : {}) },
@@ -598,7 +602,7 @@ const groupOut = (g: any) => {
 
 /** A group in a center with these members (stage 'grouped' seeds an Active one). */
 export const seedGroup = (centerId: number, memberIds: number[] = [], over: Partial<any> = {}) => {
-  const g: any = { id: state.nextGroupId++, centerId, code: null, name: 'Durga Mahila', status: 'Forming', memberIds: [...memberIds], leaderId: null, secretaryId: null, noRelativesAttested: false, pledges: {} as Record<number, any>, cgtDone: 0, sessions: [] as any[], grtFor: null, ...over };
+  const g: any = { id: state.nextGroupId++, centerId, code: null, name: 'Durga Mahila', status: 'Forming', memberIds: [...memberIds], noRelativesAttested: false, pledges: {} as Record<number, any>, cgtDone: 0, sessions: [] as any[], grtFor: null, ...over };
   state.groups.set(g.id, g);
   memberIds.forEach(id => {
     const r = state.customers.get(id);
@@ -836,7 +840,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
   }
 
   // -------- master data (3, 4, 6) --------
-  if (route === 'GET /mobile/lookups') return [200, { ...LOOKUPS, fields: { ...state.fields } }];
+  if (route === 'GET /mobile/lookups') return [200, { ...LOOKUPS, fields: { ...state.fields }, schemes: state.lookupSchemes }];
   let m = /^GET \/mobile\/pincodes\/(\d+)$/.exec(route);
   if (m) {
     const p = PINS[m[1]];

@@ -51,6 +51,8 @@ export type KnownErrorCode =
   | 'CGT_TOO_SHORT' | 'CGT_LOCATION_MISMATCH' | 'CGT_ORDER' | 'CGT_SAME_DAY' | 'CGT_COMPLETE' | 'CGT_SWITCHED_OFF'
   | 'GRT_ATTEMPTS_EXHAUSTED' | 'GRT_RETRY_TOO_SOON' | 'GRT_WINDOW_EXPIRED' | 'SUBMIT_BLOCKED'
   // Passwords, duplicate persons, locations (checked more strictly since 20 Dec 2026)
+  // 27 Dec 2026: a new customer by Aadhaar (89, 90, 5), one meeting at a time (23, 25), one instalment ahead (61)
+  | 'AADHAAR_NO_DETAILS' | 'MOBILE_IN_USE' | 'MEETING_TIME_TAKEN' | 'PAYMENT_WAITING'
   | 'WEAK_PASSWORD' | 'WRONG_PASSWORD' | 'DUPLICATE_AADHAAR' | 'READ_ALOUD_REQUIRED' | 'TEST_LOCATION' | 'SAME_HOUSEHOLD' | 'CLOSE_RELATIVE'
   // Payout papers and co-applicant (40 to 58)
   | 'NO_CO_APPLICANT' | 'PAYOUT_STARTED' | 'LOAN_RUNNING' | 'NOT_SANCTIONED' | 'NOT_OWN_ACCOUNT' | 'ACCOUNT_INVALID' | 'BANK_VERIFY_LIMIT'

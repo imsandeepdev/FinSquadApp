@@ -3,6 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ActionBar, ActionBarAction, AppTextInput, Callout, ScreenLayout, SectionCard } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useDiscardGuard } from '../../../../utils/hooks/useDiscardGuard';
+import { maskAadhaar } from '../../../../utils/format';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { missingDocuments } from '../../../../reduxSaga/Helper/common/documentHelper';
 import { fieldRules } from '../../../../reduxSaga/Helper/common/fieldHelper';
@@ -104,6 +105,7 @@ const OtherKycScreen = () => {
         />
       }>
       <SectionCard title="KYC IDs" icon="idcard" bodyStyle={formBody}>
+        {file.aadhaar?.aadhaarLast4 ? <AppTextInput title="Aadhaar · verified" locked verified value={maskAadhaar(file.aadhaar.aadhaarLast4)} /> : null}
         <FormRow>
           <MaskedInput
             title="Voter ID (EPIC)"

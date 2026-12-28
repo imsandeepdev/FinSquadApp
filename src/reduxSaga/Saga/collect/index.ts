@@ -5,9 +5,9 @@ import { collectActions, CollectApiKey, collectRequests } from '../../Slice/coll
 import { ApiError } from '../../TypeRequest/common/apiTypes';
 import { LoanAccount } from '../../TypeRequest/collect';
 import { checkPayment, currentLoan, dropPayment, fetchCollections, fetchLoan, pay } from './paymentSaga';
-import { checkDeposit, deposit, dropDeposit, fetchCash } from './cashSaga';
+import { checkDeposit, deposit, dropDeposit, fetchCash, fetchReceipts } from './cashSaga';
 import { fetchPayoff, payoff } from './payoffSaga';
-import { closeMeeting, currentMeeting, fetchMeeting, fetchMeetings, markAttendance } from './meetingSaga';
+import { closeMeeting, currentMeeting, fetchMeeting, fetchMeetingHistory, fetchMeetings, markAttendance } from './meetingSaga';
 import { checkFollowup, fetchRepeat, followup, startRepeat } from './followupSaga';
 import { Meeting } from '../../TypeRequest/collect';
 export * from './common';
@@ -49,6 +49,8 @@ export default function* collectSaga() {
   yield takeLatest(collectRequests.fetchMeetings.type, fetchMeetings);
   yield takeLatest(collectRequests.fetchMeeting.type, fetchMeeting);
   yield takeLatest(collectRequests.fetchRepeat.type, fetchRepeat);
+  yield takeLatest(collectRequests.fetchReceipts.type, fetchReceipts);
+  yield takeLatest(collectRequests.fetchMeetingHistory.type, fetchMeetingHistory);
   // Saves: a double tap while one runs is ignored.
   yield takeLeading(collectRequests.pay.type, pay);
   yield takeLeading(collectRequests.checkPayment.type, checkPayment);

@@ -29,7 +29,7 @@ interface ThemeProviderProps {
 
 export const ThemeProvider = ({ children }: ThemeProviderProps) => {
   // Light is the default; the system appearance is intentionally ignored.
-  // Users switch with toggleTheme() (e.g. Profile & settings > Dark mode).
+  // Users switch with toggleTheme() (e.g. Settings > Dark mode).
   const [theme, setTheme] = useState<AppThemeTypes>(LightTheme);
 
   // Nothing is drawn until the saved mode is read (a few ms): a dark-mode phone never flashes light.

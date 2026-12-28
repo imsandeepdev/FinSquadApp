@@ -2,7 +2,8 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppIcon, AppText } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { ONBOARDING_STEPS } from '../const';
+import { useAppSelector } from '../../../../reduxSaga/Store';
+import { ONBOARDING_STEPS as BUILT_IN } from '../const';
 import { getStyles } from './styles';
 
 interface Props {
@@ -10,14 +11,19 @@ interface Props {
   current: number;
   /** The current step failed (credit check not eligible). */
   failed?: boolean;
+  /** New customer by Aadhaar, before there is a file: the first step is the Aadhaar, the third only the photo. */
+  aadhaarFirst?: boolean;
 }
 
-const last = ONBOARDING_STEPS.length - 1;
+const last = BUILT_IN.length - 1;
 
 /** The 6-step numbered stepper under the header of every stage-1 screen: graphite = done, crimson = now. */
-const OnboardingSteps: React.FC<Props> = ({ current, failed }) => {
+const OnboardingSteps: React.FC<Props> = ({ current, failed, aadhaarFirst }) => {
   const { theme: { themeColor: c } } = useTheme();
   const s = getStyles(c);
+  // The first five names are the server's (a customer added by Aadhaar has "Aadhaar" and "Photo"); the built-in ones until a file is open.
+  const steps = useAppSelector(st => st.onboarding.file?.steps);
+  const ONBOARDING_STEPS = BUILT_IN.map((label, i) => (i < last && steps?.[i]?.label) || (aadhaarFirst && i === 0 ? 'Aadhaar' : aadhaarFirst && i === 2 ? 'Photo' : label));
   const shown = Math.min(current, last);
   return (
     <View

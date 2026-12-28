@@ -20,6 +20,7 @@ import { STEP, TOTAL_STAGES } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useCollectApi } from '../../useStageApi';
 import { useOpenFile } from '../../useOpenFile';
+import { dayText } from '../../../../reduxSaga/Helper/collect/collectHelper';
 import PaymentSheet from '../PaymentSheet';
 import { PROMISE_TONE, promiseLabel } from '../chips';
 import PendingSave from '../PendingSave';
@@ -85,7 +86,7 @@ const nearby = (rows: LoanInstalment[]) => {
  * One running loan (60): what is due, collecting it (61, with a promise when less), paying it off (67, 68), the Autopay result, receipts (62)
  * and the statement (63). All figures are the server's.
  */
-const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({ loanId, followUp }) => {
+const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?: { loanId: number; name: string }[] }> = ({ loanId, followUp, queue }) => {
   const { theme: { themeColor } } = useTheme();
   const s = getStyles(themeColor);
   const toast = useToast();
@@ -100,6 +101,8 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
   const [collecting, setCollecting] = useState(false);
   const [allOpen, setAllOpen] = useState(false);
   const [receipt, setReceipt] = useState<LoanReceipt | null>(null);
+  /** The receipt on screen is of the payment just taken: only then it offers the next member of the meeting. */
+  const [justPaid, setJustPaid] = useState(false);
   /** The receipt on screen closed the loan (68). */
   const [paidOff, setPaidOff] = useState(false);
   const [payingOff, setPayingOff] = useState(false);
@@ -124,10 +127,13 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
     navigation.setParams({ followUp: undefined });
   }, [ready, followUp, navigation]);
 
+  const next = justPaid ? queue?.[0] : undefined;
+
   const onSaved = (r: LoanReceipt, repeated: boolean, closedIt: boolean) => {
     setCollecting(false);
     setPayingOff(false);
     setReceipt(r);
+    setJustPaid(true);
     setPaidOff(closedIt && r.status !== 'Reversed');
     // The office may have taken it back before this answer came.
     if (r.status === 'Reversed') toast.show('This payment was reversed', { tone: 'warning' });
@@ -177,15 +183,22 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
     );
   }
 
-  // Nothing more may be taken and nothing blocks it: the next instalment is already paid.
-  const paidAhead = !loan.blocked && loan.most <= 0;
-  // Nothing is due and the last payment still waits for the branch: no Collect button, or the officer takes the same money twice.
-  const justReceived = loan.dueNow <= 0 && (loan.pendingAmount ?? 0) > 0;
-  const canCollect = loan.canCollect && loan.most > 0 && !pending && !justReceived;
+  // Collect follows the server alone (60 `canCollect`): the app decides nothing by date or amount.
+  const canCollect = loan.canCollect && !pending;
+  const waits = (loan.waitsForBranch ?? 0) > 0;
+  // Nothing more may be taken, nothing blocks it and nothing waits for the branch: the next instalment is already paid.
+  const paidAhead = !loan.blocked && !waits && loan.most <= 0;
+  // Why not now: the server's reason, else the day the next instalment can be taken from, and the approval it waits for.
+  const whyNot = loan.blocked ?? (loan.next && (loan.collectFrom || waits)
+    ? `${formatMoney(loan.next.amount)} of ${dayText(loan.next.date)} can be collected${loan.collectFrom ? ` from ${dayText(loan.collectFrom)}` : ''}${waits ? `${loan.collectFrom ? ',' : ''} once the last payment shows as Paid` : ''}`
+    : loan.next ? `Next due ${fromApiDate(loan.next.date)}` : undefined);
   // Pay off sits under Collect, lighter (the ActionBar's side link); alone it is the main button.
   const actions: ActionBarAction[] = [
     ...(loan.canPayOff && !pending ? [{ label: 'Pay off loan', icon: 'checkCircle' as const, loading: call('fetchPayoff').loading, onPress: askPayoff }] : []),
     ...(canCollect ? [{ label: loan.dueNow > 0 ? 'Collect payment' : 'Collect in advance', icon: 'wallet' as const, onPress: () => setCollecting(true) }] : []),
+    // A running loan the server blocks (the customer asked to return it): the button is there, off, with the reason in the card above.
+    ...(!loan.canCollect && loan.blocked && !pending && loan.status !== 'CLOSED' && loan.status !== 'REVERSED' && loan.autopay?.status !== 'SENT'
+      ? [{ label: 'Collect payment', icon: 'wallet' as const, disabled: true, onPress: () => undefined }] : []),
     ...(loan.canRepeat ? [{ label: 'Repeat loan', icon: 'repeat' as const, onPress: () => navigation.navigate(MFI_ROUTES.REPEAT_LOAN, { loanId }) }] : []),
   ];
   const pendingMoney = loan.pendingAmount ?? 0;
@@ -228,7 +241,7 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
       ) : atBank ? (
         <NextStepCard state="waiting" title={`Autopay of ${formatMoney(atBank.amount)} is at the bank`} description={loan.blocked ?? 'Take no money until the bank answers.'} />
       ) : !loan.canCollect || paidAhead ? (
-        <NextStepCard state={paidAhead ? 'done' : 'waiting'} title={paidAhead ? 'The next instalment is already paid' : 'Nothing can be collected now'} description={loan.blocked ?? (loan.next ? `Next due ${fromApiDate(loan.next.date)}` : undefined)} />
+        <NextStepCard state={paidAhead ? 'done' : 'waiting'} title={paidAhead ? 'The next instalment is already paid' : 'Nothing can be collected now'} description={whyNot} />
       ) : loan.dueNow > 0 ? (
         <NextStepCard
           title={`Collect ${formatMoney(loan.dueNow)} now`}
@@ -354,13 +367,16 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind }> = ({
       </BottomSheet>
       <BottomSheet
         visible={!!receipt}
-        onClose={() => setReceipt(null)}
+        onClose={() => { setReceipt(null); setJustPaid(false); }}
         title={receipt && reversed(receipt) ? 'Reversed payment' : paidOff ? 'Loan paid off' : receipt?.approval && receipt.approval.status !== 'APPROVED' ? 'Received · pending' : 'Receipt'}
         meta={receipt?.receiptNo}
         footer={
           receipt ? (
             <>
-              <AppButton size="lg" icon="receipt" title="View the receipt" loading={opening === receiptPath} onPress={() => open(receiptPath, `Receipt-${receipt.receiptNo}`)} />
+              {next ? (
+                <AppButton size="lg" icon="chevRight" title={`Next: ${next.name}`} onPress={() => navigation.replace(MFI_ROUTES.LOAN_ACCOUNT, { loanId: next.loanId, queue: queue?.slice(1) })} />
+              ) : null}
+              <AppButton size="lg" variant={next ? 'secondary' : undefined} icon="receipt" title="View the receipt" loading={opening === receiptPath} onPress={() => open(receiptPath, `Receipt-${receipt.receiptNo}`)} />
               {canSaveToDownloads ? <AppButton variant="ghost" title="Download" onPress={() => open(receiptPath, `Receipt-${receipt.receiptNo}`, true)} /> : null}
             </>
           ) : undefined

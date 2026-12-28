@@ -50,6 +50,9 @@ export const ENDPOINTS = {
   // Customer list and file
   CUSTOMERS: '/mobile/customers',
   CUSTOMER: customer,
+  // A new customer starts with the Aadhaar, before there is a customer (89, 90)
+  NEW_AADHAAR_OTP: '/mobile/aadhaar/otp',
+  NEW_AADHAAR_VERIFY: '/mobile/aadhaar/verify',
   // Onboarding (5, 7 to 16)
   OTP_SEND: (id: number) => `${customer(id)}/otp/send`,
   OTP_VERIFY: (id: number) => `${customer(id)}/otp/verify`,
@@ -109,6 +112,8 @@ export const ENDPOINTS = {
   LOAN_RECEIPT: (loanId: number, receiptId: number) => `/mobile/loans/${loanId}/receipts/${receiptId}`,
   LOAN_STATEMENT: (loanId: number) => `/mobile/loans/${loanId}/statement`,
   CASH: '/mobile/cash',
+  // The officer's own receipts and whose turn each one is (87)
+  RECEIPTS: '/mobile/receipts',
   DEPOSITS: '/mobile/deposits',
   DEPOSIT_SLIP: (depositId: number) => `/mobile/deposits/${depositId}/slip`,
   // Pay-off (67, 68) and center meetings (69 to 72)
@@ -117,6 +122,8 @@ export const ENDPOINTS = {
   MEETING: (centerId: number) => `/mobile/meetings/${centerId}`,
   MEETING_ATTENDANCE: (centerId: number) => `/mobile/meetings/${centerId}/attendance`,
   MEETING_CLOSE: (centerId: number) => `/mobile/meetings/${centerId}/close`,
+  // The center's last 12 meetings: who came, by group (88)
+  MEETING_HISTORY: (centerId: number) => `/mobile/meetings/${centerId}/history`,
   // Overdue follow-up (73), Home (74) and repeat loan (75, 76)
   LOAN_FOLLOWUPS: (loanId: number) => `/mobile/loans/${loanId}/followups`,
   HOME: '/mobile/home',

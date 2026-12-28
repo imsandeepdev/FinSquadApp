@@ -17,4 +17,7 @@ export const getStyles = (c: ThemeColorType) =>
     rowRight: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
     marks: { flexDirection: 'row', justifyContent: 'flex-end', gap: rs(8), paddingHorizontal: rs(14), paddingBottom: rs(10) },
     closed: { gap: rs(6) },
+    faded: { opacity: 0.45 },
+    filter: { marginHorizontal: -rs(16), paddingHorizontal: rs(16) },
+    note: { paddingHorizontal: rs(14), paddingBottom: rs(8), marginTop: -rs(4) },
   });

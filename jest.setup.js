@@ -87,3 +87,6 @@ jest.mock('@react-native-community/geolocation', () => ({
   getCurrentPosition: jest.fn(ok => ok({ coords: { latitude: 26.8512, longitude: 80.9496, accuracy: 8 }, mocked: false })),
   requestAuthorization: jest.fn(),
 }), { virtual: true });
+
+// Read aloud: the phone's voice reads to the end at once.
+require('react-native').NativeModules.Speech = { speak: jest.fn(() => Promise.resolve(true)), stop: jest.fn() };

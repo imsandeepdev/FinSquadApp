@@ -3,7 +3,7 @@ import { onboardingActions, onboardingRequests } from '../../Slice/onboarding/on
 import { refreshStaleConsents, refreshStaleFile } from './common';
 import { createCustomer, getCustomer, updateCustomer } from './customerSaga';
 import { sendOtp, verifyOtp } from './consentSaga';
-import { sendAadhaarOtp, verifyAadhaarOtp } from './aadhaarSaga';
+import { newAadhaarOtp, newAadhaarVerify, sendAadhaarOtp, verifyAadhaarOtp } from './aadhaarSaga';
 import { uploadLivePhoto } from './livePhotoSaga';
 import { saveAddress, savePersonal } from './profileSaga';
 import { deleteDocument, saveKycIds, uploadDocument } from './kycSaga';
@@ -17,6 +17,8 @@ export default function* onboardingSaga() {
   yield takeLeading(onboardingRequests.updateCustomer.type, updateCustomer);
   yield takeLeading(onboardingRequests.sendOtp.type, sendOtp);
   yield takeLeading(onboardingRequests.verifyOtp.type, verifyOtp);
+  yield takeLeading(onboardingRequests.newAadhaarOtp.type, newAadhaarOtp);
+  yield takeLeading(onboardingRequests.newAadhaarVerify.type, newAadhaarVerify);
   yield takeLeading(onboardingRequests.sendAadhaarOtp.type, sendAadhaarOtp);
   yield takeLeading(onboardingRequests.verifyAadhaarOtp.type, verifyAadhaarOtp);
   yield takeLeading(onboardingRequests.uploadLivePhoto.type, uploadLivePhoto);

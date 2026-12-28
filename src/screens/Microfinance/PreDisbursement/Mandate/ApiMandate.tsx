@@ -6,6 +6,7 @@ import { useDialog } from '../../../../utils/provider/dialogProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { fromApiDate, hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { formatMoney } from '../../../../utils/format';
+import { useAppSelector } from '../../../../reduxSaga/Store';
 import { VPA_RE, mandatePending } from '../../../../reduxSaga/Helper/payout/payoutHelper';
 import { payoutRequests } from '../../../../reduxSaga/Slice/payout/payoutSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
@@ -30,6 +31,7 @@ const ApiMandate: React.FC<{ customerId: number }> = ({ customerId }) => {
   const { dispatch, papers, read, load, call } = usePapers(customerId);
   /** The bank's Autopay page open inside the app. */
   const [page, setPage] = useState<string | null>(null);
+  const upiMax = useAppSelector(st => st.master.lookups?.limits.upiAutopayMax);
   const [type, setType] = useState<MandateTypeCode>('UPI_AUTOPAY');
   const [vpa, setVpa] = useState('');
   const [vpaError, setVpaError] = useState('');
@@ -108,6 +110,8 @@ const ApiMandate: React.FC<{ customerId: number }> = ({ customerId }) => {
       {active || pending ? null : (
         <>
           <SegmentedControl options={TYPES} value={type} onChange={v => setType(v as MandateTypeCode)} />
+          {/* The largest UPI AutoPay debit is the server's (3 `limits.upiAutopayMax`). */}
+          {upiMax ? <AppText variant="xs" tone="muted" num>{`UPI AutoPay up to ${formatMoney(upiMax)} a debit · e-NACH for any amount`}</AppText> : null}
           {type === 'UPI_AUTOPAY' ? (
             <AppTextInput
               title="Customer’s UPI ID"

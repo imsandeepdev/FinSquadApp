@@ -277,6 +277,8 @@ const CenterForm = () => {
             <AppDropdown title="Meeting day *" sheetTitle="Meeting day" value={form.day} options={DAYS} onSelect={day => set({ day })} />
             <AppDropdown title="Time *" sheetTitle="Time" value={form.time} options={TIMES} onSelect={time => set({ time })} />
           </FieldRow>
+          {/* 409 MEETING_TIME_TAKEN (another center of this officer meets then) and CENTER_IN_USE (the day is fixed while loans run): under the day and time. */}
+          {field('meetingTime') || field('meetingDay') ? <AppText variant="xs" bold tone="danger">{field('meetingTime') || field('meetingDay')}</AppText> : null}
           <View style={s.target}>
             <AppText variant="sm" bold style={{ color: themeColor.primaryLightText }}>Target groups</AppText>
             <View style={s.stepper}>

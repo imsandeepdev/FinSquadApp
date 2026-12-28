@@ -34,8 +34,10 @@ const PersonalDetailsScreen = () => {
 
   const [gender, setGender] = useState(saved?.gender ?? file?.customer.gender ?? '');
   const [marital, setMarital] = useState(saved?.marital ?? '');
-  const [relation, setRelation] = useState(saved?.relation ?? 'Husband');
-  const [relativeName, setRelativeName] = useState(saved?.relativeName ?? '');
+  // Whom the Aadhaar names (W/O, D/O): filled in, and marked "From Aadhaar" until the agent changes it.
+  const careOf = file?.aadhaar?.careOf;
+  const [relation, setRelation] = useState(saved?.relation ?? careOf?.relation ?? 'Husband');
+  const [relativeName, setRelativeName] = useState(saved?.relativeName ?? careOf?.name ?? '');
   const [mother, setMother] = useState(saved?.mother ?? '');
   const [education, setEducation] = useState(saved?.education ?? '');
   const [occupation, setOccupation] = useState(saved?.occupation ?? '');
@@ -146,6 +148,7 @@ const PersonalDetailsScreen = () => {
             autoCapitalize="words"
             isError={!!serverField('relativeName') || (tried && !relativeOk)}
             errorMessage={serverField('relativeName') || `Enter the ${relation.toLowerCase()}'s name`}
+            helperText={careOf?.name && relativeName === careOf.name ? 'From Aadhaar' : undefined}
           />
           {rules.shown('mother') ? (
             <AppTextInput

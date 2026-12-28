@@ -108,6 +108,7 @@ test('New customer reads the panel settings again: a PAN made hidden after the l
   fake.api().fields.pan = 'hidden';
   await app.press('New', { exact: true });
   app.expectRoute(R.NEW_CUSTOMER);
+  await app.press('No Aadhaar OTP? Enter the details by hand');
   expect(app.see('Full name')).toBe(true);
   expect(app.see('PAN')).toBe(false);
   await app.unmount();

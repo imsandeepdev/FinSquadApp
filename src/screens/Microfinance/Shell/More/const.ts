@@ -60,7 +60,7 @@ export const sections = (home: HomeData | null): MenuSection[] => [
     title: 'Account',
     items: [
       { icon: 'lock', title: 'Change password', subtitle: 'Your other phones are logged out', password: true },
-      { icon: 'user', title: 'Profile & settings', subtitle: 'Language, dark mode, device', to: { route: MFI_ROUTES.PROFILE } },
+      { icon: 'settings', title: 'Settings', subtitle: 'Dark mode, password, log out', to: { route: MFI_ROUTES.PROFILE } },
       { icon: 'help', title: 'Help', subtitle: 'Call your Branch Manager', to: { route: MFI_ROUTES.HELP } },
     ],
   },

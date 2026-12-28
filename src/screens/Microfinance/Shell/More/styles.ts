@@ -14,6 +14,8 @@ export const getStyles = (c: ThemeColorType) =>
     who: { flexDirection: 'row', alignItems: 'center', gap: rs(14) },
     ring: { padding: rs(3), borderRadius: rs(40), borderWidth: 2, borderColor: c.appColor },
     whoText: { flex: 1, gap: rs(2) },
+    profilePill: { flexDirection: 'row', alignItems: 'center', gap: rs(2), minHeight: rs(36), paddingLeft: rs(12), paddingRight: rs(6), borderRadius: rs(999), backgroundColor: c.white },
+    profilePillText: { color: c.ink },
     name: { color: c.white, fontSize: rs(22), lineHeight: rs(28), fontWeight: '700' },
     muted: { color: c.inkMuted },
     tags: { flexDirection: 'row', flexWrap: 'wrap', gap: rs(6), marginTop: rs(14) },

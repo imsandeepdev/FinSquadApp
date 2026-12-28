@@ -4,7 +4,7 @@ import { ENDPOINTS, getAuthToken } from '../../Config';
 import { buildUrl } from '../../Request/common/apiRequest';
 import { ApiError, UploadFile } from '../../TypeRequest/common/apiTypes';
 import { hasCode } from '../common/apiHelper';
-import { CustomerFile, DocumentType } from '../../TypeRequest/onboarding';
+import { AadhaarPerson, CustomerFile, DocumentType } from '../../TypeRequest/onboarding';
 
 type RouteKey = keyof typeof MFI_ROUTES;
 
@@ -160,3 +160,20 @@ export const toUploadFile = (asset: { uri?: string; fileName?: string; type?: st
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
   return { uri, name, type: asset.type || MIME_BY_EXT[ext] || 'image/jpeg' };
 };
+
+/** The lines of the Aadhaar card of a new customer (90); a line the card does not have is left out. */
+export const aadhaarLines = (person: AadhaarPerson): { label: string; value: string }[] => {
+  const a = person.address;
+  const lines: [string, string | null | undefined][] = [
+    ['Date of birth', person.dobLabel ? `${person.dobLabel}${person.age === null ? '' : ` · age ${person.age}`}` : null],
+    ['Gender', person.gender],
+    [person.careOf?.relation ?? 'Care of', person.careOf?.name],
+    ['Address', [a.house, a.village, a.postOffice, a.district, a.state, a.pin].filter(Boolean).join(', ')],
+  ];
+  return lines.flatMap(([label, value]) => (value ? [{ label, value }] : []));
+};
+
+/** `customer.canEdit` false: another officer brought this customer in. The file is shown, but no button that changes it. Missing (older server) = may edit. */
+export const readOnlyFile = (file: CustomerFile | null | undefined) => file?.customer.canEdit === false;
+/** What stands in place of those buttons. */
+export const readOnlyText = (file: CustomerFile) => `Only ${file.customer.officer} can work on this file.`;

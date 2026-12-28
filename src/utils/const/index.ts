@@ -13,6 +13,7 @@ export const MFI_ROUTES = {
     CUSTOMERS: 'MfiCustomers',
     MORE: 'MfiMore',
     PROFILE: 'MfiProfile',
+    MY_PROFILE: 'MfiMyProfile',
     NO_PRODUCT: 'MfiNoProduct',
     JOURNEY_GUIDE: 'MfiJourneyGuide',
     NOTIFICATIONS: 'MfiNotifications',
@@ -60,4 +61,5 @@ export const MFI_ROUTES = {
     CO_APPLICANT: 'MfiCoApplicant',
     PAYOUTS: 'MfiPayouts',
     CASH: 'MfiCash',
+    MY_RECEIPTS: 'MfiMyReceipts',
 } as const;

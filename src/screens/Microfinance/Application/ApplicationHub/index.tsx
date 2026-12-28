@@ -8,7 +8,8 @@ import { bandOf } from '../../../../components/Gauge';
 import { ListRowProps } from '../../../../components/ListRow';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
-import { nextTarget, withCreditTeam } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { MFI_ROUTES } from '../../../../utils/const';
+import { readOnlyFile, readOnlyText, nextTarget, withCreditTeam } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { STAGES, TABS, TOTAL_STAGES, goToTab, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
@@ -50,7 +51,9 @@ const ApplicationHubScreen = () => {
   const score = file.creditCheck?.score;
 
   // `pop` returns to the screen when it is already in the stack instead of piling up a second copy.
-  const go = (to: { route: string; params?: object }) => navigation.navigate(to.route, to.params, { pop: true });
+  // Another officer's customer (`canEdit` false): the stages are shown, none opens a form.
+  const readOnly = readOnlyFile(file);
+  const go = (to: { route: string; params?: object }) => (readOnly ? toast.show(readOnlyText(file), { tone: 'warning', icon: 'lock' }) : navigation.navigate(to.route, to.params, { pop: true }));
   const locked = (r: HubRow) => {
     const open = hub.rows.find(x => x.state === 'current');
     toast.show(
@@ -76,7 +79,11 @@ const ApplicationHubScreen = () => {
 
   // With the credit team or decided: the status screen shows it.
   const credit = withCreditTeam(file);
-  const actions: ActionBarAction[] = hub.next
+  const actions: ActionBarAction[] = readOnly
+    ? [file.loanAccountId
+      ? { label: 'Open the loan', icon: 'arrowRight', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_ACCOUNT, { loanId: file.loanAccountId }) }
+      : { label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }]
+    : hub.next
     ? [{ label: hub.next.label, icon: hub.next.icon, onPress: () => go(hub.next!) }]
     : credit
     ? [{ label: 'See the decision', icon: 'arrowRight', onPress: () => go(nextTarget(file)) }]
@@ -88,7 +95,7 @@ const ApplicationHubScreen = () => {
       title={`Application · ${application?.applicationNo ?? customer.customerNo}`}
       subtitle={`Step ${step} of ${TOTAL_STAGES} · ${customer.name} · ${application?.status ?? 'Draft'}`}
       stage={stageProps(step)}
-      footer={<ActionBar actions={actions} next={hub.next ? `Step ${step} of ${TOTAL_STAGES} · ${STAGES[step - 1]?.title}` : undefined} />}>
+      footer={<ActionBar actions={actions} hint={readOnly ? readOnlyText(file) : undefined} next={hub.next && !readOnly ? `Step ${step} of ${TOTAL_STAGES} · ${STAGES[step - 1]?.title}` : undefined} />}>
       <Card variant="ink" padded={16} style={s.hero}>
         <View style={s.heroTop}>
           <View style={s.avatar}>

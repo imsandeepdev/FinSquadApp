@@ -9,7 +9,7 @@ import { CustomerDocument, OtherKyc } from './kycTypes';
 import { CreditCheck } from './creditCheckTypes';
 
 /** 5. pan follows lookups.fields.pan (left out when blank), the rest is required. dob is "DD/MM/YYYY", age 18 to 60. */
-export interface CreateCustomerBody {
+export interface CustomerFormBody {
   name: string;
   mobile: string;
   gender: string;
@@ -19,8 +19,19 @@ export interface CreateCustomerBody {
   village: string;
 }
 
+/** 5 after 89 and 90: name, birth date, gender and address are those of the card. `mobile` is the customer's own (the consent OTP goes there); `pin` and `village` only when she lives elsewhere now. */
+export interface CustomerByAadhaarBody {
+  verificationId: number;
+  mobile: string;
+  pin?: string;
+  village?: string;
+}
+
+/** 5: by Aadhaar, or the form typed by hand (no internet, or no Aadhaar OTP can come). */
+export type CreateCustomerBody = CustomerFormBody | CustomerByAadhaarBody;
+
 /** PATCH /customers/:id: only the changed fields. Mobile locks after OTP, name and DOB after Aadhaar. */
-export type UpdateCustomerBody = Partial<CreateCustomerBody>;
+export type UpdateCustomerBody = Partial<CustomerFormBody>;
 
 export type OnboardingScreen =
   | 'CONSENT'
@@ -91,6 +102,8 @@ export interface Customer {
   locked: CustomerLocks;
   /** null: the saved address can still be changed (13). A text: why not any more (GRT requested, loan with credit); show it. */
   addressLock?: string | null;
+  /** false: another officer brought this customer in. Show the file, but no button that changes it. Missing (older server) = may edit. */
+  canEdit?: boolean;
 }
 
 export interface ApplicationRef {

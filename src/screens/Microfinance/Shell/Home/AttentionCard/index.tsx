@@ -11,13 +11,13 @@ interface Props {
   onSelect: (item: AttentionItem) => void;
 }
 
-/** "Needs your attention": up to five prioritised rows, each opens the screen that fixes it. */
+/** "Do today": the prioritised rows, each opens the screen that does it. */
 const AttentionCard: React.FC<Props> = ({ items, onSelect }) => {
   const { theme: { themeColor } } = useTheme();
   const open = items.filter(i => i.count > 0);
   return (
     <View style={styles.wrap}>
-      <SectionHead title="Needs your attention" right={open.length ? `${open.length} to do` : undefined} />
+      <SectionHead title="Do today" right={open.length ? `${open.length} to do` : undefined} />
       {open.length ? (
         <ListCard
           items={open.map(i => ({

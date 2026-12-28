@@ -19,6 +19,8 @@ export interface CenterGroupSummary {
   name: string;
   status: string;
   memberCount: number;
+  /** 24 only: who is in the group, and their running loan in this center (null = none). */
+  members?: { customerId: number; name: string; role: string | null; loanId: number | null }[];
 }
 
 export interface Center {

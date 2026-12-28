@@ -20,6 +20,27 @@ export interface MeetingTotals {
   absent: number;
   /** The first mark of the day. */
   startedAt: string | null;
+  /** The meeting day: paid on an earlier day for today's instalments, not in `collected`. */
+  advance?: number;
+  /** Another day: the instalment day that still has something to collect. null = no running loan. */
+  ahead?: MeetingAhead | null;
+  /** `others`: what is still to be collected at that meeting. */
+  expected?: number;
+}
+
+/** The first of the next two instalment days with something left; both in: the second one with `left` 0. `earlier`: what came for the day before it. */
+export interface MeetingAhead {
+  date: string;
+  due: number;
+  received: number;
+  left: number;
+  earlier?: number;
+}
+
+/** One group of a meeting in 69 (here `due` is collected + still owed, unlike 70). */
+export interface MeetingGroupTotals extends MeetingTotals {
+  id: number;
+  name: string;
 }
 
 /** 69 `today`. */
@@ -29,6 +50,16 @@ export interface TodayMeeting extends MeetingTotals {
   time: string;
   date: string;
   status: 'SCHEDULED' | 'STARTED' | 'CLOSED';
+  groups?: MeetingGroupTotals[];
+}
+
+/** 69 `others`: every other active center, whatever the day of its next meeting. */
+export interface OtherMeeting extends MeetingTotals {
+  centerId: number;
+  name: string;
+  date: string;
+  time: string;
+  groups?: MeetingGroupTotals[];
 }
 
 /** 69 `upcoming`: `note` says why the day moved. */
@@ -44,21 +75,22 @@ export interface UpcomingMeeting {
 export interface Meetings {
   today: TodayMeeting[];
   upcoming: UpcomingMeeting[];
+  others?: OtherMeeting[];
 }
 
-export type MeetingMemberStatus = 'PAID' | 'AUTOPAY' | 'PARTIAL' | 'ABSENT' | 'DUE' | 'NOTHING_DUE';
+export type MeetingMemberStatus = 'PAID' | 'AUTOPAY' | 'PARTIAL' | 'ABSENT' | 'DUE' | 'NOTHING_DUE' | 'NO_LOAN';
 
-/** One loan of the meeting. */
+/** One member of the meeting: a row a loan for the borrowers, and one row with `loanId` null (NO_LOAN) for a member without a running loan. Key rows by customerId. */
 export interface MeetingMember {
-  loanId: number;
-  loanNo: string;
+  loanId: number | null;
+  loanNo: string | null;
   customerId: number;
   name: string;
   /** Masked. */
   mobile: string;
   groupId: number;
   group: string;
-  mode: 'CASH' | 'UPI' | 'AUTOPAY' | (string & {});
+  mode: 'CASH' | 'UPI' | 'AUTOPAY' | (string & {}) | null;
   /** Today's instalment and anything missed. */
   due: number;
   overdue: number;
@@ -73,6 +105,16 @@ export interface MeetingMember {
   present: boolean | null;
   /** SENT: at the bank, take no money yet; FAILED: collect it here. */
   autopay?: { status: 'SENT' | 'PAID' | 'FAILED'; reason: string | null } | null;
+  /** Leader, Secretary or Member; null once they left the group. */
+  role?: string | null;
+  /** A payment may be taken now by this officer (the rule of 60). Missing (older server) = as before. */
+  canCollect?: boolean;
+  /** Not now: the next instalment from this day on. */
+  collectFrom?: string | null;
+  /** The meeting day: paid before today for today's instalment. */
+  advance?: number;
+  /** Another day: the instalment ahead. */
+  ahead?: MeetingAhead | null;
 }
 
 export interface MeetingGroup {
@@ -116,6 +158,20 @@ export interface Meeting extends MeetingTotals {
   groups: MeetingGroup[];
   /** 72 only: the same count was sent again. */
   repeated?: boolean;
+}
+
+/** 88. The last 12 meetings with attendance, newest first. Not closed: `closed` false and `collected` null. */
+export interface MeetingHistory {
+  centerId: number;
+  name: string;
+  items: {
+    date: string;
+    present: number;
+    absent: number;
+    closed: boolean;
+    collected: number | null;
+    groups: { id: number; name: string; members: { customerId: number; name: string; role: string | null; present: boolean }[] }[];
+  }[];
 }
 
 /** 71. Up to 200 at once. */

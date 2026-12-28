@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { AppButton, AppText, SectionCard } from '../../../components';
 import { MFI_ROUTES } from '../../../utils/const';
+import { readOnlyFile } from '../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { CustomerFile } from '../../../reduxSaga/TypeRequest/onboarding';
 
 /**
@@ -13,12 +14,14 @@ const AddressCard: React.FC<{ file: CustomerFile }> = ({ file }) => {
   const navigation = useNavigation<any>();
   const a = file.address;
   if (!a?.house) return null;
+  // No button when the address is locked, or when the file is another officer's (`canEdit` false).
   const lock = file.customer.addressLock;
+  const fixed = !!lock || readOnlyFile(file);
   return (
     <SectionCard
       title="Address"
       icon="home2"
-      meta={lock ? undefined : <AppButton variant="tonal" size="sm" title="Change address" onPress={() => navigation.navigate(MFI_ROUTES.ADDRESS, { change: true })} />}>
+      meta={fixed ? undefined : <AppButton variant="tonal" size="sm" title="Change address" onPress={() => navigation.navigate(MFI_ROUTES.ADDRESS, { change: true })} />}>
       <AppText variant="sm">{[a.house, a.village, a.postOffice, a.district, a.state, a.pin].filter(Boolean).join(', ')}</AppText>
       {lock ? <AppText variant="xs" tone="muted">{lock}</AppText> : null}
     </SectionCard>

@@ -1,8 +1,10 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { StatusMap } from '../../TypeRequest/common/apiTypes';
 import {
+  AadhaarCard,
   AadhaarOtpBody,
   AadhaarOtpResponse,
+  AadhaarVerifyBody,
   AddressBody,
   CreateCustomerBody,
   CreateCustomerResponse,
@@ -26,6 +28,10 @@ import { sessionCleared } from '../auth/authSlice';
  * so screens never pass :id. Open a customer with createCustomer (5) or getCustomer (resume).
  */
 export const onboardingRequests = {
+  /** 89. NEW_CUSTOMER: the Aadhaar OTP of a new customer. */
+  newAadhaarOtp: apiAction<AadhaarOtpBody, AadhaarOtpResponse>('onboarding/newAadhaarOtp'),
+  /** 90. NEW_CUSTOMER: the card to check with the customer. The screen keeps it; the store does not (it has her photo). */
+  newAadhaarVerify: apiAction<AadhaarVerifyBody, AadhaarCard>('onboarding/newAadhaarVerify'),
   /** 5. NEW_CUSTOMER Save. */
   createCustomer: apiAction<CreateCustomerBody, CreateCustomerResponse>('onboarding/createCustomer'),
   /** Open / refresh a customer's file (resume from the list or CUSTOMER_ONBOARDING). */

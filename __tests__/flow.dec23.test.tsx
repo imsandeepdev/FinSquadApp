@@ -128,7 +128,9 @@ describe('overdue follow-up (73)', () => {
 
   test('call hours come from the server and follow the phone’s clock', () => {
     const at = (h: number, m = 0) => new Date(2026, 11, 23, h, m);
-    expect([canCallNow(at(8, 59)), canCallNow(at(9)), canCallNow(at(17, 59)), canCallNow(at(18))]).toEqual([false, true, true, false]);
+    const hours = { from: '09:00', to: '18:00' };
+    expect([canCallNow(at(8, 59), hours), canCallNow(at(9), hours), canCallNow(at(17, 59), hours), canCallNow(at(18), hours)]).toEqual([false, true, true, false]);
+    expect(canCallNow(at(23))).toBe(true); // no hours from the server: the app has none of its own
     expect(canCallNow(at(19), { from: '10:00', to: '20:00' })).toBe(true);
   });
 });
@@ -229,14 +231,14 @@ describe('branch approval before Paid', () => {
     await app.unmount();
   });
 
-  test('center meeting: a paid member still waiting for the branch is "Received"; nothing due shows the next instalment', async () => {
+  test('center meeting: a paid member still waiting for the branch says "Branch checks it"; nothing due shows the next instalment', async () => {
     const app = await launch(R.CENTER_MEETING, { centerId: 6 }, {
       setup: () => {
-        Object.assign(money().meeting.groups[0].members[0], { status: 'PAID', pendingAmount: 40 });
+        Object.assign(money().meeting.groups[0].members[0], { status: 'PAID', due: 0, overdue: 0, paidToday: 306, pendingAmount: 40 });
         Object.assign(money().meeting.groups[0].members[1], { nextDueDate: '2027-01-03', nextAmount: 243 });
       },
     });
-    expect(app.see('Received')).toBe(true);
+    expect(app.see('Branch checks it')).toBe(true);
     expect(app.see('Next ₹243 on 03/01/2027')).toBe(true);
     await app.unmount();
   });

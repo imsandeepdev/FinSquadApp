@@ -22,14 +22,15 @@ import OnboardingSteps from '../OnboardingSteps';
 import { onboardingApi } from '../../../../reduxSaga/Request/onboarding';
 import SaveError from '../SaveError';
 import { useOnboarding, useOpenNext, useSaveErrors } from '../useOnboarding';
+import ByAadhaar from './ByAadhaar';
 import { ageOn } from './const';
 
 /**
- * NEW_CUSTOMER. New: blank form, Save = API 5 (create, or resume when this agent started her before).
+ * NEW_CUSTOMER typed by hand. New: blank form, Save = API 5 (create, or resume when this agent started her before).
  * Edit (route param `edit`, the pen icon): the open customer's details, Save = PATCH with the changed fields;
  * mobile locks after the OTP, name and DOB after Aadhaar.
  */
-const NewCustomerScreen = () => {
+const CustomerForm = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const toast = useToast();
@@ -169,7 +170,7 @@ const NewCustomerScreen = () => {
       banner={<OnboardingSteps current={0} />}
       footer={
         <ActionBar
-          next={edit ? undefined : 'Consent & mobile OTP next'}
+          next={edit ? undefined : 'Consent & mobile OTP next · Aadhaar after it'}
           hint={formError ? <SaveError error={formError} onClose={dismiss} /> : blank ?? 'Needs internet'}
           actions={[{ label: edit ? 'Save changes' : 'Save & continue', disabled: !!blank || !pinServed, loading: saving, onPress: save }]}
         />
@@ -271,6 +272,16 @@ const NewCustomerScreen = () => {
       </SectionCard>
     </ScreenLayout>
   );
+};
+
+/**
+ * NEW_CUSTOMER. A new customer starts with the Aadhaar (89, 90, then 5). The form typed by hand is for no internet, or when no
+ * Aadhaar OTP can come (route param `byHand`, or the link on the Aadhaar screen), and for the pen icon (`edit`).
+ */
+const NewCustomerScreen = () => {
+  const route = useRoute<any>();
+  const [byHand, setByHand] = useState(!!route.params?.byHand);
+  return route.params?.edit || byHand ? <CustomerForm /> : <ByAadhaar onByHand={() => setByHand(true)} />;
 };
 
 export default NewCustomerScreen;

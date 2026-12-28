@@ -52,6 +52,28 @@ export interface AgentUser {
   permissions: string[];
   /** Who the agent calls for help (Help screen); null when the branch has no active manager. */
   branchManager?: BranchManager | null;
+  /** My branch (2, 27 Dec 2026): the officer's own mobile, the people above and the office. Any of them can be null: that card is left out. */
+  mobile?: string | null;
+  reportsTo?: ProfilePerson | null;
+  areaManager?: ProfilePerson | null;
+  branchDetail?: BranchOffice | null;
+}
+
+/** Someone the officer can call or mail (My profile). */
+export interface ProfilePerson {
+  name: string;
+  mobile?: string | null;
+  email?: string | null;
+  role?: string | null;
+}
+
+export interface BranchOffice {
+  address?: string | null;
+  district?: string | null;
+  state?: string | null;
+  pincode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /** Who logged in on this phone last, kept on the phone for the welcome-back login. Never the password. */
@@ -64,6 +86,9 @@ export interface RememberedLogin {
 export interface BranchManager {
   name: string;
   mobile: string | null;
+  email?: string | null;
+  /** "Branch Manager" (1 and 2, 27 Dec 2026). */
+  role?: string | null;
 }
 
 export interface LoginSuccess {

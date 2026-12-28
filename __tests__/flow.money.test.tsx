@@ -243,7 +243,9 @@ describe('collection (59 to 63)', () => {
     const body = sent('POST', /payments$/)[0].body;
     expect(body).toEqual({ amount: 364, mode: 'CASH', paidBy: 'SELF', denominations: { '100': 3, coins: 64 }, clientRef: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) });
     expect(app.see('RCT-00000203')).toBe(true);
-    expect(app.see('Nothing due today')).toBe(true);
+    // All that was due is in and it waits for the branch: the server says nothing can be collected, and from when (27 Dec 2026).
+    expect(app.see('Nothing can be collected now')).toBe(true);
+    expect(app.text()).toMatch(/can be collected from .*, once the last payment shows as Paid/);
     expect(sent('GET', /\/loans\/8$/)).toHaveLength(reads); // not read again
     // Received and waiting for the branch, nothing due: no button to take the same money again.
     expect(app.see('Collect payment')).toBe(false);
@@ -260,7 +262,7 @@ describe('collection (59 to 63)', () => {
     const app = await openSheet({ setup: () => fake.api().failNext.set('GET /mobile/cash', 'network') });
     await count(app, { '100': '3', coins: '64' });
     await app.press('Save ₹364');
-    expect(app.see('Nothing due today')).toBe(true);
+    expect(app.see('Nothing can be collected now')).toBe(true);
     expect(sent('GET', /\/mobile\/cash$/)).toHaveLength(1);
     expect(app.text()).not.toMatch(/Next: deposit/);
     expect(app.see('Deposit cash')).toBe(false);

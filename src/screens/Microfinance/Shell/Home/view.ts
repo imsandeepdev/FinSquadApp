@@ -1,9 +1,9 @@
 import { IconName } from '../../../../components';
 import { ToneName } from '../../../../res/colors/theme.types';
 import { MFI_ROUTES } from '../../../../utils/const';
-import { formatINR, formatMoney } from '../../../../utils/format';
-import { HomeActivity, HomeCenter, HomeData } from '../../../../reduxSaga/TypeRequest/home/homeTypes';
-import { TodayMeeting } from '../../../../reduxSaga/TypeRequest/collect';
+import { formatMoney } from '../../../../utils/format';
+import { HomeCenter, HomeData } from '../../../../reduxSaga/TypeRequest/home/homeTypes';
+import { ReceiptsWaiting, TodayMeeting } from '../../../../reduxSaga/TypeRequest/collect';
 import { AttentionItem, Target } from './const';
 import { STEP, TABS } from '../../const';
 
@@ -43,7 +43,6 @@ export const nextCenter = (d: HomeData | null): HomeCenter | undefined => d?.cen
 
 const stage = (step: number): Target => ({ tab: TABS.CUSTOMERS, params: { stage: step } });
 const APPLICATIONS = (status: string): Target => ({ tab: TABS.CUSTOMERS, params: { segment: 'applications', status } });
-const OVERDUE: Target = { tab: TABS.COLLECT, params: { view: 'overdue' } };
 
 /** The GRTs of today: one opens its group, more open the group stage. */
 const grtTarget = (d: HomeData): Target => (d.grtToday.length === 1 ? { route: MFI_ROUTES.GROUP, params: { groupId: d.grtToday[0].groupId } } : stage(STEP.group));
@@ -70,20 +69,41 @@ export const heroStats = (d: HomeData | null): HeroStat[] => [
   { label: 'Disburse pending', name: 'Disburse pending', chip: n => `${n} disburse`, value: d ? d.counts.payoutsPending : null, icon: 'banknote', tone: 'warning', to: { route: MFI_ROUTES.PAYOUTS } },
 ];
 
-/** Most urgent first; rows with nothing to do are left out by the card. */
+/** Why someone is on "To call or visit today" (74 `follow.items[].why`). */
+export const FOLLOW_WHY: Record<string, string> = {
+  PROMISE_TODAY: 'Promised for today',
+  AUTOPAY_FAILED: 'Autopay failed',
+  ABSENT: 'Was absent',
+  NOT_PAID: 'Did not pay',
+  PROMISE_BROKEN: 'Broke a promise',
+};
+
+/** What the branch still has to count, check or approve (87 `waiting` without the officer's own turn). */
+export const waitingAtBranch = (w: ReceiptsWaiting) => ({ count: w.count.count + w.check.count + w.approve.count, amount: w.count.amount + w.check.amount + w.approve.amount });
+
+/**
+ * "Do today", the most urgent first: a refused deposit, the GRTs, what credit sent back, papers before a payout, each group that is
+ * still being formed, and the customer files to finish (stages 1 to 6). Rows with nothing to do are left out by the card.
+ */
 export const attentionItems = (d: HomeData | null): AttentionItem[] => {
   if (!d) return [];
   const sentBackSub = d.sentBackName ? (d.counts.sentBack > 1 ? `${d.sentBackName} and ${d.counts.sentBack - 1} more` : d.sentBackName) : 'Fix and send again';
-  const meetings = openMeetings(d);
+  const refused = d.cash?.refused;
+  const papers = d.payoutsToDo;
+  const files = d.stages.filter(s => s.step <= STEP.confirm).reduce((n, s) => n + s.count, 0);
+  const firstOpen = d.stages.find(s => s.step <= STEP.confirm && s.count > 0)?.step ?? STEP.onboard;
   return [
-    { icon: 'refresh', tone: 'warning', title: 'Sent back by credit', sub: sentBackSub, count: d.counts.sentBack, to: APPLICATIONS('sentBack') },
+    { icon: 'xCircle', tone: 'danger', title: refused ? `Deposit refused · ${formatMoney(refused.amount)}` : 'Deposit refused', sub: refused ? [refused.by, refused.note].filter(Boolean).join(': ') : '', count: refused ? 1 : 0, to: { route: MFI_ROUTES.CASH } },
     { icon: 'users', tone: 'info', title: 'GRT today', sub: d.grtToday.map(g => `${g.name} · ${g.center.name}`).slice(0, 2).join(' · '), count: d.grtToday.length, to: grtTarget(d) },
-    { icon: 'alert', tone: 'danger', title: 'Overdue', sub: d.overdue ? `${plural(d.overdue.customers, 'customer')} · ${formatMoney(d.overdue.amount)}` : '', count: d.overdue?.customers ?? 0, to: OVERDUE },
-    { icon: 'xCircle', tone: 'danger', title: 'Broken promises', sub: 'The day passed without the money', count: d.promises?.broken ?? 0, to: OVERDUE },
-    { icon: 'calendar', tone: 'warning', title: 'Promised for today', sub: 'Customers who said they pay today', count: d.promises?.today ?? 0, to: OVERDUE },
-    { icon: 'clipboard', tone: 'warning', title: 'Disburse pending', sub: 'Papers to finish, or waiting for disbursement', count: d.counts.payoutsPending, to: { route: MFI_ROUTES.PAYOUTS } },
-    { icon: 'calendar', tone: 'info', title: 'Center meetings today', sub: meetings.map(m => `${m.name} ${m.time}`).slice(0, 2).join(' · '), count: meetings.length, to: { tab: TABS.COLLECT } },
-    { icon: 'idcard', tone: 'warning', title: 'KYC pending', sub: 'Onboarding not finished', count: d.counts.kycPending, to: stage(STEP.onboard) },
+    { icon: 'refresh', tone: 'warning', title: 'Sent back by credit', sub: sentBackSub, count: d.counts.sentBack, to: APPLICATIONS('sentBack') },
+    // One: that customer's payout papers; more: the list (58). An older server sends no `payoutsToDo`: the count of 58.
+    papers
+      ? { icon: 'clipboard', tone: 'warning', title: 'Papers before the payout', sub: papers.items.map(p => p.name).slice(0, 3).join(', '), count: papers.total, to: papers.total === 1 && papers.items[0] ? { customerId: papers.items[0].customerId } : { route: MFI_ROUTES.PAYOUTS } }
+      : { icon: 'clipboard', tone: 'warning', title: 'Disburse pending', sub: 'Papers to finish, or waiting for disbursement', count: d.counts.payoutsPending, to: { route: MFI_ROUTES.PAYOUTS } },
+    ...(d.groupsToFinish?.items ?? []).map((g): AttentionItem => ({
+      icon: 'users', tone: 'neutral', title: `Finish ${g.name}`, sub: `${g.center} · ${plural(g.members, 'member')} · ${g.status}`, count: 1, to: { route: MFI_ROUTES.GROUP, params: { groupId: g.groupId } },
+    })),
+    { icon: 'idcard', tone: 'warning', title: 'Customer files to finish', sub: 'Onboarding, income, application, center, group, confirmation', count: files, to: stage(firstOpen) },
   ];
 };
 
@@ -93,21 +113,8 @@ export const stageCounts = (d: HomeData | null): Record<number, number> => Objec
 /** Each stage tile opens the customers waiting in it (GET /mobile/customers?stage=). */
 export const STAGE_TARGETS: Target[] = Array.from({ length: 10 }, (_, i) => stage(i + 1));
 
-/** Where an activity row goes: the group, else the loan, else the customer. */
-export const activityTarget = (a: HomeActivity): Target | { customerId: number } | null =>
-  a.groupId ? { route: MFI_ROUTES.GROUP, params: { groupId: a.groupId } }
-    : a.loanId ? { route: MFI_ROUTES.LOAN_ACCOUNT, params: { loanId: a.loanId } }
-      : a.customerId ? { customerId: a.customerId }
-        : null;
-
 /** "10:48" today, else "22 Dec". */
 export const whenText = (iso: string, now = new Date()) => {
   const d = new Date(iso);
   return d.toDateString() === now.toDateString() ? `${two(d.getHours())}:${two(d.getMinutes())}` : `${two(d.getDate())} ${MONTHS[d.getMonth()]}`;
 };
-
-/** "Mon" of a YYYY-MM-DD. */
-export const dayName = (date: string) => WEEK_DAYS[new Date(`${date}T00:00:00`).getDay()];
-
-/** "₹38.2 L" from one lakh on, the exact amount below. */
-export const shortMoney = (n: number) => (n >= 100000 ? `₹${(n / 100000).toFixed(1)} L` : formatINR(n));

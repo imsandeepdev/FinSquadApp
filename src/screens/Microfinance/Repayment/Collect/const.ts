@@ -1,12 +1,5 @@
-import type { StatusChipProps } from '../../../../components/StatusChip';
-import { CollectionItem, CollectView, TodayMeeting } from '../../../../reduxSaga/TypeRequest/collect';
-
-/** 69 `status`: STARTED once someone is marked, CLOSED once the officer closed it (72). */
-export const MEETING_CHIP: Record<TodayMeeting['status'], Pick<StatusChipProps, 'label' | 'tone' | 'icon'>> = {
-  SCHEDULED: { label: 'Scheduled', tone: 'neutral', icon: 'clock' },
-  STARTED: { label: 'Started', tone: 'info', icon: 'userCheck' },
-  CLOSED: { label: 'Closed', tone: 'success', icon: 'lock' },
-};
+import { formatMoney } from '../../../../utils/format';
+import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collect';
 
 export const VIEWS: { label: string; value: CollectView }[] = [
   { label: 'Today', value: 'today' },
@@ -26,17 +19,28 @@ export interface CenterSection {
   title: string;
   /** "10:00", when the center meets. */
   time: string;
+  /** A group of a center with more than one: "₹975 in, ₹866 left", in place of the time. */
+  money?: string;
   data: CollectionItem[];
 }
 
-/** The list as it came, with the loans of one center together (in the order the centers first appear). */
+/**
+ * The list as it came, with the loans of one center together (in the order the centers first appear). A center with more than one
+ * group has a part for each group, with what came today (left out when nothing came) and what is left: today's and the overdue.
+ */
 export const byCenter = (items: CollectionItem[]): CenterSection[] => {
-  const map = new Map<string, CenterSection>();
+  const centers = new Map<string, Map<string, CollectionItem[]>>();
   items.forEach(i => {
-    const title = i.center ?? 'No center';
-    const section = map.get(title) ?? { title, time: i.meetingTime?.slice(0, 5) ?? '', data: [] };
-    section.data.push(i);
-    map.set(title, section);
+    const groups = centers.get(i.center ?? 'No center') ?? new Map<string, CollectionItem[]>();
+    groups.set(i.group ?? '', [...(groups.get(i.group ?? '') ?? []), i]);
+    centers.set(i.center ?? 'No center', groups);
   });
-  return [...map.values()];
+  return [...centers].flatMap(([center, groups]) =>
+    [...groups].map(([group, data]): CenterSection => {
+      const time = data[0].meetingTime?.slice(0, 5) ?? '';
+      if (groups.size < 2) return { title: center, time, data };
+      const sum = (f: (i: CollectionItem) => number) => data.reduce((n, i) => n + f(i), 0);
+      return { title: `${center} · ${group || 'No group'}`, time, money: [sum(i => i.paidToday) > 0 ? `${formatMoney(sum(i => i.paidToday))} in` : null, `${formatMoney(sum(i => i.overdue + i.dueToday))} left`].filter(Boolean).join(', '), data };
+    }),
+  );
 };

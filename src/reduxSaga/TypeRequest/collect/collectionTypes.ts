@@ -176,8 +176,14 @@ export interface LoanAccount {
   /** Overdue and today's instalment. */
   dueNow: number;
   next: { no: number; date: string; amount: number } | null;
-  /** The most that can be taken now; 0 when the next instalment is already paid. */
+  /** The most that can be taken now: all that is due and ONE instalment ahead. 0 when that one is paid, today is its day, or an earlier payment waits for the branch. */
   most: number;
+  /** The next instalment may be taken from this day on (YYYY-MM-DD); null = no day holds it back. */
+  collectFrom?: string | null;
+  /** Rupees that wait for the branch's approval: nothing in advance until they show as Paid. */
+  waitsForBranch?: number;
+  /** The first 3 days after the payout: until then the customer may return the loan and gets the refundable fees back. */
+  returnableUntil?: string | null;
   leftToPay: number;
   outstanding: number;
   canCollect: boolean;

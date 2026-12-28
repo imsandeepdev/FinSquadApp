@@ -618,7 +618,7 @@ describe('Group setup · everywhere the 8 steps show', () => {
   test('Journey guide: "Set up a group · 8 steps", each step opens its screen', async () => {
     const app = await launch(R.JOURNEY_GUIDE);
     expect(app.see('Set up a group · 8 steps')).toBe(true);
-    for (const t of ['Name the group', 'Add members (4 to 10)', 'Verify every member', 'Choose Leader and Secretary', 'Members sign the pledge', 'Three training sessions', 'Send to the Branch Manager', 'Join a center']) {
+    for (const t of ['Name the group', 'Add members', 'Verify every member', 'Choose Leader and Secretary', 'Members sign the pledge', 'Three training sessions', 'Send to the Branch Manager', 'Join a center']) {
       expect(app.see(t)).toBe(true);
     }
     await app.press('Members sign the pledge');

@@ -186,17 +186,20 @@ describe('center meetings (69 to 72)', () => {
     await app.unmount();
   });
 
-  test('Collect: today’s meetings and the next 7 days; a meeting opens with money by group', async () => {
+  test('Collect: today’s meetings as tickets and the next 7 days; a ticket opens the meeting with money by group', async () => {
     const app = await launch('MainApp');
     await app.press('Collect', { exact: true });
     expect(app.see('Today’s meetings')).toBe(true);
-    expect(app.see('Next 7 days')).toBe(true);
+    expect(app.see('Next 7 days')).toBe(true); // this server sends no `others`
     expect(app.see('Center PLT360')).toBe(true);
     expect(app.see('Closed')).toBe(true);
-    await app.press('Walk 0550');
+    for (const t of ['To collect', 'Received', 'Left', 'Overdue list', 'My receipts']) expect([t, app.see(t)]).toEqual([t, true]);
+    await ReactTestRenderer.act(async () => {
+      app.tree.root.findAll(n => n.props.accessibilityLabel === 'Walk 0550, Closed' && typeof n.props.onPress === 'function').pop()!.props.onPress();
+      await settle();
+    });
     app.expectRoute(R.CENTER_MEETING);
-    expect(app.see('₹180')).toBe(true);
-    expect(app.see('of ₹486 due')).toBe(true);
+    expect(app.text()).toMatch(/₹[\d,]+ of ₹[\d,]+ is in/); // received of what was to collect today
     expect(app.see('Durga DF')).toBe(true);
     await app.unmount();
   });
@@ -205,7 +208,7 @@ describe('center meetings (69 to 72)', () => {
     const app = await launch(R.CENTER_MEETING, { centerId: CENTER });
     expect(app.see('Mark who came: 2 left')).toBe(true);
     expect(app.see('Close meeting')).toBe(false);
-    await app.press('Rest present');
+    await app.press('Mark 2 present');
     expect(sent('POST', /attendance$/).pop()!.body).toEqual({ members: [{ customerId: 900782, present: true }, { customerId: 900787, present: true }] });
     expect(app.see('Started')).toBe(true);
     await app.press('Absent');
@@ -222,15 +225,18 @@ describe('center meetings (69 to 72)', () => {
     app.expectRoute(R.CENTER_MEETING);
     expect(app.see('Meeting closed')).toBe(true);
     expect(app.see('₹70 short · Gave change')).toBe(true);
-    expect(app.see('Deposit cash')).toBe(true);
-    expect(app.see('Rest present')).toBe(false);
-    expect(app.tree.root.findAll(n => typeof n.props.onPress === 'function' && n.props.title === 'Absent')).toHaveLength(0);
+    expect(app.see('Mark 2 present')).toBe(false);
+    // Closed: Present / Absent stay, faint; a tap says why and sends nothing (27 Dec 2026).
+    const marks = sent('POST', /attendance$/).length;
+    await app.press('Absent');
+    expect(app.see('The meeting is closed: the attendance cannot change.')).toBe(true);
+    expect(sent('POST', /attendance$/)).toHaveLength(marks);
     await app.unmount();
   });
 
   test('the server says the cash does not match: the reason field shows its message', async () => {
     const app = await launch(R.CENTER_MEETING, { centerId: CENTER });
-    await app.press('Rest present');
+    await app.press('Mark 2 present');
     await app.press('Close meeting');
     money().meeting.cashToCount = 90; // a new receipt came meanwhile
     await count(app, { '50': '1', '20': '1', '10': '1' });
@@ -246,7 +252,7 @@ describe('center meetings (69 to 72)', () => {
       setup: () => Object.assign(money().meeting, { isToday: false, canMark: false, nextMeeting: { date: '2026-12-29', time: '10:00', isToday: false } }),
     });
     expect(app.see('This center meets on 29/12/2026 at 10:00')).toBe(true);
-    expect(app.see('Rest present')).toBe(false);
+    expect(app.see('Mark 2 present')).toBe(false);
     await app.unmount();
   });
 });

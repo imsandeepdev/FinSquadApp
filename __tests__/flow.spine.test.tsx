@@ -4,7 +4,7 @@ import { MFI_ROUTES as R } from '../src/utils/const';
 import { store } from '../src/reduxSaga/Store';
 import { sessionCleared } from '../src/reduxSaga/Slice/auth/authSlice';
 import { homeRequests } from '../src/reduxSaga/Slice/home/homeSlice';
-import { STAGE_TARGETS, activityTarget, attentionItems, clock, heroStats, nextCenter, openMeetings, shortMoney, stageCounts } from '../src/screens/Microfinance/Shell/Home/view';
+import { STAGE_TARGETS, attentionItems, clock, heroStats, nextCenter, openMeetings, stageCounts } from '../src/screens/Microfinance/Shell/Home/view';
 import { STAGES } from '../src/screens/Microfinance/const';
 import { money } from './helpers/fakeMoney';
 
@@ -91,7 +91,7 @@ describe('Home dashboard: one call (74), the server’s numbers', () => {
     expect(lastQuery(/customers$/)).toContain('status=sentBack');
     await app.unmount();
     const other = await home();
-    await other.press('1 customer · ₹266');
+    await tapLabel(other, 'Overdue: ₹266 · 1');
     other.expectRoute('Collect');
     expect(lastQuery(/collections$/)).toContain('view=overdue');
     await other.unmount();
@@ -105,10 +105,14 @@ describe('Home dashboard: one call (74), the server’s numbers', () => {
     await app.unmount();
   });
 
-  test('schedule: today’s meetings with their status; a row opens the live meeting', async () => {
+  test('the meetings are tickets with the three amounts; a ticket opens the center sheet (24, 70, 87), which opens the meeting', async () => {
     const app = await home();
-    for (const t of ['2 meetings', 'Walk 0550', 'Closed', 'Scheduled']) expect([t, app.see(t)]).toEqual([t, true]);
-    await app.press('10:00Center PLT360');
+    for (const t of ['Meetings', 'Walk 0550', 'Closed', 'Center PLT360', 'To collect', 'Received', 'Left']) expect([t, app.see(t)]).toEqual([t, true]);
+    await tapLabel(app, 'Walk 0550, Closed');
+    for (const path of ['/mobile/centers/6', '/mobile/meetings/6', '/mobile/receipts']) expect([path, fake.calls.some(c => c.path === path)]).toEqual([path, true]);
+    expect(lastQuery(/receipts$/)).toContain('view=waiting');
+    expect(app.see('Durga DF')).toBe(true); // the group, with its own three amounts
+    await app.press('Go to the meeting');
     app.expectRoute(R.CENTER_MEETING);
     await app.unmount();
   });
@@ -121,30 +125,50 @@ describe('Home dashboard: one call (74), the server’s numbers', () => {
     await app.unmount();
   });
 
-  test('this week, portfolio, centers and recent activity', async () => {
+  test('loans and disbursement, and the centers; the week chart, the efficiency figures and the activity feed are not on Home', async () => {
     const app = await home();
-    for (const t of ['This week', '₹220', 'Dark = collected · light = still due', 'My portfolio', '₹39,112', '83.8%', 'target 95% · last 30 days', 'limit 3%', 'Paid out this month', '₹40,000 · 2 loans', 'Meena Kumari, Sunita Devi', 'Recent activity', 'Receipt reversed · Meena Kumari']) {
-      expect([t, app.see(t)]).toEqual([t, true]);
-    }
+    for (const t of ['Loans and disbursement', 'This month', '2 · ₹40,000', 'Waiting', 'Running loans', 'Outstanding', 'My centers']) expect([t, app.see(t)]).toEqual([t, true]);
+    for (const t of ['This week', 'My portfolio', 'Recent activity', '83.8%']) expect([t, app.see(t)]).toEqual([t, false]);
     await app.press('Set up a village meeting place');
     app.expectRoute(R.CENTER_FORM);
     await app.unmount();
   });
 
-  test('an activity row opens its loan', async () => {
+  test('Loan life cycle card and My centers cards: total, due at the meeting, "+ Group" opens the form', async () => {
     const app = await home();
-    await app.press('Instalment collected · Meena Kumari');
-    app.expectRoute(R.LOAN_ACCOUNT);
+    for (const t of ['in progress', 'My centers', 'All centers', 'Due at the meeting']) expect([t, app.see(t)]).toEqual([t, true]);
+    expect(app.text()).toMatch(/BAN-C0\d · \d+ members? · \d+ groups?/);
+    await app.press('Group', { exact: true });
+    app.expectRoute(R.CREATE_GROUP);
     await app.unmount();
   });
 
-  test('follow-ups are the overdue customers and their promises', async () => {
-    const app = await home(() => { money().home.promises = { today: 2, broken: 1 }; });
-    expect(app.see('1 broken promise')).toBe(true);
-    expect(app.see('2 promised today')).toBe(true);
-    await app.press('Follow-ups due · 1');
+  test('the new parts of 74: cash with me, do today, overdue by group, who to call; a part the server does not send is not drawn', async () => {
+    const none = await home();
+    for (const t of ['Cash with me', 'To call or visit today']) expect([t, none.see(t)]).toEqual([t, false]);
+    await none.unmount();
+
+    const app = await home(() => Object.assign(money().home, {
+      cash: {
+        inHand: 758, fromEarlier: 433, limit: 50000, overLimit: false, opening: 433, collectedToday: 325, depositedToday: 0,
+        groups: [{ group: 'Laxmi Mahila', center: 'Kothi', customers: 1, amount: 433 }], refused: { amount: 40, by: 'Rajesh Tiwari', note: 'One ₹10 note is missing' },
+        waiting: { deposit: { count: 2, amount: 758 }, count: { count: 3, amount: 1699 }, check: { count: 7, amount: 1000 }, approve: { count: 0, amount: 0 } },
+      },
+      follow: { total: 2, items: [{ loanId: 8, customerId: 36, name: 'Chanda Kumari', group: 'Test YRE', center: 'Gosainganj', phone: '9800000001', why: 'PROMISE_BROKEN', amount: 2011, promise: { date: '2026-12-26', amount: 100 } }] },
+      contact: { from: '00:00', to: '23:59' },
+      payoutsToDo: { total: 8, items: [{ customerId: 62, name: 'Durga Verma', text: 'Co-applicant verified' }] },
+      groupsToFinish: { total: 2, items: [{ groupId: 1, name: 'Group1', center: 'Center One', members: 1, status: 'Forming' }] },
+      overdue: { customers: 5, amount: 102763, groups: [{ group: 'Test YRE', center: 'Gosainganj', customers: 5, amount: 102763, daysLate: 394 }] },
+    }));
+    for (const t of [
+      'Cash with me', '₹758', '₹433 is from earlier days', 'Morning', 'Taken today', 'Laxmi Mahila', '₹2,699 with the branch',
+      'Do today', 'Deposit refused · ₹40', 'Rajesh Tiwari: One ₹10 note is missing', 'Papers before the payout', 'Finish Group1', 'Customer files to finish',
+      'Test YRE', 'Gosainganj · 5 customers · 394 days late', 'To call or visit today', 'Chanda Kumari', 'Broke a promise',
+    ]) expect([t, app.see(t)]).toEqual([t, true]);
+    await app.press('Gosainganj · 5 customers · 394 days late'); // the overdue list, on that group
     app.expectRoute('Collect');
     expect(lastQuery(/collections$/)).toContain('view=overdue');
+    expect(lastQuery(/collections$/)).toMatch(/q=Test(\+|%20)YRE/);
     await app.unmount();
   });
 
@@ -243,7 +267,7 @@ describe('Home’s view rules (74)', () => {
 
   test('sent back names the first customer and how many more', () => {
     const d = { ...data(), counts: { ...data().counts, sentBack: 3 } };
-    expect(attentionItems(d)[0].sub).toBe('Rekha Yadav and 2 more');
+    expect(attentionItems(d).find(i => i.title === 'Sent back by credit')!.sub).toBe('Rekha Yadav and 2 more');
   });
 
   test('closed meetings are not "open"; with none today the next center is a later day', () => {
@@ -253,16 +277,7 @@ describe('Home’s view rules (74)', () => {
     expect(nextCenter(d)!.id).toBe(6);
   });
 
-  test('an activity opens the group, else the loan, else the customer', () => {
-    const a = { at: '', actor: null, action: '', title: '', tone: 'info', detail: null, name: null };
-    expect(activityTarget({ ...a, groupId: 5, loanId: 9, customerId: 1 })).toEqual({ route: R.GROUP, params: { groupId: 5 } });
-    expect(activityTarget({ ...a, loanId: 9, customerId: 1 })).toEqual({ route: R.LOAN_ACCOUNT, params: { loanId: 9 } });
-    expect(activityTarget({ ...a, customerId: 1 })).toEqual({ customerId: 1 });
-    expect(activityTarget(a)).toBeNull();
-  });
-
-  test('times and lakhs read well', () => {
+  test('times read well', () => {
     expect([clock('00:15'), clock('12:00'), clock('14:30')].map(x => `${x.time} ${x.meridiem}`)).toEqual(['12:15 AM', '12:00 PM', '02:30 PM']);
-    expect([shortMoney(99999), shortMoney(3820000)]).toEqual(['₹99,999', '₹38.2 L']);
   });
 });

@@ -10,6 +10,7 @@ import NoProductScreen from '../screens/Microfinance/Shell/NoProduct';
 import JourneyGuideScreen from '../screens/Microfinance/Shell/JourneyGuide';
 import NotificationsScreen from '../screens/Microfinance/Shell/Notifications';
 import HelpScreen from '../screens/Microfinance/Shell/Help';
+import MyProfileScreen from '../screens/Microfinance/Shell/MyProfile';
 import NewCustomerScreen from '../screens/Microfinance/Onboarding/NewCustomer';
 import CustomerOnboardingScreen from '../screens/Microfinance/Onboarding/CustomerOnboarding';
 import ConsentScreen from '../screens/Microfinance/Onboarding/Consent';
@@ -44,6 +45,7 @@ import EsignScreen from '../screens/Microfinance/PreDisbursement/Esign';
 import CoApplicantScreen from '../screens/Microfinance/PreDisbursement/CoApplicant';
 import PayoutsScreen from '../screens/Microfinance/Disbursement/Payouts';
 import CashScreen from '../screens/Microfinance/Repayment/Cash';
+import MyReceiptsScreen from '../screens/Microfinance/Repayment/MyReceipts';
 import CentreDeclarationScreen from '../screens/Microfinance/PreDisbursement/CentreDeclaration';
 import DisbursementScreen from '../screens/Microfinance/Disbursement/Disbursement';
 import CollectScreen from '../screens/Microfinance/Repayment/Collect';
@@ -61,6 +63,7 @@ export const MFI_SCREENS: { name: string; component: React.ComponentType<any> }[
   { name: MFI_ROUTES.CUSTOMERS, component: CustomersScreen },
   { name: MFI_ROUTES.MORE, component: MoreScreen },
   { name: MFI_ROUTES.PROFILE, component: ProfileScreen },
+  { name: MFI_ROUTES.MY_PROFILE, component: MyProfileScreen },
   { name: MFI_ROUTES.NO_PRODUCT, component: NoProductScreen },
   { name: MFI_ROUTES.JOURNEY_GUIDE, component: JourneyGuideScreen },
   { name: MFI_ROUTES.NOTIFICATIONS, component: NotificationsScreen },
@@ -108,6 +111,7 @@ export const MFI_SCREENS: { name: string; component: React.ComponentType<any> }[
   { name: MFI_ROUTES.CO_APPLICANT, component: CoApplicantScreen },
   { name: MFI_ROUTES.PAYOUTS, component: PayoutsScreen },
   { name: MFI_ROUTES.CASH, component: CashScreen },
+  { name: MFI_ROUTES.MY_RECEIPTS, component: MyReceiptsScreen },
 ];
 
 /** Full-screen forms with an X close button: they rise from the bottom instead of sliding in. */

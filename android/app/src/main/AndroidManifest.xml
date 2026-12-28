@@ -14,6 +14,13 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" tools:node="remove" />
 
+    <!-- Read aloud: Android 11+ hides the phone's text-to-speech engine from an app that does not ask for it. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
       android:enableOnBackInvokedCallback="false"
       android:name=".MainApplication"

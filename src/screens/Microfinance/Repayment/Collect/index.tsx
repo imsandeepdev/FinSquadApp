@@ -7,11 +7,13 @@ import { formatMoney } from '../../../../utils/format';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
-import { CollectionItem, CollectView, TodayMeeting } from '../../../../reduxSaga/TypeRequest/collect';
+import { CollectionItem, CollectView } from '../../../../reduxSaga/TypeRequest/collect';
+import { meetingTickets } from '../../../../reduxSaga/Helper/collect/collectHelper';
 import { PROMISE_TONE, autopayChip, promiseLabel } from '../chips';
+import MeetingTicket from '../MeetingTicket';
 import CallButton from '../../CallButton';
 import { useCollectApi } from '../../useStageApi';
-import { EMPTY, MEETING_CHIP, VIEWS, byCenter } from './const';
+import { EMPTY, VIEWS, byCenter } from './const';
 import { getStyles } from './styles';
 
 const SEARCH_DELAY_MS = 350;
@@ -22,7 +24,7 @@ const SEARCH_DELAY_MS = 350;
  */
 const CollectScreen = () => {
   const navigation = useNavigation<any>();
-  const params = useRoute<any>().params as { view?: CollectView; followUps?: boolean } | undefined;
+  const params = useRoute<any>().params as { view?: CollectView; followUps?: boolean; q?: string } | undefined;
   const asked = params?.view;
   // More > Follow-ups: of the overdue list only the loans with a promise that is not kept yet.
   const [followUps, setFollowUps] = useState(!!params?.followUps);
@@ -32,6 +34,8 @@ const CollectScreen = () => {
   const read = call('fetchCollections');
   const [view, setView] = useState<CollectView>(asked ?? 'today');
   const [query, setQuery] = useState('');
+  /** The search text came with the route, not from typing: it loads at once. */
+  const asIs = useRef(false);
   /** The view the stored list was asked for; another one is still loading. */
   const [shown, setShown] = useState<CollectView | null>(null);
   const q = query.trim();
@@ -40,6 +44,11 @@ const CollectScreen = () => {
   useEffect(() => {
     if (asked) setView(asked);
     setFollowUps(!!params?.followUps);
+    // Home's "Overdue by group" opens the list on that group.
+    if (params?.q !== undefined) {
+      asIs.current = true;
+      setQuery(params.q);
+    }
   }, [asked, params]);
 
   const load = useCallback(() => {
@@ -67,6 +76,11 @@ const CollectScreen = () => {
       typed.current = true;
       return;
     }
+    if (asIs.current) {
+      asIs.current = false;
+      latest.current();
+      return;
+    }
     const t = setTimeout(() => latest.current(), SEARCH_DELAY_MS);
     return () => clearTimeout(t);
   }, [q]);
@@ -81,27 +95,12 @@ const CollectScreen = () => {
   const cash = collect.cash;
   const sum = data?.summary;
   const meetings = collect.meetings;
+  const tickets = useMemo(() => meetingTickets(meetings), [meetings]);
+  const todayTickets = tickets.filter(t => t.today);
+  const nextTickets = tickets.filter(t => !t.today);
   const openMeeting = (centerId: number) => navigation.navigate(MFI_ROUTES.CENTER_MEETING, { centerId });
   /** 73 opens on the loan, which has the choices (followupKinds) and the promise rules. */
   const followUp = (loanId: number, kind: 'CALL' | 'VISIT') => navigation.navigate(MFI_ROUTES.LOAN_ACCOUNT, { loanId, followUp: kind });
-
-  const meetingRow = (m: TodayMeeting) => (
-    <Card key={m.centerId} padded={false} onPress={() => openMeeting(m.centerId)}>
-      <View style={s.row}>
-        <View style={s.titleWrap}>
-          <AppText variant="body" bold numberOfLines={1}>{m.name}</AppText>
-          <AppText variant="xs" tone="muted" num numberOfLines={1}>{`${m.time} · ${m.members} members · ${m.paid} of ${m.loans} paid`}</AppText>
-          <View style={s.chips}>
-            <StatusChip size="sm" keepCase {...MEETING_CHIP[m.status]} />
-          </View>
-        </View>
-        <View style={s.right}>
-          <AppText variant="h" num>{formatMoney(m.collected)}</AppText>
-          <AppText variant="caption" tone="muted" num>{`of ${formatMoney(m.due)} due`}</AppText>
-        </View>
-      </View>
-    </Card>
-  );
 
   const row = (item: CollectionItem, last: boolean) => {
     const due = item.overdue + item.dueToday;
@@ -168,13 +167,20 @@ const CollectScreen = () => {
           {cash.overLimit ? <AppText variant="xs" bold tone="danger">Above the limit: deposit it soon</AppText> : null}
         </Card>
       ) : null}
-      {meetings?.today.length ? (
+      {/* 69 as tickets with the three amounts. No meeting today: the place is not left empty, the next ones stand there. */}
+      {todayTickets.length ? (
         <View style={s.meetings}>
           <AppText variant="caps" tone="muted">Today’s meetings</AppText>
-          {meetings.today.map(meetingRow)}
+          {todayTickets.map(t => <MeetingTicket key={t.centerId} wide ticket={t} onPress={() => openMeeting(t.centerId)} />)}
         </View>
       ) : null}
-      {meetings?.upcoming.length ? (
+      {nextTickets.length ? (
+        <View style={s.meetings}>
+          <AppText variant="caps" tone="muted">Next meetings</AppText>
+          {nextTickets.map(t => <MeetingTicket key={t.centerId} wide ticket={t} onPress={() => openMeeting(t.centerId)} />)}
+        </View>
+      ) : meetings?.upcoming.length && !meetings.others ? (
+        // An older server sends no `others`: the plain list of the next 7 days.
         <View style={s.meetings}>
           <AppText variant="caps" tone="muted">Next 7 days</AppText>
           {meetings.upcoming.map(m => (
@@ -190,6 +196,10 @@ const CollectScreen = () => {
           ))}
         </View>
       ) : null}
+      <View style={s.links}>
+        <AppButton size="sm" variant="secondary" icon="alert" title="Overdue list" containerStyle={s.link} onPress={() => setView('overdue')} />
+        <AppButton size="sm" variant="secondary" icon="receipt" title="My receipts" containerStyle={s.link} onPress={() => navigation.navigate(MFI_ROUTES.MY_RECEIPTS)} />
+      </View>
       <ChipGroup scroll value={view} onChange={v => setView(v as CollectView)} options={VIEWS.map(v => ({ ...v, count: data?.counts[v.value] }))} />
       <SearchBar value={query} onChangeText={setQuery} placeholder="Name, loan number, group or center" />
       {onlyPromised ? (
@@ -220,8 +230,8 @@ const CollectScreen = () => {
         ListHeaderComponent={top}
         renderSectionHeader={({ section }) => (
           <View style={s.section}>
-            <AppText variant="caps" tone="muted">{section.title}</AppText>
-            <AppText variant="caption" tone="muted" num>{section.time}</AppText>
+            <AppText variant="caps" tone="muted" numberOfLines={1} style={s.sectionTitle}>{section.title}</AppText>
+            <AppText variant="caption" tone="muted" num>{section.money ?? section.time}</AppText>
           </View>
         )}
         renderItem={({ item, index, section }) => row(item, index === section.data.length - 1)}

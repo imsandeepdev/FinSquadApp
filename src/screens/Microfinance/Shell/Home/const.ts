@@ -20,5 +20,6 @@ export interface AttentionItem {
   title: string;
   sub: string;
   count: number;
-  to: Target;
+  /** A screen or tab; `customerId`: that customer's file is read and its next step opens (the payout papers). */
+  to: Target | { customerId: number };
 }

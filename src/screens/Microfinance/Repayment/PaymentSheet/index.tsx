@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import {
+import { Callout,
   AppButton, AppDatePicker, AppIcon, AppText, AppTextInput, BottomSheet, ChipGroup, DenominationCounts, DenominationGrid, KeyValueList, SegmentedControl, denominationTotal,
 } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { cleanAmount, formatMoney, paise } from '../../../../utils/format';
 import { fromApiDate, isSessionError, toApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
-import { denominationsBody, nothingSaved, promiseWindow } from '../../../../reduxSaga/Helper/collect/collectHelper';
+import { dayText, denominationsBody, nothingSaved, promiseWindow } from '../../../../reduxSaga/Helper/collect/collectHelper';
 import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { LoanAccount, LoanReceipt, PayModeCode, PayoffQuote } from '../../../../reduxSaga/TypeRequest/collect';
@@ -96,6 +96,8 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
     if (nothingSaved(e) || e.code === 'PENDING_STORAGE') {
       setErrors(e.fields ?? (e.code === 'REFERENCE_USED' ? { reference: e.message } : {}));
       setMessage(e.fields ? '' : e.message);
+      // The last payment still waits for the branch: what can be taken now (`most`) is read again (60).
+      if (e.code === 'PAYMENT_WAITING') dispatch(collectRequests.fetchLoan(loan.loanId));
       return;
     }
     // It may have been saved: the loan screen now offers "Check the last payment". 403 / 429 / 5xx keep the server's message.
@@ -150,6 +152,14 @@ const PaymentSheet: React.FC<Props> = ({ visible, onClose, loan, onSaved, payoff
             { label: 'Interest waived', value: formatMoney(payoff.interestWaived) },
             { label: 'Total to take', value: formatMoney(payoff.total), bold: true },
           ]}
+        />
+      ) : null}
+      {payoff && loan.returnableUntil ? (
+        <Callout
+          tone="warning"
+          icon="alert"
+          title="The customer may still return this loan"
+          description={`Until ${dayText(loan.returnableUntil)} the customer can return it through Operations and get the refundable fees back. A pay-off does not return the fees: say so first.`}
         />
       ) : null}
       {payoff ? (

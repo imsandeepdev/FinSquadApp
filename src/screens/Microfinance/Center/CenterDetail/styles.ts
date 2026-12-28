@@ -12,6 +12,7 @@ export const getStyles = (c: ThemeColorType) =>
     next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: rs(8), marginTop: rs(12), paddingHorizontal: rs(10), paddingVertical: rs(8), borderRadius: rs(8), backgroundColor: c.surface2 },
     note: { marginTop: rs(6) },
     declaration: { flexDirection: 'row', alignItems: 'center', gap: rs(10), marginTop: rs(12), paddingTop: rs(12), borderTopWidth: 1, borderTopColor: c.borderSubtle },
+    members: { gap: rs(3), paddingLeft: rs(62), paddingRight: rs(14), paddingBottom: rs(12) },
     empty: { paddingHorizontal: rs(14), paddingVertical: rs(12) },
     waitHead: { gap: rs(2), paddingHorizontal: rs(14), paddingVertical: rs(12) },
     rowRight: { alignItems: 'flex-end', gap: rs(6) },

@@ -29,6 +29,8 @@ export interface Cash {
   cashInHand: number;
   fromEarlierDays: number;
   collectedToday: number;
+  /** Handed in today. */
+  depositedToday?: number;
   /** Deposited, not yet counted by the branch. */
   waiting: number;
   limit: number;
@@ -54,6 +56,51 @@ export interface DepositBody {
 }
 
 export type DepositForm = Omit<DepositBody, 'clientRef'> & { file?: UploadFile };
+
+// ---------- 87. The officer's own receipts ----------
+
+/** Whose turn: the officer hands in the cash, the branch counts it, the collection officer checks, the branch manager approves. null = nothing left. */
+export type ReceiptTurn = 'DEPOSIT' | 'COUNT' | 'CHECK' | 'APPROVE';
+
+export interface OwnReceipt {
+  id: number;
+  receiptNo: string;
+  loanId: number;
+  loanNo: string;
+  customerId: number;
+  name: string;
+  group: string | null;
+  center: string | null;
+  amount: number;
+  mode: 'CASH' | 'UPI' | (string & {});
+  reference: string | null;
+  collectedAt: string;
+  /** REVERSED: taken back, not in `total`. */
+  status: 'POSTED' | 'REVERSED';
+  /** UPI starts at CHECK. */
+  turn: ReceiptTurn | null;
+  /** What of this receipt's cash is still with the officer. */
+  toDeposit: number;
+  checkedBy: string | null;
+  checkedAt: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+}
+
+export type CountAmount = { count: number; amount: number };
+export type ReceiptsWaiting = { deposit: CountAmount; count: CountAmount; check: CountAmount; approve: CountAmount };
+
+/** 87. One day (`day`, today when left out) or, with view=waiting, all that the branch has not approved yet. */
+export interface OwnReceipts {
+  today: string;
+  day: string;
+  view: 'day' | 'waiting';
+  total: { count: number; amount: number; cash: number; upi: number };
+  waiting: ReceiptsWaiting;
+  items: OwnReceipt[];
+}
+
+export type ReceiptsQuery = { day?: string; view?: 'waiting' };
 
 export interface DepositResponse {
   deposit: Deposit;

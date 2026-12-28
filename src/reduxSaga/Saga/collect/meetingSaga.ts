@@ -4,7 +4,7 @@ import { collectApi } from '../../Request/collect';
 import { collectActions } from '../../Slice/collect/collectSlice';
 import type { RootState } from '../../Store';
 import { ApiRequestAction } from '../../TypeRequest/common/apiTypes';
-import { AttendanceBody, CloseMeetingBody, Meeting, Meetings } from '../../TypeRequest/collect';
+import { AttendanceBody, CloseMeetingBody, Meeting, MeetingHistory, Meetings } from '../../TypeRequest/collect';
 import { runApi } from '../common/apiSaga';
 
 export const currentMeeting = (s: RootState) => s.collect.meeting;
@@ -26,6 +26,17 @@ export function* fetchMeeting(action: ApiRequestAction<number, Meeting>) {
     const now: Meeting | null = yield select(currentMeeting);
     if (now !== before && now) return now;
     yield put(collectActions.meetingLoaded(res));
+    return res;
+  });
+}
+
+export function* fetchMeetingHistory(action: ApiRequestAction<number, MeetingHistory>) {
+  yield* runApi(collectActions, 'fetchMeetingHistory', action.meta, function* () {
+    // Another center's history must not show under this one's name.
+    const shown: MeetingHistory | null = yield select((s: RootState) => s.collect.history);
+    if (shown && shown.centerId !== action.payload) yield put(collectActions.historyLoaded(null));
+    const res: MeetingHistory = yield call(collectApi.getMeetingHistory, action.payload);
+    yield put(collectActions.historyLoaded(res));
     return res;
   });
 }

@@ -31,7 +31,7 @@ const pick = async (app: App, label: string) => {
 };
 
 test('New customer: name, mobile; gender and calendar open only on a tap; then PAN, PIN, village', async () => {
-  const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+  const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null });
   expect(await focusedBy(app, () => next(app, 'Full name'))).toBe('Mobile');
   expect(openSheet(app)).toBeUndefined();
 
@@ -103,7 +103,7 @@ test('the other onboarding forms: Personal, Address, Other KYC, Aadhaar OTP', as
 
 test('Android has no onDismiss: after the sheet animation the calendar still stays closed, a text field gets focus', async () => {
   const os = jest.replaceProperty(Platform, 'OS', 'android');
-  const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+  const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null });
   await app.press('Select');
   await app.press('Female', { exact: true });
   await app.wait(400);

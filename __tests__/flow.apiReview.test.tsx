@@ -29,7 +29,7 @@ beforeEach(async () => {
 
 describe('onboarding (4 to 16) and the customer file', () => {
   test('a PIN the branch does not serve: the message under the PIN and Save is off', async () => {
-    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+    const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null });
     await app.type('6 digits', '110001');
     expect(app.see('Lucknow Branch does not serve this PIN code')).toBe(true);
     await stuck(app, 'Save & continue');
@@ -269,7 +269,7 @@ describe('collection and cash (40 to 72)', () => {
       setup: () => fake.api().failNext.set('POST /mobile/meetings/6/attendance', [403, { error: 'Only the center’s officer marks attendance', code: 'NOT_CENTER_OFFICER' }]),
     });
     const reads = sent('GET', /\/meetings\/6$/).length;
-    await app.press('Rest present');
+    await app.press('Mark 2 present');
     expect(app.see('Only the center’s officer marks attendance')).toBe(true);
     expect(sent('GET', /\/meetings\/6$/).length).toBe(reads + 1);
     await app.unmount();

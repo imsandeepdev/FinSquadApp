@@ -63,6 +63,12 @@ const fillPersonal = async (app: App) => {
   await choose(app, 'Occupation', 'Dairy');
 };
 
+const typeOtpAfterSend = async (app: App) => {
+  await app.press('Send OTP');
+  await typeOtp(app, '111112');
+  await app.press('Verify OTP');
+};
+
 describe('stages 1-4 · the chain, pressing only the primary button', () => {
 
   test('Back loops: the saved form is replaced; the pen edits the open customer (PATCH) and pops back', async () => {
@@ -72,6 +78,7 @@ describe('stages 1-4 · the chain, pressing only the primary button', () => {
       app.tree.root.findAll(n => n.props.accessibilityLabel === 'New customer' && typeof n.props.onPress === 'function').pop()!.props.onPress();
       await settle();
     });
+    await app.press('No Aadhaar OTP? Enter the details by hand'); // the Aadhaar-first way has its own tests
     await fillNewCustomer(app);
     await app.press('Save & continue');
     app.expectRoute(R.CONSENT);
@@ -201,7 +208,7 @@ describe('stages 1-4 · entry points', () => {
 
 describe('stages 1-4 · validation', () => {
   test('New customer: blank fields disable Save with the reason; bad values and server errors show the message', async () => {
-    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+    const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null });
     await stuck(app, 'Save & continue');
     expect(app.see('Still needed: Full name, Mobile, Gender, Date of birth, PIN code, Village')).toBe(true);
     await fillNewCustomer(app);
@@ -249,7 +256,7 @@ describe('stages 1-4 · validation', () => {
   test('New customer: already this agent’s customer: her file tells which input is hers already (the PAN, or the mobile)', async () => {
     const mark = () => app.tree.root.findAll(n => n.props.isError === true && /^Already on your customer/.test(n.props.errorMessage ?? '') && !!n.props.title).map(n => `${n.props.title}: ${n.props.errorMessage}`);
     const seeded = () => { const c = fake.seedCustomer('aadhaar'); c.mobile = '9876500000'; };
-    let app = await launch(R.NEW_CUSTOMER, undefined, { stage: null, setup: seeded });
+    let app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null, setup: seeded });
     await fillNewCustomer(app); // another mobile than hers
     await app.type('Checked in the background', 'AAAAA0000A');
     await app.press('Save & continue');
@@ -257,7 +264,7 @@ describe('stages 1-4 · validation', () => {
     expect([...new Set(mark())]).toEqual(['PAN: Already on your customer Sunita Devi · CUS-001649']);
     await app.unmount();
 
-    app = await launch(R.NEW_CUSTOMER, undefined, { stage: null, setup: () => void fake.seedCustomer('aadhaar') });
+    app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null, setup: () => void fake.seedCustomer('aadhaar') });
     await fillNewCustomer(app); // the same mobile as hers
     await app.type('Checked in the background', 'AAAAA0000A');
     await app.press('Save & continue');
@@ -266,7 +273,7 @@ describe('stages 1-4 · validation', () => {
   });
 
   test('New customer: with a PAN and a mobile sent, "with another agent" blames no input and stays above Save', async () => {
-    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+    const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null });
     await fillNewCustomer(app);
     await typeInto(app, '98XXX X4310', '9999999999');
     await app.type('Checked in the background', 'ABCDE1234F');
@@ -279,7 +286,7 @@ describe('stages 1-4 · validation', () => {
   });
 
   test('New customer: a customer this agent already started is resumed (200, resumed: true)', async () => {
-    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null, setup: () => void fake.seedCustomer('aadhaar') });
+    const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null, setup: () => void fake.seedCustomer('aadhaar') });
     await fillNewCustomer(app);
     await app.press('Save & continue');
     expect(app.see('Sunita Devi was already started · continuing her file')).toBe(true);
@@ -308,6 +315,28 @@ describe('stages 1-4 · validation', () => {
     expect(app.see('Too many wrong tries · send a new OTP')).toBe(true);
     const verify = fake.calls.filter(c => c.path.endsWith('/otp/verify')).pop()!;
     expect(verify.body.consents).toEqual(fake.CONSENT_TEXTS.map(({ type, version }) => ({ type, version })));
+    await app.unmount();
+  });
+
+  test('Consent: Read aloud speaks every text with the phone’s voice, and only a full reading is sent as readAloud (8)', async () => {
+    const speech = require('react-native').NativeModules.Speech;
+    speech.speak.mockClear();
+    const app = await launch(R.CONSENT);
+    for (const t of CONSENTS) await app.press(t);
+    // Stopped before the end: not read out.
+    speech.speak.mockResolvedValueOnce(false);
+    await app.press('Read aloud');
+    await app.press('Send OTP');
+    await typeOtp(app, '111111');
+    await app.press('Verify OTP');
+    expect(fake.calls.filter(c => c.path.endsWith('/otp/verify')).pop()!.body.readAloud).toBe(false);
+    await app.press('Change consent');
+    await app.press('Read aloud');
+    const [text, voice] = speech.speak.mock.calls.pop();
+    expect(voice).toBe('en-IN');
+    for (const t of fake.CONSENT_TEXTS) expect(text).toContain(t.text);
+    await typeOtpAfterSend(app);
+    expect(fake.calls.filter(c => c.path.endsWith('/otp/verify')).pop()!.body.readAloud).toBe(true);
     await app.unmount();
   });
 

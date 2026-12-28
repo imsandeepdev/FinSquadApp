@@ -159,7 +159,8 @@ describe('flow: Splash and Login', () => {
     const app = await launch(R.PROFILE);
     expect(fake.calls.map(c => c.path)).toContain('/mobile/me');
     expect(app.see('Pinky Sharma')).toBe(true);
-    expect(app.see('Field Officer · Lucknow Branch (LKO01)')).toBe(true);
+    expect(app.see('Staff ID EMP0019')).toBe(true);
+    expect(app.see('Lucknow Branch · LKO01')).toBe(true);
     await app.press('Log out');
     expect(app.see('Log out?')).toBe(true); // custom confirm dialog
     app.expectRoute(R.PROFILE);

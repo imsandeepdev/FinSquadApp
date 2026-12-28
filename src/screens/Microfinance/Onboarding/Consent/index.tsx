@@ -6,6 +6,7 @@ import {
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { maskMobile } from '../../../../utils/format';
+import { speak, stopSpeaking } from '../../../../utils/speech';
 import { hasCode } from '../../../../reduxSaga/Helper/common/apiHelper';
 import { consentsToSend } from '../../../../reduxSaga/Helper/master/masterHelper';
 import { isWrongOtp } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
@@ -40,6 +41,8 @@ const ConsentScreen = () => {
 
   const [phase, setPhase] = useState<Phase>('consent');
   const [reading, setReading] = useState(false);
+  /** The phone read every text to its end, in the language now shown: what `readAloud` of 8 says. */
+  const [wasRead, setWasRead] = useState(false);
   const [open, setOpen] = useState<ConsentType | null>('bureau_pull');
   const [ticked, setTicked] = useState<Partial<Record<ConsentType, boolean>>>({});
   const [otp, setOtp] = useState('');
@@ -50,6 +53,8 @@ const ConsentScreen = () => {
   // API 6 each time the screen opens: the versions sent with the OTP must be the current ones.
   useEffect(() => {
     dispatch(masterRequests.fetchConsentTexts());
+    // The voice stops with the screen.
+    return () => stopSpeaking();
   }, [dispatch]);
 
   if (!file) return <FileGate title="Consent & OTP" />;
@@ -59,7 +64,9 @@ const ConsentScreen = () => {
     dispatch(masterRequests.fetchConsentTexts(next, {
       onSuccess: () => {
         setTicked({});
+        stopSpeaking();
         setReading(false);
+        setWasRead(false);
       },
       onError: onApiError,
     }));
@@ -89,7 +96,7 @@ const ConsentScreen = () => {
 
   const verify = () => {
     dispatch(onboardingRequests.verifyOtp(
-      { otp, consents: consentsToSend(texts), language, readAloud: reading },
+      { otp, consents: consentsToSend(texts), language, readAloud: wasRead },
       {
         onSuccess: saved => celebrate(() => {
           toast.show('Consent saved');
@@ -130,7 +137,9 @@ const ConsentScreen = () => {
           />
         ) : (
           <ActionBar
-            next="Aadhaar KYC next"
+            // What comes after the consent depends on the file: Aadhaar when it is not verified yet (the form typed by hand), the live photo
+            // for a customer added by Aadhaar, and the repeat loan when the consent of a repaid customer was only too old.
+            next={!file.aadhaar ? 'Aadhaar KYC next' : !file.livePhoto ? 'Live photo next' : 'Repeat loan next'}
             hint={locked ? 'Too many wrong tries · send a new OTP' : 'Needs internet · 6 digits'}
             layout="row"
             actions={[
@@ -150,9 +159,19 @@ const ConsentScreen = () => {
               title={reading ? 'Stop' : 'Read aloud'}
               icon="volume"
               variant="secondary"
+              disabled={!texts.length}
               onPress={() => {
-                if (!reading) toast.show('Reading the consent aloud', { tone: 'info', icon: 'volume' });
-                setReading(r => !r);
+                if (reading) return stopSpeaking();
+                setReading(true);
+                // One line a text: its title, then what she agrees to.
+                speak(texts.map(t => `${t.title}. ${t.text}`).join('\n'), language)
+                  .then(toTheEnd => {
+                    if (!toTheEnd) return;
+                    setWasRead(true);
+                    toast.show('All four consents were read out', { icon: 'volume' });
+                  })
+                  .catch((e: Error) => toast.show(e.message, { tone: 'warning', icon: 'volume' }))
+                  .finally(() => setReading(false));
               }}
             />
           </View>

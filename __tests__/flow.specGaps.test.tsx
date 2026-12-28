@@ -59,7 +59,7 @@ describe('onboarding', () => {
 
   test('a half-filled form is back after the app was closed, without the PAN; leaving the screen removes it', async () => {
     await keepPending(DRAFT, null);
-    const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+    const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null });
     await app.type('As on Aadhaar', 'Meena Kumari');
     await app.type('10 digits', '9812300011');
     await act(() => app.tree.root.findAll(n => n.type === AppTextInput && n.props.title === 'PAN').pop()!.props.onChangeText('ABCPD1234K'));
@@ -72,7 +72,7 @@ describe('onboarding', () => {
 
     // The app was killed: nothing ran on leaving, so the entries are still there.
     await keepPending(DRAFT, kept);
-    const again = await launch(R.NEW_CUSTOMER, undefined, { stage: null });
+    const again = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null });
     expect(again.tree.root.findAll(n => n.type === AppTextInput && n.props.title === 'Full name').pop()!.props.value).toBe('Meena Kumari');
     expect(again.see('Your unsaved entries are back')).toBe(true);
     await again.unmount();

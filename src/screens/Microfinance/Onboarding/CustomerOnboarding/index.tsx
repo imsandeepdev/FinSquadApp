@@ -8,7 +8,7 @@ import { TimelineStatus } from '../../../../components/Timeline';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { maskMobile } from '../../../../utils/format';
-import { withCreditTeam } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { readOnlyFile, readOnlyText, withCreditTeam } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { DecisionOutcome, StepStatus } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { STEP, TABS, goToTab } from '../../const';
@@ -55,7 +55,10 @@ const CustomerOnboardingScreen = () => {
     return <FileGate title="Customer onboarding" loading={loading.loading || id !== null} error={loading.error} onRetry={load} />;
   }
 
-  const { customer, nextAction, otherKyc, application, group } = file;
+  const { customer, otherKyc, application, group } = file;
+  // Another officer's customer (`canEdit` false): the file is shown, with no pen and no next step; a paid-out loan can still be opened.
+  const readOnly = readOnlyFile(file);
+  const nextAction = readOnly ? null : file.nextAction;
   // No next action: with the credit team, decided, not eligible, or in the cool-off after a rejection.
   const credit = withCreditTeam(file);
   const stopped = file.eligibilityStatus === 'Not Eligible' ? 'Not eligible for a loan' : credit ? CREDIT_TITLE[file.decision?.outcome ?? 'WAITING'] : 'Onboarding finished';
@@ -70,13 +73,17 @@ const CustomerOnboardingScreen = () => {
     <ScreenLayout
       title="Customer onboarding"
       subtitle={stepSubtitle(`${customer.name} · ${customer.customerNo}`)}
-      headerRight={[{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER, { edit: true }) }]}
+      headerRight={readOnly ? undefined : [{ icon: 'pen', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER, { edit: true }) }]}
       footer={
         <ActionBar
           next={nextAction && file.doneCount < file.totalSteps ? `Step ${file.doneCount + 1} of ${file.totalSteps}` : undefined}
-          hint={nextAction?.hint}
+          hint={readOnly ? readOnlyText(file) : nextAction?.hint}
           actions={[
-            nextAction
+            readOnly
+              ? file.loanAccountId
+                ? { label: 'Open the loan', icon: 'arrowRight', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_ACCOUNT, { loanId: file.loanAccountId }) }
+                : { label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) }
+              : nextAction
               ? { label: nextAction.text, icon: 'arrowRight', onPress: () => openNext(file, 'navigate') }
               : credit
               ? { label: 'See the application', icon: 'arrowRight', onPress: () => openNext(file, 'navigate') }
@@ -86,8 +93,8 @@ const CustomerOnboardingScreen = () => {
       }>
       <NextStepCard
         state={nextAction ? 'now' : 'done'}
-        title={nextAction?.text ?? stopped}
-        description={nextAction?.hint ?? file.decision?.reason ?? file.creditCheck?.description ?? undefined}
+        title={readOnly ? readOnlyText(file) : nextAction?.text ?? stopped}
+        description={readOnly ? undefined : nextAction?.hint ?? file.decision?.reason ?? file.creditCheck?.description ?? undefined}
         progress={{ done: file.doneCount, total: file.totalSteps, label: file.progress }}
       />
       <Card>

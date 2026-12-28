@@ -18,7 +18,7 @@ export interface QuickAction {
 }
 
 /** Small shortcut cards with a thin dark border; the day's main one in crimson. The things a field officer starts the day with. */
-const QuickActions: React.FC<{ items: QuickAction[] }> = ({ items }) => {
+const QuickActions: React.FC<{ items: QuickAction[]; /** More tab: each tile in the soft colour of its tone, with a solid round icon. */ tinted?: boolean }> = ({ items, tinted }) => {
   const { theme: { themeColor } } = useTheme();
   const styles = getStyles(themeColor);
   return (
@@ -29,19 +29,19 @@ const QuickActions: React.FC<{ items: QuickAction[] }> = ({ items }) => {
           // PressableScale styles its inner view, so the equal width sits on a wrapper.
           <View key={a.label} style={styles.cell}>
             <PressableScale
-              style={[styles.tile, a.primary && styles.tilePrimary]}
+              style={[styles.tile, a.primary && styles.tilePrimary, tinted && styles.tileTinted, tinted && { backgroundColor: tint.bg, borderColor: tint.border }]}
               accessibilityRole="button"
               accessibilityLabel={a.badge ? `${a.label}, ${a.badge} waiting` : a.label}
               onPress={a.onPress}>
-              <View style={[styles.icon, { backgroundColor: a.primary ? themeColor.appColor : tint.bg }]}>
-                <AppIcon name={a.icon} size={18} color={a.primary ? themeColor.white : tint.fg} strokeWidth={2} />
+              <View style={[styles.icon, tinted && styles.iconTinted, { backgroundColor: a.primary ? themeColor.appColor : tinted ? tint.solid : tint.bg }]}>
+                <AppIcon name={a.icon} size={tinted ? 16 : 18} color={a.primary || tinted ? themeColor.white : tint.fg} strokeWidth={2} />
                 {a.badge ? (
                   <View style={styles.badge}>
                     <CountBadge value={a.badge} />
                   </View>
                 ) : null}
               </View>
-              <AppText variant="caption" bold numberOfLines={2} align="center" style={[styles.label, a.primary && { color: themeColor.brandText }]}>{a.label}</AppText>
+              <AppText variant="caption" bold numberOfLines={2} align="center" style={[styles.label, a.primary && { color: themeColor.brandText }, tinted && { color: tint.fg }]}>{a.label}</AppText>
             </PressableScale>
           </View>
         );

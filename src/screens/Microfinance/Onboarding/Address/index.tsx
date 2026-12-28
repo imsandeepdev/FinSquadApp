@@ -230,6 +230,8 @@ const AddressScreen = () => {
             onChangeText={setPermanent}
             isError={!!serverField('permanent') || (tried && !ok.permanent)}
             errorMessage={serverField('permanent') || 'Enter the permanent address'}
+            // She lives elsewhere now: the address of the card is the permanent one.
+            helperText={a?.permanentFromAadhaar && permanent === (a.permanent ?? '') ? 'From Aadhaar' : undefined}
           />
         </SectionCard>
       ) : null}

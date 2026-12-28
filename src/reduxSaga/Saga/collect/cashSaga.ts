@@ -5,7 +5,7 @@ import { collectApi } from '../../Request/collect';
 import { collectActions } from '../../Slice/collect/collectSlice';
 import type { RootState } from '../../Store';
 import { ApiRequestAction, UploadFile } from '../../TypeRequest/common/apiTypes';
-import { Cash, DepositBody, DepositForm, DepositResponse } from '../../TypeRequest/collect';
+import { Cash, DepositBody, DepositForm, DepositResponse, OwnReceipts, ReceiptsQuery } from '../../TypeRequest/collect';
 import { clientError, runApi } from '../common/apiSaga';
 import { forget, readPending, saveOnce, userId } from './common';
 
@@ -20,6 +20,14 @@ export function* readCash() {
   if (now !== before && now) return now;
   yield put(collectActions.cashLoaded(res));
   return res;
+}
+
+export function* fetchReceipts(action: ApiRequestAction<ReceiptsQuery, OwnReceipts>) {
+  yield* runApi(collectActions, 'fetchReceipts', action.meta, function* () {
+    const res: OwnReceipts = yield call(collectApi.getReceipts, action.payload ?? {});
+    yield put(collectActions.receiptsLoaded(res));
+    return res;
+  });
 }
 
 export function* fetchCash(action: ApiRequestAction<void, Cash>) {

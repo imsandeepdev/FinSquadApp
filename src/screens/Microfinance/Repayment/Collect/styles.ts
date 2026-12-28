@@ -17,4 +17,7 @@ export const getStyles = (_c: ThemeColorType) =>
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: rs(6), marginTop: rs(6) },
     lastRow: { marginBottom: rs(4) },
     meetings: { gap: rs(8) },
+    links: { flexDirection: 'row', gap: rs(10) },
+    link: { flex: 1 },
+    sectionTitle: { flex: 1 },
   });

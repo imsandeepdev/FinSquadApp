@@ -26,6 +26,10 @@ export interface LookupLimits {
   /** Most days late allowed in the last 24 months. */
   maxDpd?: number;
   debtCap: number;
+  /** The hours a customer who is behind may be contacted, India time: the Help text. The Overdue list takes its own from 59. */
+  contact?: { from: string; to: string };
+  /** The largest debit of UPI AutoPay, in rupees. */
+  upiAutopayMax?: number;
   /** The group rules of the agent's own branch (Credit policy > Group rules), for help texts. On a group's screen its own values (29) win. */
   group?: { memberDistanceKm: number; sizeMin: number; sizeMax: number; cgtDistanceKm: number; cgtMinutes: number; /** 2 required, 1 optional, 0 hidden: for help text only. */ cgtMode?: number };
 }

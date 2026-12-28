@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AnimatedNumber, AppText, Card, Eyebrow, ScreenLayout, StatusChip } from '../../../../components';
 import { useTheme } from '../../../../utils/provider/themeProvider';
-import { STAGES, goToTab } from '../../const';
+import { STAGES, STEP, goToTab } from '../../const';
 import { homeRequests } from '../../../../reduxSaga/Slice/home/homeSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { Target } from '../Home/const';
@@ -22,6 +22,8 @@ const JourneyGuideScreen = () => {
 
   const dispatch = useAppDispatch();
   const home = useAppSelector(s => s.home);
+  // The group rules of the officer's branch (3 `limits.group`): no size or minute is written in the app.
+  const group = useAppSelector(s => s.master.lookups?.limits.group);
   const loaded = home.loadedAt !== null;
   useEffect(() => {
     if (!loaded) dispatch(homeRequests.fetchHome());
@@ -70,7 +72,7 @@ const JourneyGuideScreen = () => {
             key={s.step}
             index={i}
             stage={s}
-            blurb={STAGE_BLURBS[s.step]}
+            blurb={s.step === STEP.group && group ? `${STAGE_BLURBS[s.step]} ${group.sizeMin} to ${group.sizeMax} members${group.cgtMode === 0 ? '' : `, training of ${group.cgtMinutes} minutes a session`}.` : STAGE_BLURBS[s.step]}
             count={counts[s.step]}
             last={i === STAGES.length - 1}
             onPress={() => go(STAGE_TARGETS[i])}

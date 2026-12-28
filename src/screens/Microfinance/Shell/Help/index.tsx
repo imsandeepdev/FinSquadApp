@@ -3,6 +3,7 @@ import { Callout, Card, ListRow, ScreenLayout } from '../../../../components';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { useNavigation } from '@react-navigation/native';
 import { useAppSelector } from '../../../../reduxSaga/Store';
+import { hourText } from '../../../../reduxSaga/Helper/collect/collectHelper';
 import CallButton from '../../CallButton';
 
 /**
@@ -13,6 +14,8 @@ const HelpScreen = () => {
   const navigation = useNavigation<any>();
   const user = useAppSelector(s => s.auth.user);
   const manager = user?.branchManager;
+  // When a customer who is behind may be called: the server's hours (3 `limits.contact`), never written in the app.
+  const contact = useAppSelector(s => s.master.lookups?.limits.contact);
   return (
     <ScreenLayout title="Help" subtitle={user?.branch ?? undefined}>
       {manager ? (
@@ -27,6 +30,7 @@ const HelpScreen = () => {
       ) : (
         <Callout tone="info" icon="info" title="Ask at your branch" description="No Branch Manager is set for your branch yet." />
       )}
+      {contact ? <Callout tone="neutral" icon="phone" title="Calling customers" description={`Call a customer who is behind only from ${hourText(contact.from)} to ${hourText(contact.to)}.`} /> : null}
       <Card padded={false}>
         <ListRow
           icon="navigation"

@@ -1,5 +1,5 @@
 /** Home (74): the officer's day in one answer. The money parts are null for a role without collections:read. */
-import { Meetings } from '../collect';
+import { ContactHours, LoanPromise, Meetings, ReceiptsWaiting } from '../collect';
 
 export type ActivityTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | (string & {});
 
@@ -60,6 +60,21 @@ export interface NotificationList {
   items: AgentNotification[];
 }
 
+export type FollowWhy = 'PROMISE_TODAY' | 'AUTOPAY_FAILED' | 'ABSENT' | 'NOT_PAID' | 'PROMISE_BROKEN';
+
+export interface HomeFollow {
+  loanId: number;
+  customerId: number;
+  name: string;
+  group: string | null;
+  center: string | null;
+  /** null: no Call button. */
+  phone: string | null;
+  why: FollowWhy | (string & {});
+  amount: number;
+  promise: Pick<LoanPromise, 'date' | 'amount'> | null;
+}
+
 export interface HomeData {
   /** The bell's count; nothing is drawn at 0. */
   notifications?: { unread: number };
@@ -74,7 +89,27 @@ export interface HomeData {
   stages: { step: number; label: string; count: number }[];
   /** due = collected + left. */
   collection: { collected: number; due: number; left: number; cash: number; upi: number; autopay: number } | null;
-  overdue: { customers: number; amount: number } | null;
+  /** `groups`: the overdue by group, the largest first; `daysLate` is the group's oldest. */
+  overdue: { customers: number; amount: number; groups?: { group: string; center: string; customers: number; amount: number; daysLate: number }[] } | null;
+  /** The officer's cash book of today: opening + collectedToday - depositedToday = inHand. */
+  cash?: {
+    inHand: number; fromEarlier: number; limit: number; overLimit: boolean;
+    opening: number; collectedToday: number; depositedToday: number;
+    /** Whose cash it is, the largest first. */
+    groups: { group: string; center: string; customers: number; amount: number }[];
+    /** The branch refused the last deposit. */
+    refused: { amount: number; by: string | null; note: string | null } | null;
+    waiting: ReceiptsWaiting;
+  } | null;
+  /** Who to call or visit today, the most pressing first, at most 20. */
+  follow?: { total: number; items: HomeFollow[] } | null;
+  /** Call only between from and to: never write the hours in the app. */
+  contact?: Omit<ContactHours, 'open'> | null;
+  /** Loans where the officer has a paper to finish (three, with the total). */
+  payoutsToDo?: { total: number; items: { customerId: number; name: string; text: string }[] } | null;
+  /** The officer's groups that are still being formed (three, with the total). */
+  groupsToFinish?: { total: number; items: { groupId: number; name: string; center: string; members: number; status: string }[] } | null;
+  paidOutToday?: { loans: number; amount: number } | null;
   promises: { today: number; broken: number } | null;
   /** Monday to Sunday; change is null when last week had nothing. */
   week: { collected: number; lastWeek: number; change: number | null; days: { date: string; collected: number; due: number }[] } | null;

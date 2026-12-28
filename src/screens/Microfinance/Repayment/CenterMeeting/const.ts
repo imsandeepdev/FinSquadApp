@@ -59,6 +59,7 @@ export const MEMBER_CHIP: Record<MeetingMemberStatus, Chip> = {
   ABSENT: { label: 'Absent', tone: 'neutral', icon: 'minus', dashed: true },
   DUE: { label: 'Due', tone: 'info', icon: 'wallet' },
   NOTHING_DUE: { label: 'Nothing due', tone: 'neutral', icon: 'check' },
+  NO_LOAN: { label: 'No loan', tone: 'neutral', icon: 'minus', dashed: true },
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');

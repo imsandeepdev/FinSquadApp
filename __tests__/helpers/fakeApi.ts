@@ -22,6 +22,11 @@ export const USER = {
   phoneModel: 'Test Phone', appVersion: '2.4.0', lastLoginAt: '2026-12-13T09:51:19.947Z',
   product: { code: 'MF01', name: 'Microfinance (JLG)' }, permissions: ['leads:read', 'leads:write', 'kyc:write'],
   branchManager: MANAGER,
+  // My branch (2, 27 Dec 2026).
+  mobile: '9810000018', email: 'pinky.sharma@loansetu.in',
+  reportsTo: { name: 'Suresh Chandra', role: 'Relationship Manager', mobile: '9810000012', email: 'suresh.chandra@loansetu.in' },
+  areaManager: { name: 'Vikram Singh', role: 'Area Manager', mobile: '9810000003', email: 'vikram.singh@loansetu.in' },
+  branchDetail: { address: '1st Floor, 24 Hazratganj', district: 'Lucknow', state: 'Uttar Pradesh', pincode: '226001', latitude: 26.8467, longitude: 80.9462 },
 };
 
 const opt = (label: string, labelHi = label) => ({ code: label.toUpperCase().replace(/\W+/g, '_'), label, labelHi });
@@ -85,6 +90,8 @@ const PINS: Record<string, { area: string; district: string; served: boolean }> 
 
 export interface Rec {
   id: number;
+  /** Another officer's customer: `canEdit` false. */
+  theirs?: boolean;
   name: string; mobile: string; gender: string; dob: string; pan: string; pin: string; village: string;
   consentAt?: string;
   consentLanguage?: string;
@@ -125,6 +132,10 @@ export interface Rec {
   otpTries: number;
   aadhaarTries: number;
   verificationId?: number;
+  /** Added by Aadhaar (89, 90, 5): whom the card names, and the card's address when she lives elsewhere now. */
+  careOf?: { relation: string; name: string };
+  byAadhaar?: boolean;
+  permanent?: string;
 }
 
 /** Stages a test can seed a customer at (each one includes the ones before). */
@@ -184,6 +195,25 @@ const kycMissing = (r: Rec) => [
   ...onboardingDocs().filter(d => d.required && !given(r, d.type)).map(d => d.name),
 ];
 
+/** 90: what the test UIDAI says. A number ending 2222 lives where the branch does not serve, 4444 is too old, 6666 is this officer's first customer already. */
+const aadhaarCard = (number: string) => {
+  const end = number.slice(-4);
+  const mine = end === '6666' ? [...state.customers.values()][0] : undefined;
+  return {
+    verificationId: 41,
+    person: {
+      name: 'Anita Yadav', dob: '14/03/1988', dobLabel: '14 Mar 1988', age: end === '4444' ? 72 : 38, gender: 'Female',
+      careOf: { relation: 'Husband', name: 'Suresh Yadav' }, aadhaarLast4: end, photo: null,
+      address: end === '2222'
+        ? { house: 'House 42, Ward 3', village: 'Sitapur', postOffice: null, district: 'Sitapur', state: 'Uttar Pradesh', pin: '261001' }
+        : { house: 'House 42, Ward 3', village: 'Rampur', postOffice: 'Kothi', district: 'Lucknow', state: 'Uttar Pradesh', pin: '226301' },
+    },
+    place: end === '2222' ? { served: false, message: 'Lucknow Branch does not serve PIN 261001. Where does she live now?' } : { served: true, message: null },
+    problem: end === '4444' ? 'Only customers aged 18 to 60 can be added.' : null,
+    customer: mine ? { id: mine.id, name: mine.name } : null,
+  };
+};
+
 /** The customer file for a record: a copy, so the store (which freezes what it holds) never shares the server's objects. */
 export const fileOf = (r: Rec) => JSON.parse(JSON.stringify(buildFile(r)));
 
@@ -198,9 +228,9 @@ const buildFile = (r: Rec) => {
   const stepStatus = (i: number) =>
     flags[i] ? 'done' : i === firstOpen ? (i === 4 && r.creditCheck && !r.creditCheck.eligible ? 'failed' : 'current') : 'pending';
   const steps = [
-    ['captured', 'Captured', 'Customer captured', NOW],
+    r.byAadhaar ? ['captured', 'Aadhaar', 'Aadhaar verified', NOW] : ['captured', 'Captured', 'Customer captured', NOW],
     ['mobile_consent', 'Mobile OTP', 'Mobile OTP & consent', r.consentAt],
-    ['aadhaar_photo', 'Aadhaar & photo', 'Aadhaar KYC & live photo', r.aadhaarAt],
+    r.byAadhaar ? ['aadhaar_photo', 'Photo', 'Live photo', null] : ['aadhaar_photo', 'Aadhaar & photo', 'Aadhaar KYC & live photo', r.aadhaarAt],
     ['profile', 'Profile', 'Profile · personal, address, Voter ID, documents', null],
     ['credit_check', 'Credit check', 'Credit bureau check', null],
     ['income', 'Income', 'Household income assessment', null],
@@ -217,7 +247,7 @@ const buildFile = (r: Rec) => {
     customer: {
       id: r.id, customerNo: `CUS-${String(r.id).padStart(6, '0')}`, name: r.name, mobile: r.mobile, gender: r.gender,
       dob: r.dob, dobLabel: dobLabel(r.dob), age: age(r.dob), pan: r.pan || null, pin: r.pin, village: r.village,
-      branch: 'Lucknow Branch', officer: USER.name, capturedAt: NOW, kycStatus: r.aadhaarAt ? 'VERIFIED' : 'PENDING',
+      branch: 'Lucknow Branch', officer: r.theirs ? 'Ravi Kumar' : USER.name, canEdit: !r.theirs, capturedAt: NOW, kycStatus: r.aadhaarAt ? 'VERIFIED' : 'PENDING',
       locked: { mobile: !!r.consentAt, nameAndDob: !!r.aadhaarAt, ids: !!r.creditCheck, pan: !!r.application && r.application.status !== 'Draft' },
       addressLock: addressLock(r),
     },
@@ -233,7 +263,7 @@ const buildFile = (r: Rec) => {
     aadhaar: r.aadhaarAt
       ? {
           verifiedAt: r.aadhaarAt, aadhaarLast4: AADHAAR.slice(-4), mode: 'OTP', name: r.name.toUpperCase(), dob: r.dob,
-          gender: r.gender.charAt(0), address: `Ward 6, House 112, ${r.village}, Kothi, Lucknow ${r.pin}`, hasPhoto: true,
+          gender: r.gender.charAt(0), careOf: r.careOf ?? null, address: `Ward 6, House 112, ${r.village}, Kothi, Lucknow ${r.pin}`, hasPhoto: true,
         }
       : null,
     livePhoto: r.livePhoto ?? null,
@@ -241,7 +271,7 @@ const buildFile = (r: Rec) => {
     address: r.address
       ? r.address
       : r.aadhaarAt
-        ? { house: 'Ward 6, House 112', village: r.village, postOffice: 'Kothi', district: 'Lucknow', pin: r.pin, state: 'Uttar Pradesh', years: null, residence: null, sameAsCurrent: true, permanent: null, fromAadhaar: true, saved: false }
+        ? { house: 'Ward 6, House 112', village: r.village, postOffice: 'Kothi', district: 'Lucknow', pin: r.pin, state: 'Uttar Pradesh', years: null, residence: null, sameAsCurrent: !r.permanent, permanent: r.permanent ?? null, fromAadhaar: true, permanentFromAadhaar: !!r.permanent, saved: false }
         : null,
     otherKyc: r.otherKyc ?? null,
     documents: docsOut(r, onboardingDocs()),
@@ -293,6 +323,8 @@ interface State {
   registerTokens: Set<string>;
   /** Next live photo does not match (one-shot). */
   faceMismatchNext: boolean;
+  /** 89, 90: the open Aadhaar check of a new customer. */
+  newAadhaar: { id: number; number: string; tries: number; verified: boolean } | null;
   /** Next call to this path answers with this (one-shot), e.g. a 500 or a network error. */
   failNext: Map<string, Reply | 'network'>;
   /** The request is handled and saved, then the answer is lost on the way ("METHOD /path", once). */
@@ -316,7 +348,7 @@ export const calls: { method: string; path: string; body: any; auth?: string; qu
 export const reset = () => {
   resetMoney();
   state = {
-    customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, phone: 'approved', registerTokens: new Set(), faceMismatchNext: false, failNext: new Map(), loseNext: new Set(), saved: new Map(),
+    customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, phone: 'approved', registerTokens: new Set(), faceMismatchNext: false, newAadhaar: null, failNext: new Map(), loseNext: new Set(), saved: new Map(),
     centers: new Map(), groups: new Map(), nextCenterId: 1, nextGroupId: 1,
     fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)), clashes: [],
   };
@@ -860,7 +892,38 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     return [200, fileOf(r)];
   }
 
+  // -------- 89, 90: the Aadhaar of a new customer, before there is a customer --------
+  if (route === 'POST /mobile/aadhaar/otp') {
+    if (!body.consents?.length) return err(400, 'CONSENT_REQUIRED', 'Take the Aadhaar consent first');
+    if (body.aadhaarNumber === '234567890123') return err(400, 'VALIDATION', 'This is not a valid Aadhaar number. Check the 12 digits', { fields: { aadhaarNumber: 'This is not a valid Aadhaar number. Check the 12 digits' } });
+    if (body.aadhaarNumber.endsWith('0000')) return err(400, 'AADHAAR_NOT_FOUND', 'No Aadhaar found for this number. Check the 12 digits.');
+    state.newAadhaar = { id: 41, number: body.aadhaarNumber, tries: 3, verified: false };
+    return [200, { verificationId: 41, aadhaarLast4: body.aadhaarNumber.slice(-4), resendAfterSec: 30 }];
+  }
+  if (route === 'POST /mobile/aadhaar/verify') {
+    const v = state.newAadhaar;
+    if (!v || v.id !== body.verificationId) return err(404, 'VERIFICATION_NOT_FOUND', 'This OTP is too old.');
+    if (body.otp !== OTP) {
+      v.tries -= 1;
+      return v.tries <= 0 ? err(429, 'OTP_LOCKED', '3 wrong OTPs. Send a new OTP.') : err(400, 'OTP_INVALID', 'the OTP is not correct', { triesLeft: v.tries });
+    }
+    v.verified = true;
+    return [200, aadhaarCard(v.number)];
+  }
+
   // -------- 5: new customer --------
+  if (route === 'POST /mobile/customers' && body.verificationId !== undefined) {
+    const v = state.newAadhaar;
+    if (!v?.verified || v.id !== body.verificationId) return err(409, 'STEP_OUT_OF_ORDER', 'verify the Aadhaar OTP first');
+    if (!/^[6-9]\d{9}$/.test(body.mobile ?? '')) return err(400, 'VALIDATION', 'A mobile number starts with 6, 7, 8 or 9', { fields: { mobile: 'A mobile number starts with 6, 7, 8 or 9' } });
+    const card = aadhaarCard(v.number);
+    const mine = [...state.customers.values()].find(c => c.byAadhaar && c.name === card.person.name);
+    if (mine) return [200, { ...fileOf(mine), resumed: true }];
+    if ([...state.customers.values()].some(c => c.mobile === body.mobile)) return err(409, 'MOBILE_IN_USE', 'This mobile is on another customer. Enter her own number.', { fields: { mobile: 'This mobile is on another customer. Enter her own number.' } });
+    const r = seedCustomer('captured', { name: card.person.name, mobile: body.mobile, gender: 'Female', dob: card.person.dob, pin: body.pin ?? card.person.address.pin, village: body.village ?? card.person.address.village });
+    Object.assign(r, { aadhaarAt: NOW, byAadhaar: true, careOf: card.person.careOf, permanent: body.pin ? 'House 42, Ward 3, Sitapur 261001' : undefined });
+    return [201, { ...fileOf(r), resumed: false }];
+  }
   if (route === 'POST /mobile/customers') {
     const fields: Record<string, string> = {};
     if (!/^[6-9]\d{9}$/.test(body.mobile ?? '')) fields.mobile = 'A mobile number starts with 6, 7, 8 or 9';
@@ -898,6 +961,11 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
     const fields = centerFields(body);
     if (Object.keys(fields).length) return err(400, 'VALIDATION', Object.values(fields)[0], { fields });
     if ([...state.centers.values()].some(c => c.name === body.name)) return err(409, 'CENTER_NAME_TAKEN', 'A center with this name already exists');
+    const taken = [...state.centers.values()].find(c => c.status !== 'Inactive' && c.meetingDay === body.meetingDay && c.meetingTime === body.meetingTime);
+    if (taken) {
+      const text = `${taken.name} already meets on that day at ${taken.meetingTime}. Choose another time or day`;
+      return err(409, 'MEETING_TIME_TAKEN', text, { fields: { meetingTime: text } });
+    }
     const { villageId, ...rest } = body;
     return [201, centerOut(seedCenter({ ...rest, villageId }))];
   }

@@ -7,6 +7,7 @@ import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
+import { MFI_ROUTES } from '../../../../utils/const';
 import { TABS } from '../../const';
 import QuickActions from '../Home/QuickActions';
 import { MenuItem, ROLE_VIEWS, SHORTCUTS, Target, sections } from './const';
@@ -68,7 +69,7 @@ const MoreScreen = () => {
         <View style={s.hero}>
           <View style={s.orbBig} />
           <View style={s.orbSmall} />
-          <View style={s.who}>
+          <Pressable style={s.who} accessibilityRole="button" accessibilityLabel="Open my profile" onPress={() => navigation.navigate(MFI_ROUTES.MY_PROFILE)}>
             <View style={s.ring}>
               <Avatar name={user?.name ?? ''} size={64} chrome />
             </View>
@@ -77,7 +78,11 @@ const MoreScreen = () => {
               <AppText variant="sm" numberOfLines={1} style={s.muted}>{user?.role}</AppText>
               <AppText variant="xs" numberOfLines={1} style={s.muted}>{user?.branch}</AppText>
             </View>
-          </View>
+            <View style={s.profilePill}>
+              <AppText variant="sm" bold style={s.profilePillText}>Profile</AppText>
+              <AppIcon name="chevRight" size={16} color={themeColor.ink} />
+            </View>
+          </Pressable>
           {tags.length ? (
             <View style={s.tags}>
               {tags.map(t => (
@@ -98,7 +103,7 @@ const MoreScreen = () => {
           </View>
         </View>
       }>
-      <QuickActions items={SHORTCUTS.map(sc => ({ label: sc.label, icon: sc.icon, tone: sc.tone, onPress: () => open(sc.to) }))} />
+      <QuickActions tinted items={SHORTCUTS.map(sc => ({ label: sc.label, icon: sc.icon, tone: sc.tone, onPress: () => open(sc.to) }))} />
 
       {sections(home).map(sec => (
         <View key={sec.title} style={s.section}>

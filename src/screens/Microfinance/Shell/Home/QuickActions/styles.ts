@@ -25,6 +25,9 @@ export const getStyles = (c: ThemeColorType) =>
     },
     // The day's main action: crimson border on a soft crimson tint.
     tilePrimary: { borderColor: c.appColor, borderWidth: 1.5, backgroundColor: c.appLightColor },
+    // Tinted (More tab): padding 8 + icon 32 + gap 6 + two label lines 28 + padding 8, no shadow on a coloured tile.
+    tileTinted: { height: rs(84), paddingVertical: rs(8), borderRadius: rs(16), shadowOpacity: 0, elevation: 0 },
+    iconTinted: { width: rs(32), height: rs(32), borderRadius: rs(16) },
     icon: { width: rs(36), height: rs(36), borderRadius: rs(11), alignItems: 'center', justifyContent: 'center' },
     label: { fontSize: rs(11), lineHeight: rs(14) },
     badge: { position: 'absolute', top: -rs(6), right: -rs(8) },

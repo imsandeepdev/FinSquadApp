@@ -5,9 +5,24 @@ import { onboardingApi } from '../../Request/onboarding';
 import { onboardingActions } from '../../Slice/onboarding/onboardingSlice';
 import type { RootState } from '../../Store';
 import { ApiRequestAction } from '../../TypeRequest/common/apiTypes';
-import { AadhaarOtpBody, AadhaarOtpResponse, CustomerFile } from '../../TypeRequest/onboarding';
+import { AadhaarCard, AadhaarOtpBody, AadhaarOtpResponse, AadhaarVerifyBody, CustomerFile } from '../../TypeRequest/onboarding';
 import { clientError, runApi } from '../common/apiSaga';
 import { customerId, requireConsents } from './common';
+
+/** 89. */
+export function* newAadhaarOtp(action: ApiRequestAction<AadhaarOtpBody, AadhaarOtpResponse>) {
+  yield* runApi(onboardingActions, 'newAadhaarOtp', action.meta, function* () {
+    requireConsents(action.payload.consents, AADHAAR_OTP_CONSENTS);
+    return (yield call(onboardingApi.newAadhaarOtp, action.payload)) as AadhaarOtpResponse;
+  });
+}
+
+/** 90. */
+export function* newAadhaarVerify(action: ApiRequestAction<AadhaarVerifyBody, AadhaarCard>) {
+  yield* runApi(onboardingActions, 'newAadhaarVerify', action.meta, function* () {
+    return (yield call(onboardingApi.newAadhaarVerify, action.payload)) as AadhaarCard;
+  });
+}
 
 export function* sendAadhaarOtp(action: ApiRequestAction<AadhaarOtpBody, AadhaarOtpResponse>) {
   yield* runApi(onboardingActions, 'sendAadhaarOtp', action.meta, function* () {

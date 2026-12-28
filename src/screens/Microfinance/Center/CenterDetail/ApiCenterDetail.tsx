@@ -1,14 +1,18 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ActionBar, ActionBarAction, AppButton, AppIcon, AppText, Avatar, Callout, Card, ListRow, NextStepCard, ScreenLayout, SectionCard, StatusChip,
+  ActionBar, ActionBarAction, AppButton, AppIcon, AppText, Avatar, BottomSheet, Callout, Card, ListRow, NextStepCard, ScreenLayout, SectionCard, StatusChip,
 } from '../../../../components';
 import { formatDate } from '../../../../components/AppDatePicker';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { fromApiDate, hasCode, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
+import { dayText } from '../../../../reduxSaga/Helper/collect/collectHelper';
+import { formatMoney } from '../../../../utils/format';
+import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
+import { MeetingHistory } from '../../../../reduxSaga/TypeRequest/collect';
 import { meetingLine } from '../../../../reduxSaga/Helper/group/groupHelper';
 import { applicationLocked } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { centerActions, centerRequests } from '../../../../reduxSaga/Slice/center/centerSlice';
@@ -40,7 +44,7 @@ const GROUP_TONE: Record<string, 'success' | 'warning' | 'info' | 'danger' | 'ne
 };
 
 /**
- * Center detail (route param `centerId`): GET /centers/:id (24) and its groups (27).
+ * Center detail (route param `centerId`): GET /centers/:id (24, with the members of each group), its groups (27) and its past meetings (88).
  * Opened to choose (`pick`), the primary chooses this center for the open customer's loan (PUT /customers/:id/center, 26);
  * once her loan is in this center, it creates (or opens) her group.
  */
@@ -55,6 +59,10 @@ const ApiCenterDetail = () => {
   const { dispatch, file, center: state, call } = useCenterApi();
   const groups = useAppSelector(st => st.group.byCenter[centerId] ?? NO_GROUPS);
   const myId = useAppSelector(st => st.auth.user?.id);
+  const contact = useAppSelector(st => st.master.lookups?.limits.contact);
+  // 88: only this center's answer; a role without collections gets none, and the section is not drawn.
+  const past = useAppSelector(st => (st.collect.history?.centerId === centerId ? st.collect.history.items : NO_GROUPS as MeetingHistory['items']));
+  const [pastOpen, setPastOpen] = useState<MeetingHistory['items'][number] | null>(null);
   const read = call('fetchCenter');
   const assigning = call('assignCenter');
   const center = state.center?.id === centerId ? state.center : state.centers.find(c => c.id === centerId) ?? null;
@@ -64,6 +72,7 @@ const ApiCenterDetail = () => {
     dispatch(centerActions.clearApiError('assignCenter'));
     dispatch(centerRequests.fetchCenter(centerId));
     dispatch(groupRequests.fetchCenterGroups(centerId));
+    dispatch(collectRequests.fetchMeetingHistory(centerId));
   }, [centerId, dispatch]);
   useFocusEffect(load);
 
@@ -200,7 +209,7 @@ const ApiCenterDetail = () => {
       ) : null}
       {center.leader ? (
         <Card padded={false}>
-          <ListRow leading={<Avatar name={center.leader.name} size={36} />} title={center.leader.name} subtitle="Center leader" right={center.leader.mobile ? <CallButton phone={center.leader.mobile} /> : undefined} />
+          <ListRow leading={<Avatar name={center.leader.name} size={36} />} title={center.leader.name} subtitle="Center leader" right={center.leader.mobile ? <CallButton phone={center.leader.mobile} hours={contact} /> : undefined} />
         </Card>
       ) : null}
       {center.farFromBranch ? <Callout tone="neutral" icon="info" description="More than 25 km from the branch." /> : null}
@@ -212,21 +221,67 @@ const ApiCenterDetail = () => {
         meta={groupsMeta(center.groupCount ?? groups.length, center.activeGroupCount ?? 0)}
         flush>
         {groups.length ? (
-          groups.map((g, i) => (
-            <ListRow
-              key={g.id}
-              divider={i > 0}
-              title={g.name}
-              subtitle={`${g.code ? `${g.code} · ` : ''}${g.memberCount} members · ${g.statusText ?? g.status}`}
-              icon="users"
-              right={<StatusChip label={g.status} tone={GROUP_TONE[g.status] ?? 'neutral'} size="sm" />}
-              onPress={() => navigation.navigate(MFI_ROUTES.GROUP, { groupId: g.id })}
-            />
-          ))
+          groups.map((g, i) => {
+            // 24 `groups[].members`: who is in the group, the role, and whether a loan runs.
+            const members = center.groups?.find(x => x.id === g.id)?.members ?? [];
+            return (
+              <View key={g.id}>
+                <ListRow
+                  divider={i > 0}
+                  title={g.name}
+                  subtitle={`${g.code ? `${g.code} · ` : ''}${g.memberCount} members · ${g.statusText ?? g.status}`}
+                  icon="users"
+                  right={<StatusChip label={g.status} tone={GROUP_TONE[g.status] ?? 'neutral'} size="sm" />}
+                  onPress={() => navigation.navigate(MFI_ROUTES.GROUP, { groupId: g.id })}
+                />
+                {members.length ? (
+                  <View style={s.members}>
+                    {members.map(m => (
+                      <AppText key={m.customerId} variant="xs" tone="muted">
+                        <AppText variant="xs" bold>{m.name}</AppText>{` · ${[m.role, m.loanId === null ? 'no loan' : 'loan running'].filter(Boolean).join(' · ')}`}
+                      </AppText>
+                    ))}
+                  </View>
+                ) : g.memberCount === 0 ? <AppText variant="xs" tone="muted" style={s.members}>No member assigned yet</AppText> : null}
+              </View>
+            );
+          })
         ) : (
           <AppText variant="sm" tone="muted" style={s.empty}>No groups yet. Create the first one.</AppText>
         )}
       </SectionCard>
+
+      {past.length ? (
+        <SectionCard title="Past meetings" icon="calendar" titleStyle="bold" flush meta={`last ${past.length}`}>
+          {past.map((p, i) => (
+            <ListRow
+              key={p.date}
+              divider={i > 0}
+              icon={p.closed ? 'checkCircle' : 'clock'}
+              tone={p.closed ? 'success' : 'neutral'}
+              title={dayText(p.date)}
+              subtitle={[`${p.present} came`, `${p.absent} absent`, p.closed ? (p.collected === null ? null : `${formatMoney(p.collected)} collected`) : 'not closed'].filter(Boolean).join(' · ')}
+              onPress={() => setPastOpen(p)}
+            />
+          ))}
+        </SectionCard>
+      ) : null}
+      <BottomSheet visible={!!pastOpen} onClose={() => setPastOpen(null)} title={pastOpen ? `Meeting · ${dayText(pastOpen.date)}` : ''} meta={pastOpen ? `${pastOpen.present} came · ${pastOpen.absent} absent` : undefined} maxHeight={0.85}>
+        {pastOpen?.groups.map(g => (
+          <SectionCard key={g.id} title={g.name} icon="users" titleStyle="bold" flush>
+            {g.members.map((m, i) => (
+              <ListRow
+                key={m.customerId}
+                divider={i > 0}
+                leading={<Avatar name={m.name} size={32} />}
+                title={m.name}
+                subtitle={m.role ?? undefined}
+                right={<StatusChip size="sm" label={m.present ? 'Came' : 'Absent'} tone={m.present ? 'success' : 'neutral'} />}
+              />
+            ))}
+          </SectionCard>
+        ))}
+      </BottomSheet>
     </ScreenLayout>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { AppText, BottomSheet, Callout, ListCard, ScreenLayout } from '../../../../components';
@@ -8,29 +8,31 @@ import { callState } from '../../../../reduxSaga/Slice/common/apiStatus';
 import { homeRequests } from '../../../../reduxSaga/Slice/home/homeSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { TABS, goToTab } from '../../const';
+import { MeetingTicket, meetingTickets } from '../../../../reduxSaga/Helper/collect/collectHelper';
+import { STEP } from '../../const';
+import CenterSheet from '../../Repayment/CenterSheet';
 import { useOpenCustomer } from '../useOpenCustomer';
-import ActivityFeed from './ActivityFeed';
 import AttentionCard from './AttentionCard';
 import CentersRail from './CentersRail';
 import CollectionCard from './CollectionCard';
-import FollowUps from './FollowUps';
 import Hero from './Hero';
 import HeroStats, { HeroChips } from './HeroStats';
 import HomeSkeleton from './HomeSkeleton';
 import LifecycleGrid from './LifecycleGrid';
-import PortfolioCard from './PortfolioCard';
 import QuickActions from './QuickActions';
-import ScheduleCard from './ScheduleCard';
 import SectionHead from './SectionHead';
+import { CashWithMe, FollowToday, LoansCard, OverdueGroups, TicketRail } from './Today';
 import WaitingToSync from './WaitingToSync';
-import WeekChart from './WeekChart';
 import { Target, WAITING_TOTAL } from './const';
 import { styles } from './styles';
-import { STAGE_TARGETS, activityTarget, attentionItems, clock, groupsAndMembers, heroStats, meetingText, nextCenter, openMeetings, stageCounts } from './view';
+import { STAGE_TARGETS, attentionItems, clock, groupsAndMembers, heroStats, meetingText, nextCenter, openMeetings, stageCounts } from './view';
 
 /**
  * Home tab: the field officer's day from one call (74), read when the tab opens, on return and on refresh. A failed refresh keeps the
- * last numbers ("Offline"); a part that comes null (the role cannot see money) is left out, never shown as ₹0. A long press on the
+ * last numbers ("Offline"); a part that comes null (the role cannot see money) is left out, never shown as ₹0.
+ * In order (27 Dec 2026): today's money, the meetings as tickets (a tap opens the center sheet), the quick actions, Cash with me,
+ * Do today, Overdue by group, To call or visit today, Loans and disbursement, My centers and the customers by step.
+ * `promises`, `week`, the efficiency figures and `activity` still come, but are not the officer's work of today: Home does not draw them. A long press on the
  * greeting (or route param `offline`) shows the offline demo with its sync queue.
  */
 const HomeScreen = () => {
@@ -39,9 +41,10 @@ const HomeScreen = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector(s => s.auth.user);
   const home = useAppSelector(s => s.home);
-  const { openById, opening } = useOpenCustomer();
+  const { openById } = useOpenCustomer();
   const read = callState(home.status, 'fetchHome');
   const [picking, setPicking] = useState(false);
+  const [sheet, setSheet] = useState<MeetingTicket | null>(null);
 
   const load = useCallback(() => {
     dispatch(homeRequests.fetchHome());
@@ -55,7 +58,7 @@ const HomeScreen = () => {
   }, [demoParam]);
   const offline = demo || isNetworkError(read.error);
 
-  const go = (t: Target) => ('tab' in t ? goToTab(navigation, t.tab, t.params) : navigation.navigate(t.route, t.params));
+  const go = (t: Target | { customerId: number }) => ('customerId' in t ? openById(t.customerId) : 'tab' in t ? goToTab(navigation, t.tab, t.params) : navigation.navigate(t.route, t.params));
   const openQueue = () => navigation.navigate(MFI_ROUTES.SYNC_QUEUE, { offline: demo });
 
   const d = home.data;
@@ -67,7 +70,7 @@ const HomeScreen = () => {
   const later = first ? undefined : nextCenter(d);
   const laterAt = later?.nextMeeting && clock(later.nextMeeting.time);
   const groupCenters = (d?.centers ?? []).filter(c => c.canCreateGroup);
-  const updated = home.loadedAt ? new Date(home.loadedAt) : null;
+  const tickets = useMemo(() => meetingTickets(d?.meetings), [d?.meetings]);
 
   return (
     <ScreenLayout
@@ -106,30 +109,35 @@ const HomeScreen = () => {
           <QuickActions
             items={[
               { label: 'New customer', icon: 'userPlus', primary: true, onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) },
+              { label: 'Collect', icon: 'wallet', tone: 'success', onPress: () => goToTab(navigation, TABS.COLLECT) },
               // A group is made in a center (28): pick one of the centers that may take a new group.
               { label: 'Create group', icon: 'users', tone: 'info', onPress: () => setPicking(true) },
-              { label: 'Collect', icon: 'wallet', tone: 'success', onPress: () => goToTab(navigation, TABS.COLLECT) },
               { label: 'Disburse status', icon: 'banknote', tone: 'warning', onPress: () => navigation.navigate(MFI_ROUTES.PAYOUTS) },
               { label: 'Sync', icon: 'sync', tone: 'review', onPress: openQueue, badge: demo ? WAITING_TOTAL : undefined },
             ]}
           />
-          {d ? <AttentionCard items={alerts} onSelect={i => go(i.to)} /> : null}
-          {demo ? <WaitingToSync onOpenQueue={openQueue} /> : null}
           {d?.collection ? <CollectionCard collection={d.collection} offline={offline} onPress={() => goToTab(navigation, TABS.COLLECT)} /> : null}
-          {d?.meetings ? <ScheduleCard meetings={d.meetings.today} onSelect={centerId => navigation.navigate(MFI_ROUTES.CENTER_MEETING, { centerId })} /> : null}
-          {d?.week ? <WeekChart week={d.week} today={d.today} offline={offline} /> : null}
-          {d?.portfolio ? (
-            <PortfolioCard
-              portfolio={d.portfolio}
-              overdue={d.overdue}
-              updated={updated ? `${String(updated.getHours()).padStart(2, '0')}:${String(updated.getMinutes()).padStart(2, '0')}` : undefined}
-              offline={offline}
+          <TicketRail tickets={tickets} onOpen={setSheet} />
+          {demo ? <WaitingToSync onOpenQueue={openQueue} /> : null}
+          {d?.cash ? <CashWithMe cash={d.cash} onDeposit={() => navigation.navigate(MFI_ROUTES.CASH)} onWaiting={() => navigation.navigate(MFI_ROUTES.MY_RECEIPTS)} /> : null}
+          {d ? <AttentionCard items={alerts} onSelect={i => go(i.to)} /> : null}
+          {d?.overdue ? <OverdueGroups overdue={d.overdue} onOpen={group => goToTab(navigation, TABS.COLLECT, { view: 'overdue', q: group ?? '' })} /> : null}
+          {d?.follow ? (
+            <FollowToday
+              follow={d.follow}
+              contact={d.contact}
+              onOpen={f => navigation.navigate(MFI_ROUTES.LOAN_ACCOUNT, { loanId: f.loanId })}
+              // After the dialer: the loan card with the Record sheet (73) open on a call.
+              onCalled={f => navigation.navigate(MFI_ROUTES.LOAN_ACCOUNT, { loanId: f.loanId, followUp: 'CALL' })}
+              onSeeAll={() => goToTab(navigation, TABS.COLLECT, { view: 'overdue' })}
             />
           ) : null}
+          {d ? <LoansCard d={d} onPress={() => navigation.navigate(MFI_ROUTES.PAYOUTS)} onRunning={() => go(STAGE_TARGETS[STEP.repay - 1])} /> : null}
           {d ? (
             <CentersRail
               centers={d.centers}
               onOpen={centerId => navigation.navigate(MFI_ROUTES.CENTER_DETAIL, { centerId })}
+              onGroup={centerId => navigation.navigate(MFI_ROUTES.CREATE_GROUP, { centerId })}
               onNew={() => navigation.navigate(MFI_ROUTES.CENTER_FORM)}
               onSeeAll={() => goToTab(navigation, TABS.CENTERS)}
             />
@@ -138,23 +146,9 @@ const HomeScreen = () => {
             <SectionHead title="Loan lifecycle" right="10 stages" onRight={() => navigation.navigate(MFI_ROUTES.JOURNEY_GUIDE)} />
             <LifecycleGrid counts={stageCounts(d)} onSelect={step => go(STAGE_TARGETS[step - 1])} />
           </View>
-          {d?.activity.length ? (
-            <ActivityFeed
-              items={d.activity}
-              opening={opening}
-              onSelect={a => {
-                const to = activityTarget(a);
-                if (to && 'customerId' in to) openById(to.customerId);
-                else if (to) go(to);
-              }}
-              onSeeAll={() => goToTab(navigation, TABS.CUSTOMERS)}
-            />
-          ) : null}
-          {d?.overdue ? (
-            <FollowUps customers={d.overdue.customers} amount={d.overdue.amount} promises={d.promises} onPress={() => goToTab(navigation, TABS.COLLECT, { view: 'overdue' })} />
-          ) : null}
         </>
       )}
+      <CenterSheet ticket={sheet} onClose={() => setSheet(null)} />
       <BottomSheet visible={picking} onClose={() => setPicking(false)} title="Create group" meta="Choose the center where it meets">
         {groupCenters.length ? (
           <ListCard

@@ -37,5 +37,7 @@ export interface Address extends Omit<AddressBody, 'house' | 'postOffice' | 'yea
   residence: string | null;
   district: string | null;
   fromAadhaar: boolean;
+  /** The permanent address is the one of the card, because the customer lives elsewhere now. */
+  permanentFromAadhaar?: boolean;
   saved: boolean;
 }

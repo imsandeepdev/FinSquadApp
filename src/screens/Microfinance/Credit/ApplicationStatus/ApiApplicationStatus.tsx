@@ -10,7 +10,7 @@ import { useTheme } from '../../../../utils/provider/themeProvider';
 import { MFI_ROUTES } from '../../../../utils/const';
 import { formatINR } from '../../../../utils/format';
 import { fromApiDate } from '../../../../reduxSaga/Helper/common/apiHelper';
-import { targetForScreen } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
+import { readOnlyFile, readOnlyText, targetForScreen } from '../../../../reduxSaga/Helper/onboarding/onboardingHelper';
 import { onboardingRequests } from '../../../../reduxSaga/Slice/onboarding/onboardingSlice';
 import { CreditDecision, CustomerFile, DecisionFix } from '../../../../reduxSaga/TypeRequest/onboarding';
 import { STEP, TABS, TOTAL_STAGES, goToTab, stageProps } from '../../const';
@@ -70,6 +70,7 @@ const ApiApplicationStatus = () => {
     const { route, params } = targetForScreen(screen, file);
     navigation.navigate(route, params);
   };
+  const readOnly = readOnlyFile(file);
   const refresh: ActionBarAction = { label: 'Refresh', icon: 'refresh', loading: read.loading, onPress: load };
   const customers: ActionBarAction = { label: 'Back to customers', onPress: () => goToTab(navigation, TABS.CUSTOMERS) };
 
@@ -111,11 +112,11 @@ const ApiApplicationStatus = () => {
               tone: f.done ? ('success' as const) : f.required ? ('danger' as const) : ('neutral' as const),
               title: f.title,
               subtitle: [f.done ? 'Done' : f.required ? 'To fix' : 'Optional', f.note].filter(Boolean).join(' · '),
-              right: f.done ? undefined : <AppButton size="sm" variant="tonal" title="Fix" onPress={() => fixIt(f)} />,
-              onPress: () => fixIt(f),
+              right: f.done || readOnly ? undefined : <AppButton size="sm" variant="tonal" title="Fix" onPress={() => fixIt(f)} />,
+              onPress: readOnly ? undefined : () => fixIt(f),
             }))}
           />
-        ) : (
+        ) : readOnly ? null : (
           <ListCard
             items={[
               { icon: 'trending', title: 'Change the income', subtitle: 'Business, household and other loans', onPress: () => navigation.navigate(MFI_ROUTES.INCOME_ASSESSMENT) },
@@ -208,7 +209,12 @@ const ApiApplicationStatus = () => {
       stage={stageProps(STEP.approval)}
       onRefresh={load}
       refreshing={read.loading}
-      footer={<ActionBar layout={actions.length > 1 ? 'row' : undefined} actions={actions} />}>
+      footer={
+        // Another officer's customer (`canEdit` false): nothing here changes the file; a paid-out loan can still be opened.
+        readOnly
+          ? <ActionBar hint={readOnlyText(file)} actions={[file.loanAccountId ? { label: 'Open the loan', icon: 'arrowRight', onPress: () => navigation.navigate(MFI_ROUTES.LOAN_ACCOUNT, { loanId: file.loanAccountId }) } : customers]} />
+          : <ActionBar layout={actions.length > 1 ? 'row' : undefined} actions={actions} />
+      }>
       {read.error && !read.loading ? (
         <Callout tone={read.error.status === 0 ? 'warning' : 'danger'} icon="alert" title="Could not refresh" description={read.error.message} action={{ label: 'Retry', onPress: load }} />
       ) : null}

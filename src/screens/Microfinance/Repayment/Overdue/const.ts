@@ -1,7 +1,7 @@
 import { MEMBERS } from '../const';
 import { CollectMember } from '../types';
 
-export const CONTACT_RULE = 'Contact only 9 AM–7 PM. Be respectful; never pressure the member or the group.';
+export const CONTACT_RULE = 'Contact only in the allowed hours. Be respectful; never pressure the member or the group.';
 
 export const BUCKETS = [
   { label: 'All', value: 'all' },

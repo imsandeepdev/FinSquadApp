@@ -91,7 +91,7 @@ test('"Discard mine" reads the server’s file again and saves nothing', async (
 });
 
 test('a new customer whose answer is lost is not created twice: the same form again answers "repeated" and her file opens', async () => {
-  const app = await launch(R.NEW_CUSTOMER, undefined, { stage: null, setup: () => fake.api().loseNext.add('POST /mobile/customers') });
+  const app = await launch(R.NEW_CUSTOMER, { byHand: true }, { stage: null, setup: () => fake.api().loseNext.add('POST /mobile/customers') });
   await app.type('As on Aadhaar', 'Sunita Devi');
   await app.type('10 digits', '9812304310');
   await act(() => app.tree.root.findAll(n => n.type === AppDropdown && (n.props.sheetTitle === 'Gender' || n.props.title === 'Gender')).pop()!.props.onSelect('Female'));

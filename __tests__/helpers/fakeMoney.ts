@@ -37,6 +37,20 @@ const fresh = () => ({
     return { ...m, present: 0, absent: 0, startedAt: null, canClose: false, closing: null };
   })(),
   cash: copy(samples.cash),
+  /** 87: the officer's own receipts. Nothing waits until a test says so. */
+  receipts: {
+    today: '2026-12-22', day: '2026-12-22', view: 'day', total: { count: 0, amount: 0, cash: 0, upi: 0 },
+    waiting: { deposit: { count: 0, amount: 0 }, count: { count: 0, amount: 0 }, check: { count: 0, amount: 0 }, approve: { count: 0, amount: 0 } },
+    items: [] as any[],
+  },
+  /** 88: the past meetings of center 6. */
+  history: {
+    centerId: 6, name: 'Walk 0550',
+    items: [
+      { date: '2026-12-15', present: 1, absent: 1, closed: true, collected: 243, groups: [{ id: 5, name: 'Durga DF', members: [{ customerId: 900782, name: 'Meena Kumari', role: 'Leader', present: true }, { customerId: 900784, name: 'Geeta Verma', role: 'Member', present: false }] }] },
+      { date: '2026-12-08', present: 2, absent: 0, closed: false, collected: null, groups: [{ id: 5, name: 'Durga DF', members: [{ customerId: 900782, name: 'Meena Kumari', role: 'Leader', present: true }, { customerId: 900784, name: 'Geeta Verma', role: 'Member', present: true }] }] },
+    ],
+  },
   payments: new Map<string, any>(),
   deposits: new Map<string, any>(),
   /** The next payment or deposit is saved, but its answer is lost. */
@@ -84,6 +98,9 @@ const pay = (body: any): Reply => {
     covers: [{ no: 2, date: '2026-12-20', amount: body.amount, advance: false }],
   };
   loan.pendingAmount = (loan.pendingAmount ?? 0) + body.amount;
+  // 27 Dec 2026: while a payment waits for the branch nothing in advance; all that was due is in, so nothing can be collected now.
+  loan.waitsForBranch = loan.pendingAmount;
+  if (body.amount >= loan.dueNow) Object.assign(loan, { canCollect: false, most: 0, collectFrom: loan.next?.date ?? null });
   loan.instalmentsPending = (loan.instalmentsPending ?? 0) + 1;
   if (body.promise) {
     const label = state.loan.promiseReasons.find((r: any) => r.value === body.promise.reason)?.label ?? body.promise.reason;
@@ -219,6 +236,13 @@ export const handleMoney = (method: string, path: string, query: URLSearchParams
   if (route === 'GET /mobile/cash') return [200, copy(state.cash)];
   if (route === 'POST /mobile/deposits') return lost(deposit(body));
   if (route === 'GET /mobile/meetings') return [200, copy(state.meetings)];
+  if (route === 'GET /mobile/receipts') {
+    const day = query.get('day') ?? state.receipts.today;
+    if (day > state.receipts.today) return err(400, 'VALIDATION', 'This day is still to come');
+    return [200, { ...copy(state.receipts), day, view: query.get('view') === 'waiting' ? 'waiting' : 'day' }];
+  }
+  const past = /^\/mobile\/meetings\/(\d+)\/history$/.exec(path);
+  if (past) return Number(past[1]) === state.history.centerId ? [200, copy(state.history)] : err(404, 'CENTER_NOT_FOUND', 'Center not found');
   const meet = /^\/mobile\/meetings\/(\d+)(\/attendance|\/close)?$/.exec(path);
   if (meet) return Number(meet[1]) === state.meeting.centerId ? meetingCall(method, meet[2], body) : err(404, 'CENTER_NOT_FOUND', 'Center not found');
 

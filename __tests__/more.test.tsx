@@ -25,6 +25,30 @@ test('profile, numbers and tiles; a tile opens its screen; nothing is listed twi
   await app.unmount();
 });
 
+test('the officer’s card opens My profile: details, who to call, the branch office, this phone; Settings opens the settings', async () => {
+  const { Linking } = require('react-native');
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const app = await launch('MainApp');
+  await app.press('More', { exact: true });
+  await app.press('Pinky Sharma');
+  app.expectRoute(R.MY_PROFILE);
+  for (const t of ['My profile', 'Staff ID EMP0019', 'My details', 'Who I report to', fake.USER.branchManager.name, 'Branch Manager', 'You report to them', 'Area Manager', 'If the branch cannot help', 'Logged in', 'Branch office', 'This phone', 'Approved']) {
+    expect(app.see(t)).toBe(true);
+  }
+  // All of it is the server's (2): the one the officer reports to first, and no sample text.
+  for (const t of ['Suresh Chandra', 'Relationship Manager', 'Vikram Singh', '98100 00018', '1st Floor, 24 Hazratganj']) expect(app.see(t)).toBe(true);
+  expect(app.see('Sample details')).toBe(false);
+  expect(app.see(fake.USER.branchManager.mobile.replace(/^(\d{5})(\d{5})$/, '$1 $2'))).toBe(true);
+  await app.press('Call'); // every card has one: the dialer opens with that person's number
+  expect(openURL.mock.calls.pop()![0]).toMatch(/^tel:\d{10}$/);
+  await app.press('Open in Maps');
+  expect(openURL.mock.calls.pop()![0]).toMatch(/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[\d.]+,[\d.]+$/);
+  await app.press('Settings');
+  app.expectRoute(R.PROFILE);
+  openURL.mockRestore();
+  await app.unmount();
+});
+
 test('collapsing header: Home carries chips and More a line that fade into the header', async () => {
   const app = await launch('MainApp');
   expect(app.text()).toMatch(/\d+ KYC\d+ GRT\d+ credit\d+ disburse/);
@@ -57,6 +81,21 @@ test('Follow-ups opens the overdue list with only the open promises; the whole l
   expect(app.see('Only loans with a promise to pay that is not kept yet.')).toBe(true);
   await app.press('Show the whole overdue list');
   expect(app.see('Only loans with a promise to pay that is not kept yet.')).toBe(false);
+  await app.unmount();
+});
+
+test('Settings: grouped rows, Change password opens its sheet, the ID card is not a link, no made-up offline numbers', async () => {
+  const app = await launch(R.PROFILE);
+  for (const t of ['Settings', 'Appearance', 'Dark mode', 'App language', 'Security', 'Change password', 'This phone', 'Work', 'MF01 · Microfinance (JLG)', 'Data on this phone', 'Everything is on the server', 'Log out']) {
+    expect(app.see(t)).toBe(true);
+  }
+  expect(app.see('86 customers')).toBe(false);
+  expect(app.see('Log out is blocked')).toBe(false);
+  await app.press('Change password');
+  expect(app.see('Current password')).toBe(true);
+  // The ID card only shows who is logged in: no way to My profile from here.
+  expect(app.see('My profile')).toBe(false);
+  expect(app.see('Staff ID EMP0019')).toBe(true);
   await app.unmount();
 });
 

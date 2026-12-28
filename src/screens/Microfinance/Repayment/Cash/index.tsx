@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { ActionBar, AppButton, AppText, Callout, Card, EmptyState, KeyValueList, ListRow, MeterBar, NextStepCard, ScreenLayout, SectionCard, StatusChip } from '../../../../components';
 import { ENDPOINTS } from '../../../../reduxSaga/Config';
 import { responsiveSize as rs } from '../../../../res';
+import { MFI_ROUTES } from '../../../../utils/const';
 import { formatMoney } from '../../../../utils/format';
 import { useTheme } from '../../../../utils/provider/themeProvider';
 import { useToast } from '../../../../utils/provider/toastProvider';
@@ -17,6 +18,7 @@ import FileGate from '../../Onboarding/FileGate';
 import { useCollectApi } from '../../useStageApi';
 import { useOpenFile } from '../../useOpenFile';
 import PendingSave from '../PendingSave';
+import StatRow from '../StatRow';
 import DepositSheet from './DepositSheet';
 
 const STATUS: Record<Deposit['status'], { label: string; tone: 'warning' | 'success' | 'danger'; icon: 'clock' | 'check' | 'xCircle' }> = {
@@ -141,6 +143,13 @@ const CashScreen = () => {
           {cash.fromEarlierDays > 0 ? <AppText variant="sm" tone="warning" bold num>{`${formatMoney(cash.fromEarlierDays)} is from earlier days`}</AppText> : null}
           {cash.waiting > 0 ? <AppText variant="sm" tone="muted" num>{`${formatMoney(cash.waiting)} deposited, the branch has not counted it yet`}</AppText> : null}
         </View>
+        {/* The day's cash book, only when something was taken or deposited today (64 `depositedToday`, 27 Dec 2026). */}
+        {cash.collectedToday > 0 || (cash.depositedToday ?? 0) > 0 ? (
+          <StatRow items={[{ label: 'Taken today', value: formatMoney(cash.collectedToday) }, ...(cash.depositedToday === undefined ? [] : [{ label: 'Deposited today', value: formatMoney(cash.depositedToday) }])]} />
+        ) : null}
+      </Card>
+      <Card padded={false}>
+        <ListRow icon="receipt" title="My receipts" subtitle="What you took, and whose turn each receipt is" onPress={() => navigation.navigate(MFI_ROUTES.MY_RECEIPTS)} />
       </Card>
       {cash.overLimit ? <Callout tone="warning" icon="alert" title="Above your cash limit" description="Deposit it soon. You can still collect." /> : null}
       {cash.cashInHand < 0 ? (

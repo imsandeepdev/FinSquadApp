@@ -2,7 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { StatusMap } from '../../TypeRequest/common/apiTypes';
 import {
   AttendanceBody, Cash, CloseMeetingBody, Collections, CollectionsQuery, DepositBody, DepositForm, DepositResponse, FollowupBody, FollowupForm,
-  FollowupResponse, LoanAccount, Meeting, Meetings, PaymentBody, PaymentForm, PaymentResponse, PayoffForm, PayoffQuote, RepeatOffer,
+  FollowupResponse, LoanAccount, Meeting, MeetingHistory, Meetings, OwnReceipts, PaymentBody, PaymentForm, PaymentResponse, PayoffForm, PayoffQuote, ReceiptsQuery, RepeatOffer,
 } from '../../TypeRequest/collect';
 import { CustomerFile } from '../../TypeRequest/onboarding';
 import { apiAction, statusReducers } from '../common/apiStatus';
@@ -34,6 +34,10 @@ export const collectRequests = {
   fetchMeetings: apiAction<void, Meetings>('collect/fetchMeetings'),
   /** 70. */
   fetchMeeting: apiAction<number, Meeting>('collect/fetchMeeting'),
+  /** 88. Past meetings of one center. */
+  fetchMeetingHistory: apiAction<number, MeetingHistory>('collect/fetchMeetingHistory'),
+  /** 87. The officer's receipts of a day, or all that wait. */
+  fetchReceipts: apiAction<ReceiptsQuery, OwnReceipts>('collect/fetchReceipts'),
   /** 71. */
   markAttendance: apiAction<{ centerId: number; body: AttendanceBody }, Meeting>('collect/markAttendance'),
   /** 72. Cannot be undone. */
@@ -69,12 +73,16 @@ export interface CollectState {
   pendingFollowup: FollowupBody | null;
   /** 75 of the loan asked last. */
   repeat: RepeatOffer | null;
+  /** 87 as asked last (a day, or the waiting ones). */
+  receipts: OwnReceipts | null;
+  /** 88 of the center asked last. */
+  history: MeetingHistory | null;
   status: StatusMap<CollectApiKey>;
 }
 
 const initialState: CollectState = {
   collections: null, loanId: null, loan: null, pendingPayment: null, cash: null, pendingDeposit: null, payoff: null, meetings: null, centerId: null, meeting: null,
-  pendingFollowup: null, repeat: null, status: {},
+  pendingFollowup: null, repeat: null, receipts: null, history: null, status: {},
 };
 
 const collectSlice = createSlice({
@@ -114,6 +122,12 @@ const collectSlice = createSlice({
     },
     repeatLoaded(state, { payload }: PayloadAction<RepeatOffer>) {
       state.repeat = payload;
+    },
+    receiptsLoaded(state, { payload }: PayloadAction<OwnReceipts | null>) {
+      state.receipts = payload;
+    },
+    historyLoaded(state, { payload }: PayloadAction<MeetingHistory | null>) {
+      state.history = payload;
     },
     cashLoaded(state, { payload }: PayloadAction<Cash>) {
       state.cash = payload;

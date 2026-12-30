@@ -8,7 +8,7 @@ import type { RootState } from '../../Store';
 import { ApiRequestAction } from '../../TypeRequest/common/apiTypes';
 import { ConfirmationOtpResponse, ConfirmationView, ConfirmBody, ConfirmResponse, DeclineBody } from '../../TypeRequest/loan';
 import { CustomerFile } from '../../TypeRequest/onboarding';
-import { spotIfKnown } from '../../../utils/location';
+import { spotIfKnown } from '../../../common/utils/location';
 import { clientError, runApi } from '../common/apiSaga';
 import { customerId } from '../onboarding';
 

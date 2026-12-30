@@ -4,8 +4,8 @@
  */
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import SignaturePad from '../src/components/SignaturePad';
-import { ThemeProvider } from '../src/utils/provider/themeProvider';
+import SignaturePad from '../src/common/components/SignaturePad';
+import { ThemeProvider } from '../src/common/utils/provider/themeProvider';
 
 const touch = { touchActive: true, startPageX: 0, startPageY: 0, startTimeStamp: 0, currentPageX: 0, currentPageY: 0, currentTimeStamp: 0, previousPageX: 0, previousPageY: 0, previousTimeStamp: 0 };
 let time = 0;

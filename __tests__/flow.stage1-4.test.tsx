@@ -6,8 +6,8 @@
 import { StyleSheet } from 'react-native';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { AppDatePicker, AppDropdown } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { AppDatePicker, AppDropdown } from '../src/common/components';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
 jest.useFakeTimers();

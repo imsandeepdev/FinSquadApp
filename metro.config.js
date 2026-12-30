@@ -3,7 +3,7 @@ const path = require('path');
 const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
 
 /** The git-ignored test login (Login's "Fill test login"): a release bundle, or a checkout without it, gets an empty module instead. */
-const DEV_LOGIN = path.join(__dirname, 'src/screens/Login/devLogin.local.ts');
+const DEV_LOGIN = path.join(__dirname, 'src/common/screens/Login/devLogin.local.ts');
 
 /**
  * Metro configuration

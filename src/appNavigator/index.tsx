@@ -2,13 +2,14 @@ import React from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import {createStackNavigator, TransitionPresets} from '@react-navigation/stack';
 
-import Splash from '../screens/Splash';
-import Login from '../screens/Login';
-import Register from '../screens/Register';
-import BottomTabs from '../components/BottomTabs';
+import Splash from '../common/screens/Splash';
+import Login from '../common/screens/Login';
+import Register from '../common/screens/Register';
+import BottomTabs from '../agent/BottomTabs';
 import {navigationRef} from './navigationService';
-import { NAVIGATE_NAME } from '../utils/const';
-import { MFI_SCREENS, MFI_MODAL_ROUTES } from './microfinanceRoutes';
+import { NAVIGATE_NAME } from '../common/utils/const';
+import { MFI_SCREENS, MFI_MODAL_ROUTES } from '../agent/routes';
+import { STAFF_SCREENS } from '../staff/routes';
 
 const Stack = createStackNavigator();
 
@@ -32,8 +33,8 @@ const AppNavigator = () => {
         <Stack.Screen name={NAVIGATE_NAME.REGISTER} component={Register} />
         <Stack.Screen name="MainApp" component={BottomTabs} />
 
-        {/* Microfinance (JLG) flow: see src/screens/Microfinance */}
-        {MFI_SCREENS.map(({name, component}) => (
+        {/* Agent flow: src/agent/screens. Management roles: src/staff/screens (none yet). */}
+        {[...MFI_SCREENS, ...STAFF_SCREENS].map(({name, component}) => (
           <Stack.Screen
             key={name}
             name={name}

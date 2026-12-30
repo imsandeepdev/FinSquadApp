@@ -18,17 +18,17 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { createStackNavigator } from '@react-navigation/stack';
 import { Provider } from 'react-redux';
 
-import { ThemeProvider } from '../../src/utils/provider/themeProvider';
-import { RoleProvider } from '../../src/utils/provider/roleProvider';
-import { ToastProvider } from '../../src/utils/provider/toastProvider';
-import { DialogProvider } from '../../src/utils/provider/dialogProvider';
-import { KeyboardProvider } from '../../src/utils/provider/keyboardProvider';
-import { MFI_SCREENS } from '../../src/appNavigator/microfinanceRoutes';
-import BottomTabs from '../../src/components/BottomTabs';
-import Splash from '../../src/screens/Splash';
-import Login from '../../src/screens/Login';
-import Register from '../../src/screens/Register';
-import { MFI_ROUTES } from '../../src/utils/const';
+import { ThemeProvider } from '../../src/common/utils/provider/themeProvider';
+import { RoleProvider } from '../../src/common/utils/provider/roleProvider';
+import { ToastProvider } from '../../src/common/utils/provider/toastProvider';
+import { DialogProvider } from '../../src/common/utils/provider/dialogProvider';
+import { KeyboardProvider } from '../../src/common/utils/provider/keyboardProvider';
+import { MFI_SCREENS } from '../../src/agent/routes';
+import BottomTabs from '../../src/agent/BottomTabs';
+import Splash from '../../src/common/screens/Splash';
+import Login from '../../src/common/screens/Login';
+import Register from '../../src/common/screens/Register';
+import { MFI_ROUTES } from '../../src/common/utils/const';
 import { keepPending, saveAuthToken } from '../../src/reduxSaga/Config';
 import { PHONE_KNOWN, REMEMBERED_LOGIN } from '../../src/reduxSaga/Helper/auth/authHelper';
 import { authActions, sessionCleared } from '../../src/reduxSaga/Slice/auth/authSlice';

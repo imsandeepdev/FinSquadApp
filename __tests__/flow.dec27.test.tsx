@@ -5,11 +5,11 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { DenominationGrid } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { DenominationGrid } from '../src/common/components';
 import { groupCollect, hourText, nextMeeting, nextToCollect, receiptWay, shiftDay } from '../src/reduxSaga/Helper/collect/collectHelper';
 import { readOnlyFile } from '../src/reduxSaga/Helper/onboarding/onboardingHelper';
-import { byCenter } from '../src/screens/Microfinance/Repayment/Collect/const';
+import { byCenter } from '../src/agent/screens/Repayment/Collect/const';
 
 jest.useFakeTimers();
 

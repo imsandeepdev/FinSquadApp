@@ -8,8 +8,8 @@ import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
 import samples from './helpers/moneySamples.json';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { AppDatePicker, DenominationGrid } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { AppDatePicker, DenominationGrid } from '../src/common/components';
 import { keepPending, loadPending } from '../src/reduxSaga/Config';
 import { pendingPaymentKey } from '../src/reduxSaga/Helper/collect/collectHelper';
 

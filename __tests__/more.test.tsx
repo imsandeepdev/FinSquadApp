@@ -1,11 +1,11 @@
 /** More tab: the profile with its numbers, the money tiles, and every other screen by section, each opening its screen. */
 import ReactTestRenderer from 'react-test-renderer';
 import { fake, launch } from './helpers/flow';
-import { MFI_ROUTES as R } from '../src/utils/const';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 import { keepPending, loadPending } from '../src/reduxSaga/Config';
 import { authActions } from '../src/reduxSaga/Slice/auth/authSlice';
 import { store } from '../src/reduxSaga/Store';
-import CallButton from '../src/screens/Microfinance/CallButton';
+import CallButton from '../src/agent/screens/CallButton';
 
 jest.useFakeTimers();
 

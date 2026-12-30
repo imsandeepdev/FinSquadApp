@@ -11,6 +11,16 @@ An agent takes a customer through a 10-stage loan journey, from onboarding to re
 Three roles, sent by the server in `user.role` and mapped by `roleFromUser` (`src/reduxSaga/Helper/auth/authHelper.ts`):
 `FIELD_OFFICER` (default), `CREDIT_OFFICER`, `BRANCH_MANAGER`. Read with `useRole()`.
 
+## 1a. Folders by role
+
+| Folder | What |
+| --- | --- |
+| `src/agent/` | The field officer's app: `screens/` (the 10 stages), `routes.ts`, `BottomTabs/` |
+| `src/staff/` | Branch Manager, Credit Manager and other management roles: `routes.ts` (empty for now), screens go in `screens/` |
+| `src/common/` | Used by every role: `components/`, `res/`, `utils/`, `screens/` (Splash, Login, Register) |
+| `src/appNavigator/` | The one stack; it lists the common screens, then `agent/routes.ts` and `staff/routes.ts` |
+| `src/reduxSaga/` | The one store for every role, in feature folders |
+
 ## 2. Start-up and navigation
 
 ```
@@ -29,10 +39,10 @@ index.js -> App.tsx
 | What | Where |
 | --- | --- |
 | Stack navigator | `src/appNavigator/index.tsx` |
-| Screen registry and modal routes | `src/appNavigator/microfinanceRoutes.ts` (`MFI_SCREENS`, `MFI_MODAL_ROUTES`) |
-| Route names | `src/utils/const/index.ts` (`NAVIGATE_NAME`, `MFI_ROUTES`) |
-| Tab set | `src/components/BottomTabs/index.tsx` |
-| Jump to a tab from any screen | `goToTab(navigation, TABS.X)` in `src/screens/Microfinance/const.ts` |
+| Screen registry and modal routes | `src/agent/routes.ts` (`MFI_SCREENS`, `MFI_MODAL_ROUTES`) |
+| Route names | `src/common/utils/const/index.ts` (`NAVIGATE_NAME`, `MFI_ROUTES`) |
+| Tab set | `src/agent/BottomTabs/index.tsx` |
+| Jump to a tab from any screen | `goToTab(navigation, TABS.X)` in `src/agent/screens/const.ts` |
 | Navigation outside React (session expiry) | `navigationRef` in `src/appNavigator/navigationService.ts` |
 
 A 401 on any logged-in call (or `DEVICE_SESSION_REQUIRED`) dispatches `sessionExpired`: the token is cleared and the stack is reset to Login. When the branch or another phone ended the session (`DEVICE_CHANGED`, `PHONE_REMOVED`, `AGENT_BLOCKED`), Login shows the server's sentence until the next login.
@@ -41,9 +51,9 @@ The nine saves that may be sent again (5, 12 to 15, 18, 23, 33, 34) go through `
 
 ## 3. The 10 stages
 
-Defined once in `src/screens/Microfinance/const.ts` (`STAGES`, `STEP`, `stageProps`). The order of the list is the stage number.
+Defined once in `src/agent/screens/const.ts` (`STAGES`, `STEP`, `stageProps`). The order of the list is the stage number.
 
-| # | Key | Stage | Who | Screens (`src/screens/Microfinance/...`) |
+| # | Key | Stage | Who | Screens (`src/agent/screens/...`) |
 | --- | --- | --- | --- | --- |
 | 1 | onboard | Customer onboarding | Field officer | `Onboarding/`: NewCustomer, Consent, AadhaarKyc, FaceMatch, PersonalDetails, Address, OtherKyc, CreditCheck, CustomerOnboarding (the customer's file) |
 | 2 | income | Income assessment | Field officer | `Income/IncomeAssessment` |
@@ -77,7 +87,7 @@ Several screens exist twice. `index.tsx` picks one by route param:
 - a numeric id (`groupId`, `centerId`, `loanId`, `customerId`) opens `Api*.tsx`, which talks to the server;
 - an old demo param (`group`, `code`) opens `Demo*.tsx`, which uses `Microfinance/mock.ts`.
 
-Find them with `find src/screens/Microfinance -name 'Api*.tsx' -o -name 'Demo*.tsx'`.
+Find them with `find src/agent/screens -name 'Api*.tsx' -o -name 'Demo*.tsx'`.
 
 ## 4. Data layer: `src/reduxSaga/`
 
@@ -127,12 +137,12 @@ Never pass Aadhaar, PAN, OTP, signatures or photos to it.
 
 ## 5. UI kit
 
-- Components: `src/components/` (ScreenLayout, ScreenHeader, ActionBar, Card, AppText, AppButton, AppIcon, BottomSheet, StatusChip, SignaturePad, ...). Compose screens from these.
-- Theme: `src/res/` (colors, tokens, responsiveSize) through `useTheme()`. Crimson light theme; the default is always light.
+- Components: `src/common/components/` (ScreenLayout, ScreenHeader, ActionBar, Card, AppText, AppButton, AppIcon, BottomSheet, StatusChip, SignaturePad, ...). Compose screens from these.
+- Theme: `src/common/res/` (colors, tokens, responsiveSize) through `useTheme()`. Crimson light theme; the default is always light.
 - Do not hard-code hex colours or `fontFamily`. Caps labels are `AppText variant="caps"`.
 - Screen layout on disk: `<Area>/<Screen>/index.tsx` with `styles.ts` and `const.ts`; sub-parts in sub-folders.
-- Providers (`src/utils/provider/`): theme, role, toast (`useToast`), dialog (confirm), keyboard, form focus.
-- Motion helpers: `src/utils/motion`. Device info: `src/utils/device`. GPS: `src/utils/location.ts`. Push: `src/utils/pushToken.ts` (Firebase messaging).
+- Providers (`src/common/utils/provider/`): theme, role, toast (`useToast`), dialog (confirm), keyboard, form focus.
+- Motion helpers: `src/common/utils/motion`. Device info: `src/common/utils/device`. GPS: `src/common/utils/location.ts`. Push: `src/common/utils/pushToken.ts` (Firebase messaging).
 
 ## 6. Server and login
 

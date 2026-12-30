@@ -1,5 +1,5 @@
 /** Onboarding helpers: next screen, photo view source, step results, file checks. */
-import { MFI_ROUTES } from '../../../utils/const';
+import { MFI_ROUTES } from '../../../common/utils/const';
 import { ENDPOINTS, getAuthToken } from '../../Config';
 import { buildUrl } from '../../Request/common/apiRequest';
 import { ApiError, UploadFile } from '../../TypeRequest/common/apiTypes';

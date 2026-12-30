@@ -1,6 +1,6 @@
 /** Payout · center declaration (56, 57). */
 import { call, put } from 'redux-saga/effects';
-import { spotIfKnown } from '../../../utils/location';
+import { spotIfKnown } from '../../../common/utils/location';
 import { payoutApi } from '../../Request/payout';
 import { payoutActions } from '../../Slice/payout/payoutSlice';
 import { ApiRequestAction } from '../../TypeRequest/common/apiTypes';

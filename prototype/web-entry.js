@@ -3,7 +3,7 @@ import './shims/screen-size';
 import { AppRegistry } from 'react-native-web';
 import App from '../App';
 import { navigationRef } from '../src/appNavigator/navigationService';
-import { MFI_ROUTES } from '../src/utils/const';
+import { MFI_ROUTES } from '../src/common/utils/const';
 
 // The page around the phone (screen picker, test scripts) may open a screen directly.
 window.__nav = navigationRef;

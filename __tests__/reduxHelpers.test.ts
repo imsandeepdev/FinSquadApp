@@ -1,5 +1,5 @@
 /** Unit tests for the API layer's helpers, the income form mapper and the loan slice's stale-data rules. */
-import { MFI_ROUTES as R } from '../src/utils/const';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 import { apiDateToDate, errorFromResponse, errorList, fromApiDate, isSessionError, toApiDate } from '../src/reduxSaga/Helper/common/apiHelper';
 import { documentLine, fileProblem, formatsLine, missingDocuments } from '../src/reduxSaga/Helper/common/documentHelper';
 import { fieldRules, visibleBody } from '../src/reduxSaga/Helper/common/fieldHelper';
@@ -10,9 +10,9 @@ import {
 import { creditCheckDone, creditCheckFailed, nextTarget, pinProblem, routeForError, routeForScreen } from '../src/reduxSaga/Helper/onboarding/onboardingHelper';
 import loan, { loanActions } from '../src/reduxSaga/Slice/loan/loanSlice';
 import { onboardingActions } from '../src/reduxSaga/Slice/onboarding/onboardingSlice';
-import { blankForm, earnerProblems, fromIncomeAssessment, incomeFieldErrors, linesOf, toIncomeBody } from '../src/screens/Microfinance/Income/IncomeAssessment/api';
-import { INCOME_LOOKUPS, SCENARIOS } from '../src/screens/Microfinance/Income/IncomeAssessment/const';
-import { activityTotals, assess } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';
+import { blankForm, earnerProblems, fromIncomeAssessment, incomeFieldErrors, linesOf, toIncomeBody } from '../src/agent/screens/Income/IncomeAssessment/api';
+import { INCOME_LOOKUPS, SCENARIOS } from '../src/agent/screens/Income/IncomeAssessment/const';
+import { activityTotals, assess } from '../src/agent/screens/Income/IncomeAssessment/utils';
 import * as fake from './helpers/fakeApi';
 
 const scheme = { id: 1, code: 'MF_INCOME_GEN', name: 'Income Generation', minAmount: 10000, amountStep: 1000, eligibleAmount: 37000, tenures: [12], frequencies: ['WEEKLY'], purposes: [], interestRate: 24, insurancePercent: 1.5, insuranceAmount: null, startsOn: null, fields: {}, documents: [] } as any;
@@ -297,7 +297,7 @@ describe('errorFields: which input a refused save is about', () => {
 
 describe('footer layout', () => {
   test('two short actions share a line; long labels, three actions and an outlined side action stack', () => {
-    const { defaultLayout } = require('../src/components/ActionBar');
+    const { defaultLayout } = require('../src/common/components/ActionBar');
     const a = (label: string, variant?: string) => ({ label, variant, onPress: () => undefined });
     expect(defaultLayout([a('Change consent'), a('Verify OTP')])).toBe('row');
     expect(defaultLayout([a('Refresh'), a('Get ready for the payout')])).toBe('row');
@@ -310,7 +310,7 @@ describe('footer layout', () => {
 
 describe('pages opened on the phone', () => {
   test('distance on the phone, and a group that does not say how it trains is REQUIRED', () => {
-    const { metresApart } = require('../src/utils/location');
+    const { metresApart } = require('../src/common/utils/location');
     const { cgtMode } = require('../src/reduxSaga/Helper/group/groupHelper');
     expect(metresApart({ latitude: 26.7, longitude: 80.9 }, { latitude: 26.7, longitude: 80.9 })).toBe(0);
     // 0.01° of latitude is about 1.1 km

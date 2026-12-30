@@ -1,6 +1,6 @@
 /** Collection and cash helpers: ids for money saves, counted notes, call hours, promise days. */
-import { formatMoney } from '../../../utils/format';
-import type { DenominationCounts } from '../../../components/DenominationGrid';
+import { formatMoney } from '../../../common/utils/format';
+import type { DenominationCounts } from '../../../common/components/DenominationGrid';
 import { ApiError } from '../../TypeRequest/common/apiTypes';
 import { Denominations, NoteCount, MeetingAhead, MeetingMember, Meetings, OwnReceipt, ReceiptTurn } from '../../TypeRequest/collect';
 

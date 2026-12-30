@@ -1,11 +1,11 @@
 import React from 'react';
 import { Keyboard } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
-import { KeyboardProvider, useKeyboard } from '../src/utils/provider/keyboardProvider';
+import { KeyboardProvider, useKeyboard } from '../src/common/utils/provider/keyboardProvider';
 import { fake, launch } from './helpers/flow';
 import { TextInput } from 'react-native';
-import OtpInput from '../src/components/OtpInput';
-import { ThemeProvider } from '../src/utils/provider/themeProvider';
+import OtpInput from '../src/common/components/OtpInput';
+import { ThemeProvider } from '../src/common/utils/provider/themeProvider';
 
 jest.useFakeTimers();
 

@@ -5,9 +5,9 @@
  */
 import { ReactTestInstance } from 'react-test-renderer';
 import { App, launch } from './helpers/flow';
-import { ActionBar, AppButton, NextStepCard } from '../src/components';
-import QuoteBar from '../src/screens/Microfinance/Application/LoanApplication/QuoteBar';
-import { MFI_ROUTES as R } from '../src/utils/const';
+import { ActionBar, AppButton, NextStepCard } from '../src/common/components';
+import QuoteBar from '../src/agent/screens/Application/LoanApplication/QuoteBar';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 
 jest.useFakeTimers();
 

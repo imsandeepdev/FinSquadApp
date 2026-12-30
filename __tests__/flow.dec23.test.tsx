@@ -5,8 +5,8 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { ChipGroup, DenominationGrid } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { ChipGroup, DenominationGrid } from '../src/common/components';
 import { keepPending, loadPending } from '../src/reduxSaga/Config';
 import { canCallNow, pendingFollowupKey, pendingPaymentKey } from '../src/reduxSaga/Helper/collect/collectHelper';
 import { nextTarget, targetForError } from '../src/reduxSaga/Helper/onboarding/onboardingHelper';

@@ -7,11 +7,11 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { AppDatePicker, AppDropdown, DenominationGrid } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { AppDatePicker, AppDropdown, DenominationGrid } from '../src/common/components';
 import { noteCountOf } from '../src/reduxSaga/Helper/collect/collectHelper';
 import { fieldRules } from '../src/reduxSaga/Helper/common/fieldHelper';
-import { toIncomeBody } from '../src/screens/Microfinance/Income/IncomeAssessment/api';
+import { toIncomeBody } from '../src/agent/screens/Income/IncomeAssessment/api';
 
 jest.useFakeTimers();
 

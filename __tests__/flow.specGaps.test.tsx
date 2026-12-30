@@ -5,13 +5,13 @@
 import ReactTestRenderer from 'react-test-renderer';
 import Geolocation from '@react-native-community/geolocation';
 import { App, fake, launch, settle } from './helpers/flow';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { AppTextInput } from '../src/components';
-import { isDrawn } from '../src/components/SignaturePad';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { AppTextInput } from '../src/common/components';
+import { isDrawn } from '../src/common/components/SignaturePad';
 import { passwordProblem } from '../src/reduxSaga/Helper/auth/authHelper';
 import { keepPending, loadPending } from '../src/reduxSaga/Config';
-import { spotIfKnown } from '../src/utils/location';
-import { activityTotals } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';
+import { spotIfKnown } from '../src/common/utils/location';
+import { activityTotals } from '../src/agent/screens/Income/IncomeAssessment/utils';
 
 jest.useFakeTimers();
 
@@ -335,7 +335,7 @@ describe('center flow against API 21 to 28', () => {
 });
 
 test('a made-up GPS: the real app says so and is refused; only a debug build marks it a test location', () => {
-  const { placeFlags } = require('../src/utils/location');
+  const { placeFlags } = require('../src/common/utils/location');
   expect(placeFlags(false, false)).toEqual({});
   expect(placeFlags(false, true)).toEqual({}); // a real fix is never marked
   expect(placeFlags(true, false)).toEqual({ isMockLocation: true }); // release build

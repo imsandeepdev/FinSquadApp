@@ -1,6 +1,6 @@
 /** Notifications (77): icon, the screen a line opens, and the "Today" / "Earlier" split. */
-import type { IconName } from '../../../components';
-import { MFI_ROUTES } from '../../../utils/const';
+import type { IconName } from '../../../common/components';
+import { MFI_ROUTES } from '../../../common/utils/const';
 import { AgentNotification, NotificationKind } from '../../TypeRequest/home/homeTypes';
 
 const ICONS: Record<NotificationKind, IconName> = { CREDIT: 'shieldCheck', PAYOUT: 'banknote', PAYMENT: 'receipt', PAPERS: 'file', CASH: 'wallet', GROUP: 'users' };

@@ -1,6 +1,6 @@
-import { MEMBERS } from '../src/screens/Microfinance/Repayment/const';
-import { buildReceipt } from '../src/screens/Microfinance/Repayment/CollectPayment/receipt';
-import { CollectForm } from '../src/screens/Microfinance/Repayment/types';
+import { MEMBERS } from '../src/agent/screens/Repayment/const';
+import { buildReceipt } from '../src/agent/screens/Repayment/CollectPayment/receipt';
+import { CollectForm } from '../src/agent/screens/Repayment/types';
 
 const form = (over: Partial<CollectForm>): CollectForm => ({
   collected: '0', mode: 'cash', upiRef: '', denoms: {}, paidBy: 'self', reason: '', promiseDate: '', sms: true, ...over,

@@ -6,9 +6,9 @@
  */
 import ReactTestRenderer from 'react-test-renderer';
 import { App, launch, sign } from './helpers/flow';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { formatINR } from '../src/utils/format';
-import { completeCgt, createGroup, getCreatedGroups, resetCreatedGroups, setVerification, signPledge } from '../src/screens/Microfinance/Group/groupStore';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { formatINR } from '../src/common/utils/format';
+import { completeCgt, createGroup, getCreatedGroups, resetCreatedGroups, setVerification, signPledge } from '../src/agent/screens/Group/groupStore';
 
 jest.useFakeTimers();
 

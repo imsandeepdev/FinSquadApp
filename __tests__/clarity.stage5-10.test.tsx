@@ -5,8 +5,8 @@
  */
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { App, launch } from './helpers/flow';
-import { ActionBar, AppButton, NextStepCard, StatusChip } from '../src/components';
-import { MFI_ROUTES as R } from '../src/utils/const';
+import { ActionBar, AppButton, NextStepCard, StatusChip } from '../src/common/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 
 jest.useFakeTimers();
 

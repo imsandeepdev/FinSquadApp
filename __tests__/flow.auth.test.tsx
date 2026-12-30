@@ -1,6 +1,6 @@
 import { App, fake, launch } from './helpers/flow';
-import * as roleProvider from '../src/utils/provider/roleProvider';
-import { MFI_ROUTES as R } from '../src/utils/const';
+import * as roleProvider from '../src/common/utils/provider/roleProvider';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 import { getAuthToken, loadPending } from '../src/reduxSaga/Config';
 import { REMEMBERED_LOGIN } from '../src/reduxSaga/Helper/auth/authHelper';
 import { store } from '../src/reduxSaga/Store';

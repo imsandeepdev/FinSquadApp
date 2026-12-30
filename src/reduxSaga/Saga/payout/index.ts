@@ -1,6 +1,6 @@
 import { PayloadAction } from '@reduxjs/toolkit';
 import { put, select, takeEvery, takeLatest, takeLeading } from 'redux-saga/effects';
-import { spotIfKnown } from '../../../utils/location';
+import { spotIfKnown } from '../../../common/utils/location';
 import { isSessionError } from '../../Helper/common/apiHelper';
 import { payoutApi } from '../../Request/payout';
 import { payoutActions, PayoutApiKey, payoutRequests } from '../../Slice/payout/payoutSlice';

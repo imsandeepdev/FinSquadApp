@@ -1,9 +1,9 @@
 import { eventChannel, EventChannel } from 'redux-saga';
 import { call, put, select, takeEvery, takeLatest, takeLeading } from 'redux-saga/effects';
 import { navigationRef } from '../../../appNavigator/navigationService';
-import { NAVIGATE_NAME } from '../../../utils/const';
-import { clearOpenedFiles } from '../../../utils/openFile';
-import { askToNotify, getPushToken, onPushToken } from '../../../utils/pushToken';
+import { NAVIGATE_NAME } from '../../../common/utils/const';
+import { clearOpenedFiles } from '../../../common/utils/openFile';
+import { askToNotify, getPushToken, onPushToken } from '../../../common/utils/pushToken';
 import { loadAuthToken, saveAuthToken } from '../../Config';
 import { getDeviceFields, isLoginSuccess } from '../../Helper/auth/authHelper';
 import { authApi } from '../../Request/auth/authApi';

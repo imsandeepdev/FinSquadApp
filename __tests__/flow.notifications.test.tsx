@@ -2,8 +2,8 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { StatusChip } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { StatusChip } from '../src/common/components';
 import { notificationGroups, notificationIcon, notificationTarget } from '../src/reduxSaga/Helper/home/homeHelper';
 
 jest.useFakeTimers();

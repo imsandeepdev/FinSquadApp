@@ -1,7 +1,7 @@
 import { launch } from './helpers/flow';
 
 // Motion on (it is off under jest by default, where Splash hands over instantly).
-jest.mock('../src/utils/motion', () => ({ ...jest.requireActual('../src/utils/motion'), motionEnabled: () => true }));
+jest.mock('../src/common/utils/motion', () => ({ ...jest.requireActual('../src/common/utils/motion'), motionEnabled: () => true }));
 jest.useFakeTimers();
 
 describe('Splash with motion on', () => {

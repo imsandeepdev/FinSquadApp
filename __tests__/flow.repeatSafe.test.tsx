@@ -4,8 +4,8 @@
  */
 import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle } from './helpers/flow';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { AppDatePicker, AppDropdown, AppTextInput } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { AppDatePicker, AppDropdown, AppTextInput } from '../src/common/components';
 import { newRecordKey } from '../src/reduxSaga/Request/common/repeatSafe';
 
 jest.useFakeTimers();

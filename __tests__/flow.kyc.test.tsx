@@ -6,7 +6,7 @@ import { Alert } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { App, fake, launch, settle } from './helpers/flow';
-import { MFI_ROUTES as R } from '../src/utils/const';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 
 jest.useFakeTimers();
 

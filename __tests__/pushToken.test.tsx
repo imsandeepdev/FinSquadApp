@@ -108,7 +108,7 @@ test('a new token from the phone is sent while logged in, and not after the logo
 });
 
 test('Android 13 and later ask with the system permission, older ones do not need it', async () => {
-  const { askToNotify } = require('../src/utils/pushToken');
+  const { askToNotify } = require('../src/common/utils/pushToken');
   withConfig();
   const [os, version] = [Platform.OS, Platform.Version];
   const request = jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('granted' as any);

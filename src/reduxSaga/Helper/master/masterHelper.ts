@@ -1,5 +1,5 @@
 /** Master data helpers: lookups to dropdown options, consents to send, PIN check. */
-import type { AppDropdownOption } from '../../../components/AppDropdown/types';
+import type { AppDropdownOption } from '../../../common/components/AppDropdown/types';
 import { ConsentGiven } from '../../TypeRequest/onboarding';
 import { ConsentText, ConsentType, LookupOption } from '../../TypeRequest/master/masterTypes';
 

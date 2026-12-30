@@ -1,6 +1,6 @@
-import { SCENARIOS } from '../src/screens/Microfinance/Income/IncomeAssessment/const';
-import { activityTotals, assess } from '../src/screens/Microfinance/Income/IncomeAssessment/utils';
-import { Scenario } from '../src/screens/Microfinance/Income/IncomeAssessment/types';
+import { SCENARIOS } from '../src/agent/screens/Income/IncomeAssessment/const';
+import { activityTotals, assess } from '../src/agent/screens/Income/IncomeAssessment/utils';
+import { Scenario } from '../src/agent/screens/Income/IncomeAssessment/types';
 
 const run = (s: Scenario) => {
   const seed = SCENARIOS[s];

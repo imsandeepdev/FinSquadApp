@@ -2,9 +2,9 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { Modal, Platform, TextInput } from 'react-native';
 import { App, fake, launch, settle } from './helpers/flow';
-import { AppTextInput } from '../src/components';
-import CalendarModal from '../src/components/CalendarModal';
-import { MFI_ROUTES as R } from '../src/utils/const';
+import { AppTextInput } from '../src/common/components';
+import CalendarModal from '../src/common/components/CalendarModal';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 
 jest.useFakeTimers();
 

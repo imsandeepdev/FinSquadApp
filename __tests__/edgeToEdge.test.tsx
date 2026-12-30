@@ -7,9 +7,9 @@ import { Platform, StyleSheet, View } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { StoryScreen } from '../src/components/StoryScreen';
-import { TabBar } from '../src/components/BottomTabs';
-import { ThemeProvider } from '../src/utils/provider/themeProvider';
+import { StoryScreen } from '../src/common/components/StoryScreen';
+import { TabBar } from '../src/agent/BottomTabs';
+import { ThemeProvider } from '../src/common/utils/provider/themeProvider';
 
 const BUTTONS = 48;
 

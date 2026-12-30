@@ -5,8 +5,8 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { App, fake, launch, settle, sign } from './helpers/flow';
 import { money } from './helpers/fakeMoney';
-import { MFI_ROUTES as R } from '../src/utils/const';
-import { AppDropdown, DenominationGrid } from '../src/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
+import { AppDropdown, DenominationGrid } from '../src/common/components';
 import { authRequests } from '../src/reduxSaga/Slice/auth/authSlice';
 import { collectRequests } from '../src/reduxSaga/Slice/collect/collectSlice';
 import { payoutRequests } from '../src/reduxSaga/Slice/payout/payoutSlice';

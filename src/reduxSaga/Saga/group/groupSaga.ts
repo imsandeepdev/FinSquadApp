@@ -17,7 +17,7 @@ import {
   RemoveMemberArgs,
   UpdateGroupBody,
 } from '../../TypeRequest/group/groupTypes';
-import { spotIfKnown } from '../../../utils/location';
+import { spotIfKnown } from '../../../common/utils/location';
 import { clientError, runApi } from '../common/apiSaga';
 
 /** The open group's id (from 28 or 29); 30 to 35 need it. */

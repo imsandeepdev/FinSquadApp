@@ -9,11 +9,11 @@
 import { Provider } from 'react-redux';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ThemeProvider } from './src/utils/provider/themeProvider';
-import { RoleProvider } from './src/utils/provider/roleProvider';
-import { ToastProvider } from './src/utils/provider/toastProvider';
-import { DialogProvider } from './src/utils/provider/dialogProvider';
-import { KeyboardProvider } from './src/utils/provider/keyboardProvider';
+import { ThemeProvider } from './src/common/utils/provider/themeProvider';
+import { RoleProvider } from './src/common/utils/provider/roleProvider';
+import { ToastProvider } from './src/common/utils/provider/toastProvider';
+import { DialogProvider } from './src/common/utils/provider/dialogProvider';
+import { KeyboardProvider } from './src/common/utils/provider/keyboardProvider';
 import AppNavigator from './src/appNavigator';
 import { store } from './src/reduxSaga/Store';
 

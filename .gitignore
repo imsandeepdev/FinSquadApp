@@ -81,4 +81,4 @@ android/keystore.properties
 /*.apk
 
 # Test login for the dev-only "Fill test login" button (never commit a password)
-src/screens/Login/devLogin.local.ts
+src/common/screens/Login/devLogin.local.ts

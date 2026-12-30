@@ -5,8 +5,8 @@
 import { Linking, Share } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { App, launch, settle } from './helpers/flow';
-import { PartStepper } from '../src/components';
-import { MFI_ROUTES as R } from '../src/utils/const';
+import { PartStepper } from '../src/common/components';
+import { MFI_ROUTES as R } from '../src/common/utils/const';
 
 jest.useFakeTimers();
 

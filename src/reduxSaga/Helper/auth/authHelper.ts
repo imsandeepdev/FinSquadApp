@@ -1,6 +1,6 @@
 /** Auth helpers: device fields for login, role mapping, login error text. */
 import { Platform } from 'react-native';
-import type { UserRole } from '../../../utils/provider/roleProvider';
+import type { UserRole } from '../../../common/utils/provider/roleProvider';
 import { keepPending } from '../../Config';
 import { ApiError } from '../../TypeRequest/common/apiTypes';
 import { AgentUser, BranchManager, DeviceFields, LoginRefusal, LoginResponse, LoginSuccess, RegisterWaiting, RememberedLogin } from '../../TypeRequest/auth/authTypes';

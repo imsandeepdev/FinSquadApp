@@ -10,6 +10,8 @@ import {navigationRef} from './navigationService';
 import { NAVIGATE_NAME } from '../common/utils/const';
 import { MFI_SCREENS, MFI_MODAL_ROUTES } from '../agent/routes';
 import { STAFF_SCREENS } from '../staff/routes';
+import StaffTabs from '../staff/StaffTabs';
+import { STAFF_APP } from '../staff/nav';
 
 const Stack = createStackNavigator();
 
@@ -32,8 +34,9 @@ const AppNavigator = () => {
         <Stack.Screen name={NAVIGATE_NAME.LOGIN} component={Login} />
         <Stack.Screen name={NAVIGATE_NAME.REGISTER} component={Register} />
         <Stack.Screen name="MainApp" component={BottomTabs} />
+        <Stack.Screen name={STAFF_APP} component={StaffTabs} />
 
-        {/* Agent flow: src/agent/screens. Management roles: src/staff/screens (none yet). */}
+        {/* Agent flow: src/agent/screens. The staff of the branch: src/staff/screens. */}
         {[...MFI_SCREENS, ...STAFF_SCREENS].map(({name, component}) => (
           <Stack.Screen
             key={name}

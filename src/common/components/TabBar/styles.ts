@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
-import { ThemeColorType } from "../../common/res/colors/theme.types";
-import { responsiveSize as rs } from "../../common/res";
+import { ThemeColorType } from "../../res/colors/theme.types";
+import { responsiveSize as rs } from "../../res";
 
 /** Icon and name on the white pill: dark in both themes, as the pill is white in both. */
 export const ON_PILL = '#111317';

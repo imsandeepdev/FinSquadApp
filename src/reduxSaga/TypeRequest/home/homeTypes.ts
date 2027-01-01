@@ -33,7 +33,8 @@ export interface HomeActivity {
   groupId?: number | null;
 }
 
-export type NotificationKind = 'CREDIT' | 'PAYOUT' | 'PAYMENT' | 'PAPERS' | 'CASH' | 'GROUP';
+/** BRANCH: the branch reminded the agent of a file (132). LEAD: a lead was given to the agent (151). */
+export type NotificationKind = 'CREDIT' | 'PAYOUT' | 'PAYMENT' | 'PAPERS' | 'CASH' | 'GROUP' | 'BRANCH' | 'LEAD';
 
 /** One line of 77: what someone else did with this officer's customer, group or cash. */
 export interface AgentNotification {
@@ -47,10 +48,12 @@ export interface AgentNotification {
   detail: string | null;
   read: boolean;
   /** The screen a tap opens, with the id it needs. */
-  opens?: 'APPLICATION' | 'CUSTOMER' | 'LOAN' | 'GROUP' | 'CASH' | (string & {}) | null;
+  opens?: 'APPLICATION' | 'CUSTOMER' | 'LOAN' | 'GROUP' | 'CASH' | 'LEAD' | (string & {}) | null;
   customerId?: number | null;
   loanId?: number | null;
   groupId?: number | null;
+  /** Only with `opens` LEAD. */
+  leadId?: number | null;
 }
 
 /** 77: the last `days` days, newest first. */
@@ -83,6 +86,8 @@ export interface HomeData {
   counts: { kycPending: number; grtToday: number; withCredit: number; payoutsPending: number; sentBack: number };
   /** The first sent-back customer. */
   sentBackName: string | null;
+  /** 30 Dec 2026: leads given to this agent that are still to be called. */
+  leadsToCall?: { total: number; items: { id: number; name: string }[] } | null;
   /** GRTs of today, and earlier ones not held yet. */
   grtToday: { groupId: number; name: string; center: { id: number; code: string; name: string }; members: number; scheduledFor: string | null }[];
   /** The ten loan stages; the list is GET /mobile/customers?stage=. */

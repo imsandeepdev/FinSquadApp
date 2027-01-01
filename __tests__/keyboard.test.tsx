@@ -67,12 +67,12 @@ describe('Login with the keyboard', () => {
   test('the hero shrinks to the brand bar while typing, so the form keeps the room; it returns after', async () => {
     const app = await launch('Login');
     expect(app.see('Welcome back')).toBe(true);
-    expect(app.see('Device-bound')).toBe(true);
+    expect(app.see('One phone for one person')).toBe(true);
 
     await show();
     expect(app.see('Welcome back')).toBe(false);
-    expect(app.see('Device-bound')).toBe(false);
-    expect(app.see('LOANSETU') || app.see('Agent app')).toBe(true); // brand stays
+    expect(app.see('One phone for one person')).toBe(false);
+    expect(app.see('LOANSETU') || app.see('Branch app')).toBe(true); // brand stays
     await app.type('Staff ID, for example EMP0019', 'EMP'); // the form is still there and usable
 
     await hide();

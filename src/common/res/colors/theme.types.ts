@@ -57,6 +57,8 @@ export type ThemeColorType = {
   brandText: string;
   surface2: string;
   surface3: string;
+  /** Loading bones (Skeleton): visible on a card and on the page, in both themes. */
+  skeleton: string;
   borderStrong: string;
   borderSubtle: string;
   borderInput: string;

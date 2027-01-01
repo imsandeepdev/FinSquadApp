@@ -16,7 +16,7 @@ import { Deposit } from '../../../../reduxSaga/TypeRequest/collect';
 import { goToTab, TABS } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useCollectApi } from '../../useStageApi';
-import { useOpenFile } from '../../useOpenFile';
+import { useOpenFile } from '../../../../common/utils/hooks/useOpenFile';
 import PendingSave from '../PendingSave';
 import StatRow from '../StatRow';
 import DepositSheet from './DepositSheet';

@@ -64,9 +64,24 @@ describe('flow: Splash and Login', () => {
     await app.unmount();
   });
 
-  test('there is no role picker: the role comes from the server', async () => {
+  test('the role is chosen from the bottom, Loan Agent by default: a role that is not the server\'s lets nobody in', async () => {
     const app = await launch('Login');
-    ['Field Officer', 'Credit Officer', 'Branch Manager', 'sign in as'].forEach(t => expect(app.see(t)).toBe(false));
+    expect(app.see('Logging in as')).toBe(true);
+    await app.press('Loan Agent'); // the small role line over Log in
+    expect(app.see('Choose your role')).toBe(true);
+    await app.press('Branch Manager');
+    await app.type(STAFF_ID, fake.AGENT.staffId);
+    await app.type('Password', fake.AGENT.password);
+    await app.press('Log in');
+    app.expectRoute('Login');
+    expect(app.see('This is not your role')).toBe(true);
+    expect(app.see('EMP0019 is not a Branch Manager: this staff ID is a Field Officer. Choose the right role.')).toBe(true);
+    expect(fake.calls.some(c => c.path === '/mobile/auth/logout')).toBe(true);
+    await app.press('Branch Manager');
+    await app.press('Customers, groups and collection'); // the Loan Agent row of the sheet
+    await app.type('Password', fake.AGENT.password);
+    await app.press('Log in');
+    app.expectRoute('Home');
     await app.unmount();
   });
 
@@ -173,7 +188,7 @@ describe('flow: Splash and Login', () => {
 });
 
 describe('flow: welcome-back login (the phone remembers who logged in last)', () => {
-  const PINKY = { staffId: fake.AGENT.staffId, name: 'Pinky Sharma', branch: 'Lucknow Branch' };
+  const PINKY = { staffId: fake.AGENT.staffId, name: 'Pinky Sharma', branch: 'Lucknow Branch', role: 'Field Officer' };
 
   test('a login is remembered on the phone: staff ID, name and branch, never the password', async () => {
     const app = await launch('Login');
@@ -187,7 +202,8 @@ describe('flow: welcome-back login (the phone remembers who logged in last)', ()
 
   test('her badge, only the password, "Start duty": the login goes with the remembered staff ID', async () => {
     const app = await launch('Login', undefined, { remembered: PINKY });
-    expect(['Pinky Sharma', 'EMP0019', 'Lucknow Branch', 'Welcome back, Pinky'].every(t => app.see(t))).toBe(true);
+    expect(['Pinky Sharma', 'Field Officer', 'EMP0019', 'Lucknow Branch', 'Welcome back, Pinky'].every(t => app.see(t))).toBe(true);
+    expect(app.see('Logging in as')).toBe(false); // the phone knows the role: it stands on the badge
     expect(app.tree.root.findAll(n => n.props.placeholder === STAFF_ID)).toHaveLength(0);
     expect(app.see('Register this phone')).toBe(false);
     await expect(app.press('Start duty')).rejects.toThrow('disabled');

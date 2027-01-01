@@ -81,6 +81,8 @@ export interface RememberedLogin {
   staffId: string;
   name: string;
   branch?: string | null;
+  /** The role the server gave at the last login, for the badge. */
+  role?: string | null;
 }
 
 export interface BranchManager {
@@ -162,6 +164,8 @@ export interface RegisterStart {
   /** Valid 15 minutes; the Authorization of the next two calls. */
   registerToken: string;
   staff: RegisteredStaff;
+  /** false for the Branch Manager: their own phone needs no approval (30 Dec 2026). Missing on an older server = needed. */
+  needsApproval?: boolean;
 }
 
 /** 80 / 85: the password is judged, then the OTP goes to the mobile HR has. */
@@ -191,7 +195,8 @@ export interface RegisterWaiting {
 
 /** 81 answers `status: PENDING`; 86 answers `changed`. */
 export interface RegisterFinish {
-  status?: 'PENDING';
+  /** APPROVED: the Branch Manager's own phone needs no approval, log in at once. */
+  status?: 'PENDING' | 'APPROVED';
   requestedAt?: string;
   branchManager?: BranchManager | null;
   changed?: boolean;

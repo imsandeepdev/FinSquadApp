@@ -88,15 +88,18 @@ const ProfileScreen = () => {
         />
       </Card>
 
-      <Eyebrow>Work</Eyebrow>
-      <Card padded={false}>
-        <ListRow icon="briefcase" title="Assigned product" subtitle="Set by your manager · decides your screens" />
-        {user?.product ? (
-          <View style={styles.productChip}>
-            <StatusChip keepCase icon="users" label={`${user.product.code} · ${user.product.name}`} />
-          </View>
-        ) : null}
-      </Card>
+      {/* `product` is null for everyone but the agent: the line is not shown then. */}
+      {user?.product ? (
+        <>
+          <Eyebrow>Work</Eyebrow>
+          <Card padded={false}>
+            <ListRow icon="briefcase" title="Assigned product" subtitle="Set by your manager · decides your screens" />
+            <View style={styles.productChip}>
+              <StatusChip keepCase icon="users" label={`${user.product.code} · ${user.product.name}`} />
+            </View>
+          </Card>
+        </>
+      ) : null}
 
       <Eyebrow>Data on this phone</Eyebrow>
       <Card padded={false}>

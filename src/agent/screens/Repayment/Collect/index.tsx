@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, SectionList, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import { AppButton, AppIcon, AppText, Callout, Card, ChipGroup, EmptyState, MeterBar, ScreenLayout, SearchBar, SkeletonList, StatusChip, TabHeader } from '../../../../common/components';
+import { AppButton, AppIcon, AppText, Callout, Card, ChipGroup, EmptyState, MeterBar, ScreenLayout, SearchBar, SkeletonList, Handoff, StatusChip, TabHeader } from '../../../../common/components';
 import { MFI_ROUTES } from '../../../../common/utils/const';
 import { formatMoney } from '../../../../common/utils/format';
 import { useTheme } from '../../../../common/utils/provider/themeProvider';
@@ -13,8 +13,11 @@ import { PROMISE_TONE, autopayChip, promiseLabel } from '../chips';
 import MeetingTicket from '../MeetingTicket';
 import CallButton from '../../CallButton';
 import { useCollectApi } from '../../useStageApi';
+import { useAppSelector } from '../../../../reduxSaga/Store';
 import { EMPTY, VIEWS, byCenter } from './const';
 import { getStyles } from './styles';
+
+const FILL = { flex: 1 };
 
 const SEARCH_DELAY_MS = 350;
 
@@ -92,7 +95,9 @@ const CollectScreen = () => {
     () => byCenter((list?.items ?? []).filter(i => !onlyPromised || (!!i.promise && i.promise.status !== 'KEPT'))),
     [list, onlyPromised],
   );
-  const cash = collect.cash;
+  // The branch reads the same list (Running loans, Overdue): the agent's own cash and receipts are not theirs.
+  const branch = useAppSelector(st => st.branch.menu?.home === 'BRANCH');
+  const cash = branch ? null : collect.cash;
   const sum = data?.summary;
   const meetings = collect.meetings;
   const tickets = useMemo(() => meetingTickets(meetings), [meetings]);
@@ -198,7 +203,7 @@ const CollectScreen = () => {
       ) : null}
       <View style={s.links}>
         <AppButton size="sm" variant="secondary" icon="alert" title="Overdue list" containerStyle={s.link} onPress={() => setView('overdue')} />
-        <AppButton size="sm" variant="secondary" icon="receipt" title="My receipts" containerStyle={s.link} onPress={() => navigation.navigate(MFI_ROUTES.MY_RECEIPTS)} />
+        {branch ? null : <AppButton size="sm" variant="secondary" icon="receipt" title="My receipts" containerStyle={s.link} onPress={() => navigation.navigate(MFI_ROUTES.MY_RECEIPTS)} />}
       </View>
       <ChipGroup scroll value={view} onChange={v => setView(v as CollectView)} options={VIEWS.map(v => ({ ...v, count: data?.counts[v.value] }))} />
       <SearchBar value={query} onChangeText={setQuery} placeholder="Name, loan number, group or center" />
@@ -218,8 +223,9 @@ const CollectScreen = () => {
     <ScreenLayout
       scroll={false}
       header={
-        <TabHeader eyebrow={data ? fromApiDate(data.today) : 'Repayment'} title="Collect" icon="wallet" />
+        <TabHeader eyebrow={data ? fromApiDate(data.today) : 'Repayment'} title={branch ? (view === 'overdue' ? 'Overdue' : 'Running loans') : 'Collect'} icon="wallet" />
       }>
+      <Handoff style={FILL}>
       <SectionList
         sections={sections}
         keyExtractor={i => String(i.loanId)}
@@ -245,6 +251,7 @@ const CollectScreen = () => {
         ListFooterComponent={list && list.more > 0 ? <AppText variant="xs" tone="muted" align="center">{`${list.more} more loans: search to find them`}</AppText> : null}
         refreshControl={<RefreshControl refreshing={read.loading && !!list} onRefresh={refresh} tintColor={themeColor.appColor} colors={[themeColor.appColor]} />}
       />
+      </Handoff>
     </ScreenLayout>
   );
 };

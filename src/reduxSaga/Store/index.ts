@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import createSagaMiddleware from 'redux-saga';
 import rootSaga from '../Saga';
 import auth from '../Slice/auth/authSlice';
+import branch from '../Slice/branch/branchSlice';
 import center from '../Slice/center/centerSlice';
 import collect from '../Slice/collect/collectSlice';
 import customers from '../Slice/customers/customersSlice';
@@ -15,7 +16,7 @@ import master from '../Slice/master/masterSlice';
 import onboarding from '../Slice/onboarding/onboardingSlice';
 import payout from '../Slice/payout/payoutSlice';
 
-const rootReducer = combineReducers({ auth, master, onboarding, customers, loan, center, group, payout, collect, home });
+const rootReducer = combineReducers({ auth, master, onboarding, customers, loan, center, group, payout, collect, home, branch });
 
 const sagaMiddleware = createSagaMiddleware();
 

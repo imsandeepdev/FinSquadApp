@@ -29,6 +29,8 @@ export const getStyles = (c: ThemeColorType) =>
     forgot: { alignItems: 'flex-end' },
     links: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     flex: { flex: 1 },
+    // Set off from the buttons by a thin line.
+    foot: { marginTop: rs(4), paddingTop: rs(10), gap: rs(6), borderTopWidth: 1, borderTopColor: c.borderSubtle },
     session: { flexDirection: 'row', alignItems: 'center', gap: rs(10) },
     sessionTile: { width: rs(34), height: rs(34), borderRadius: rs(10), alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface3 },
   });

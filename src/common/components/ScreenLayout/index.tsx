@@ -5,6 +5,7 @@ import { StoryScreen } from '../StoryScreen';
 import ScreenHeader, { HeaderAction } from '../ScreenHeader';
 import StageStrip, { StageStripProps } from '../StageStrip';
 import Reveal from '../Reveal';
+import { Handoff } from '../Skeleton';
 import AppText from '../AppText';
 import { useTheme } from '../../utils/provider/themeProvider';
 import { useKeyboard } from '../../utils/provider/keyboardProvider';
@@ -195,8 +196,8 @@ const ScreenLayout: React.FC<ScreenLayoutProps> = ({
               <FormFocusProvider>
               {flatten(children).map(({ key, node }, i) => (
                 // gap: a child that draws several cards keeps the same 12px between them.
-                <Reveal key={key} index={i} style={{ gap: rs(12) }}>
-                  {node}
+                <Reveal key={key} index={i}>
+                  <Handoff style={{ gap: rs(12) }}>{node}</Handoff>
                 </Reveal>
               ))}
               </FormFocusProvider>

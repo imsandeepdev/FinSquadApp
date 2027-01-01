@@ -3,7 +3,7 @@ import type { IconName } from '../../../common/components';
 import { MFI_ROUTES } from '../../../common/utils/const';
 import { AgentNotification, NotificationKind } from '../../TypeRequest/home/homeTypes';
 
-const ICONS: Record<NotificationKind, IconName> = { CREDIT: 'shieldCheck', PAYOUT: 'banknote', PAYMENT: 'receipt', PAPERS: 'file', CASH: 'wallet', GROUP: 'users' };
+const ICONS: Record<NotificationKind, IconName> = { CREDIT: 'shieldCheck', PAYOUT: 'banknote', PAYMENT: 'receipt', PAPERS: 'file', CASH: 'wallet', GROUP: 'users', BRANCH: 'bell', LEAD: 'userPlus' };
 
 /** A kind this app does not know yet still gets a line: the bell. */
 export const notificationIcon = (kind: string): IconName => ICONS[kind as NotificationKind] ?? 'bell';
@@ -22,6 +22,9 @@ export const notificationTarget = (n: AgentNotification): { route: string; param
       return n.groupId ? { route: MFI_ROUTES.GROUP, params: { groupId: n.groupId } } : null;
     case 'CASH':
       return { route: MFI_ROUTES.CASH };
+    case 'LEAD':
+      // The staff's lead screen (148); the route's name is `staffRoute('lead')`, written out here so the helper does not import a screen.
+      return n.leadId ? { route: 'Staff:lead', params: { id: n.leadId } } : null;
     default:
       return null;
   }

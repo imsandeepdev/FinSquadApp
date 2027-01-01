@@ -40,8 +40,10 @@ export interface CollectionItem {
   name: string;
   /** Masked. */
   mobile: string;
-  /** Full number, only for the Call button and only for the officer's own customers. */
+  /** Full number, only for the Call button: the officer's own customers, and the branch's people who may call. */
   phone?: string | null;
+  /** 30 Dec 2026: this person may take a payment on the loan. The row opens the loan card; Collect stands there (60 `canCollect`). */
+  canCollect?: boolean;
   group: string | null;
   center: string | null;
   meetingTime: string | null;

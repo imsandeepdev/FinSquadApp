@@ -67,7 +67,7 @@ const StaffBadge: React.FC<Props> = ({ who, onDuty, slim }) => {
         <BrandTile size={34} />
         <View style={styles.flex}>
           <AppText variant="body" bold numberOfLines={1} style={{ color: c.white }}>{who.name}</AppText>
-          <AppText variant="xs" numberOfLines={1} style={{ color: c.inkMuted }}>{[who.staffId, who.branch].filter(Boolean).join(' · ')}</AppText>
+          <AppText variant="xs" numberOfLines={1} style={{ color: c.inkMuted }}>{[who.role, who.staffId, who.branch].filter(Boolean).join(' · ')}</AppText>
         </View>
       </View>
     );
@@ -93,7 +93,7 @@ const StaffBadge: React.FC<Props> = ({ who, onDuty, slim }) => {
         ]}>
         <View style={styles.strap} />
         <View style={styles.clip} />
-        <View style={styles.card} accessible accessibilityLabel={`Staff badge. ${who.name}, ${who.staffId}${who.branch ? `, ${who.branch}` : ''}`}>
+        <View style={styles.card} accessible accessibilityLabel={`Staff badge. ${who.name}, ${who.role ? `${who.role}, ` : ''}${who.staffId}${who.branch ? `, ${who.branch}` : ''}`}>
           <View style={styles.slot} />
           <View style={styles.brand}>
             <BrandTile size={18} />
@@ -103,6 +103,7 @@ const StaffBadge: React.FC<Props> = ({ who, onDuty, slim }) => {
             <AppText variant="title" style={{ color: c.white }}>{initials(who.name)}</AppText>
           </View>
           <AppText variant="h" numberOfLines={1} style={styles.onBadge}>{who.name}</AppText>
+          {who.role ? <AppText variant="sm" bold align="center" numberOfLines={1} style={styles.role}>{who.role}</AppText> : null}
           <AppText variant="sm" align="center" style={styles.muted}>{who.staffId}</AppText>
           {who.branch ? <AppText variant="sm" align="center" numberOfLines={1} style={styles.muted}>{who.branch}</AppText> : null}
           <View style={styles.bars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -153,6 +154,7 @@ const getStyles = (c: ThemeColorType) =>
     // The badge is white in both themes.
     onBadge: { color: ON_BADGE },
     muted: { color: '#5B6270' },
+    role: { color: c.appColor },
     bars: { flexDirection: 'row', height: rs(28), marginTop: rs(10) },
     stamp: { position: 'absolute', bottom: rs(12), paddingHorizontal: rs(16), paddingVertical: rs(4), borderWidth: 3, borderColor: c.tone.success.fg, borderRadius: rs(8), backgroundColor: '#FFFFFF' },
     foot: { alignItems: 'center', gap: rs(10), paddingTop: rs(18), paddingBottom: rs(20) },

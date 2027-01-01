@@ -11,7 +11,11 @@ import { useToast } from '../../../../common/utils/provider/toastProvider';
 import { formatMoney } from '../../../../common/utils/format';
 import { canSaveToDownloads } from '../../../../common/utils/openFile';
 import { fromApiDate, isSessionError } from '../../../../reduxSaga/Helper/common/apiHelper';
-import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
+import { may } from '../../../../reduxSaga/Helper/branch/branchHelper';
+import { branchRequests } from '../../../../reduxSaga/Slice/branch/branchSlice';
+import { collectActions, collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
+import { useAppSelector } from '../../../../reduxSaga/Store';
+import { Reason } from '../../../../staff/kit';
 import { ApiError } from '../../../../reduxSaga/TypeRequest/common/apiTypes';
 import { Followup, FollowupKind, InstalmentStatus, LoanAccount, LoanInstalment, LoanReceipt, ReceiptApproval } from '../../../../reduxSaga/TypeRequest/collect';
 import { MFI_ROUTES } from '../../../../common/utils/const';
@@ -19,7 +23,7 @@ import FollowUpSheet from '../FollowUpSheet';
 import { STEP, TOTAL_STAGES } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useCollectApi } from '../../useStageApi';
-import { useOpenFile } from '../../useOpenFile';
+import { useOpenFile } from '../../../../common/utils/hooks/useOpenFile';
 import { dayText } from '../../../../reduxSaga/Helper/collect/collectHelper';
 import PaymentSheet from '../PaymentSheet';
 import { PROMISE_TONE, promiseLabel } from '../chips';
@@ -111,6 +115,22 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
   const load = useCallback(() => {
     dispatch(collectRequests.fetchLoan(loanId));
   }, [dispatch, loanId]);
+  // 162 (30 Dec 2026): the branch takes back a wrong receipt. Always the last one, and never by who took the money; the server checks both again.
+  const menu = useAppSelector(st => st.branch.menu);
+  const me = useAppSelector(st => st.auth.user?.id);
+  const [reversing, setReversing] = useState<LoanReceipt | null>(null);
+  const last = loan?.receipts.find(r => r.status !== 'Reversed');
+  const canReverse = (r: LoanReceipt) =>
+    r.id === last?.id && r.collectedBy?.id !== me && (may(menu, 'collections:edit') || (may(menu, 'collectionApprovals:edit') && r.approval?.status !== 'APPROVED'));
+  const reverse = (reason: string) => {
+    const r = reversing!;
+    setReversing(null);
+    dispatch(branchRequests.reverseReceipt({ receiptId: r.id, reason }, {
+      onSuccess: answer => { dispatch(collectActions.loanLoaded(answer)); toast.show(`${r.receiptNo} is reversed. The installment is due again.`); },
+      // Somebody did it first, or a later receipt came: the message, and the loan as it stands now.
+      onError: (e: ApiError) => { toast.show(e.message, { tone: 'danger' }); load(); },
+    }));
+  };
   useFocusEffect(load);
   // A cash receipt the branch has not checked yet: it is checked only after the cash is deposited and counted (65).
   const cashWaits = !!loan?.receipts.some(r => r.mode === 'CASH' && r.status !== 'Reversed' && r.approval?.status === 'PENDING');
@@ -365,6 +385,7 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
       <BottomSheet visible={allOpen} onClose={() => setAllOpen(false)} title="All installments" meta={loan.loanNo} maxHeight={0.95}>
         <DataTable columns={COLUMNS} rows={loan.schedule} rowTone={r => (r.status === 'OVERDUE' ? 'danger' : undefined)} />
       </BottomSheet>
+      {reversing ? <Reason title={`Reverse ${reversing.receiptNo}`} text={`${formatMoney(reversing.amount)} is taken off the loan and the installment is due again. The customer gets an SMS.`} button="Reverse the payment" onClose={() => setReversing(null)} onSave={reverse} /> : null}
       <BottomSheet
         visible={!!receipt}
         onClose={() => { setReceipt(null); setJustPaid(false); }}
@@ -382,6 +403,7 @@ const ApiLoanAccount: React.FC<{ loanId: number; followUp?: FollowupKind; queue?
               ) : null}
               <AppButton size="lg" variant={next ? 'secondary' : undefined} icon="receipt" title="View the receipt" loading={opening === receiptPath} onPress={() => open(receiptPath, `Receipt-${receipt.receiptNo}`)} />
               {canSaveToDownloads ? <AppButton variant="ghost" title="Download" onPress={() => open(receiptPath, `Receipt-${receipt.receiptNo}`, true)} /> : null}
+              {canReverse(receipt) ? <AppButton variant="ghost" title="Reverse this payment" onPress={() => { setReversing(receipt); setReceipt(null); setJustPaid(false); }} /> : null}
             </>
           ) : undefined
         }>

@@ -34,7 +34,7 @@ const register = async (app: App, otp = fake.REGISTER_OTP) => {
   await app.type(NEW_PASSWORD, OWN_PASSWORD);
   await app.press('Send OTP');
   await typeOtp(app, otp);
-  await app.press('Verify and send for approval');
+  await app.press('Verify & send for approval');
 };
 
 beforeEach(() => keepPending(REGISTER_WAITING, null));
@@ -140,7 +140,7 @@ describe('registering this phone (79 to 82)', () => {
     await expect(app.press('Send again in 0:30')).rejects.toThrow('disabled');
 
     await typeOtp(app, fake.REGISTER_OTP);
-    await app.press('Verify and send for approval');
+    await app.press('Verify & send for approval');
     expect(call('register')).toMatchObject({ auth: 'Bearer reg-1', body: { otp: fake.REGISTER_OTP, password: OWN_PASSWORD, platform: 'ios' } });
     expect(call('register').body).not.toHaveProperty('deviceId');
     expect(app.see('Waiting for your Branch Manager')).toBe(true);
@@ -170,7 +170,7 @@ describe('registering this phone (79 to 82)', () => {
     const app = await launch('Register', undefined, phone('none'));
     await register(app, '000000');
     expect(app.see('That OTP is not correct · 2 tries left')).toBe(true);
-    await expect(app.press('Verify and send for approval')).rejects.toThrow('disabled');
+    await expect(app.press('Verify & send for approval')).rejects.toThrow('disabled');
     for (let i = 0; i < 31; i++) await app.wait(1000); // the timer counts second by second
     await app.press('Send OTP again');
     expect(paths().filter(p => p === 'register/otp')).toHaveLength(2);

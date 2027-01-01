@@ -1,3 +1,4 @@
+import { useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import {
@@ -57,7 +58,8 @@ const ByAadhaar: React.FC<Props> = ({ onByHand }) => {
   const [card, setCard] = useState<AadhaarCard | null>(null);
   /** DUPLICATE_AADHAAR: another officer's customer. */
   const [duplicate, setDuplicate] = useState<string | null>(null);
-  const [mobile, setMobile] = useState('');
+  // From a business lead ("Start the KYC"): the lead's mobile is filled in, so the customer made here closes that lead.
+  const [mobile, setMobile] = useState<string>(useRoute<any>().params?.mobile ?? '');
   const [pin, setPin] = useState('');
   const [village, setVillage] = useState('');
   const [scheme, setScheme] = useState('');

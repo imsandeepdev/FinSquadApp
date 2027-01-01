@@ -43,6 +43,7 @@ import NextStepCard from "./NextStepCard";
 import PartStepper from "./PartStepper";
 import ConfirmDialog from "./ConfirmDialog";
 import Reveal from "./Reveal";
+import RollingText from "./RollingText";
 import PressableScale from "./PressableScale";
 import AnimatedNumber from "./AnimatedNumber";
 import RingProgress from "./RingProgress";
@@ -50,7 +51,7 @@ import ProgressAvatar from "./ProgressAvatar";
 import AvatarStack from "./AvatarStack";
 import ShineSweep from "./ShineSweep";
 import SuccessBurst from "./SuccessBurst";
-import { Skeleton, SkeletonList } from "./Skeleton";
+import { Handoff, Skeleton, SkeletonDetail, SkeletonList } from "./Skeleton";
 import Field, { FieldRow } from "./Field";
 import InfoNote from "./InfoNote";
 import TabHeader from "./TabHeader";
@@ -64,7 +65,7 @@ export {
   ListRow, ListCard, Avatar, StatStrip, StatTile, MeterBar, Timeline, OtpInput, Gauge,
   SignaturePad, PhotoTile, SearchBar, EmptyState, DataTable, DenominationGrid, denominationTotal,
   StageStrip, ScreenHeader, ScreenLayout, SignatureSheet,
-  ConfirmDialog, NextStepCard, PartStepper, Reveal, PressableScale, AnimatedNumber, RingProgress, ProgressAvatar, AvatarStack, ShineSweep, SuccessBurst, Skeleton, SkeletonList, TabHeader, CountBadge, InfoNote,
+  ConfirmDialog, NextStepCard, PartStepper, Reveal, RollingText, PressableScale, AnimatedNumber, RingProgress, ProgressAvatar, AvatarStack, ShineSweep, SuccessBurst, Skeleton, SkeletonDetail, SkeletonList, Handoff, TabHeader, CountBadge, InfoNote,
 };
 export { Field, FieldRow, DocUploadSheet };
 export type { IconName } from "./AppIcon";

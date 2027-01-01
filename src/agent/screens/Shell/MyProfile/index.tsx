@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Linking, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { AppButton, AppIcon, AppText, Avatar, Card, Eyebrow, ListRow, ScreenLayout, StatusChip } from '../../../../common/components';
+import { AppButton, AppIcon, AppText, Avatar, Card, Eyebrow, ListRow, ScreenLayout, SkeletonDetail, StatusChip } from '../../../../common/components';
 import { responsiveSize as rs } from '../../../../common/res';
 import { MFI_ROUTES } from '../../../../common/utils/const';
 import { useTheme } from '../../../../common/utils/provider/themeProvider';
@@ -31,7 +31,7 @@ const MyProfileScreen = () => {
     dispatch(authRequests.fetchMe());
   }, [dispatch]);
 
-  if (!user) return <ScreenLayout title="My profile" />;
+  if (!user) return <ScreenLayout title="My profile"><SkeletonDetail /></ScreenLayout>;
 
   // Every part is the server's: a manager that is null has no card, a mobile or email that is null has no row and no button.
   const p = { mobile: user.mobile ?? null, reportsTo: user.reportsTo ?? null, manager: user.branchManager ?? null, areaManager: user.areaManager ?? null, branchDetail: user.branchDetail ?? null };

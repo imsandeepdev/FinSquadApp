@@ -16,8 +16,8 @@ Three roles, sent by the server in `user.role` and mapped by `roleFromUser` (`sr
 | Folder | What |
 | --- | --- |
 | `src/agent/` | The field officer's app: `screens/` (the 10 stages), `routes.ts`, `BottomTabs/` |
-| `src/staff/` | Branch Manager, Credit Manager and other management roles: `routes.ts` (empty for now), screens go in `screens/` |
-| `src/common/` | Used by every role: `components/`, `res/`, `utils/`, `screens/` (Splash, Login, Register) |
+| `src/staff/` | The staff of the branch (Branch Manager, Credit Manager, Operations, Collections, Compliance, Relationship Manager, Telecaller): `screens/`, `kit/` (their shared parts), `api.ts` (`useRead`, `useSave`, `useMenu`), `StaffTabs.tsx`, `routes.ts`, `nav.ts`, `session.ts`. Runs on the branch APIs (94 to 169; `screens/Registers` holds the read-only registers, leave cover and the setup list of 169) through `src/reduxSaga/*/branch`; the menu (API 94) decides Home, the bottom bar and the buttons, and is read again when the app comes to the front. No sample data in the app: the tests answer the APIs from `__tests__/helpers/branchAnswers.ts`. An agent who gets a line of the branch (Business leads) finds it in More |
+| `src/common/` | Used by every role: `components/` (also the bottom bar, `TabBar`), `res/`, `utils/`, `screens/` (Splash, Login, Register) |
 | `src/appNavigator/` | The one stack; it lists the common screens, then `agent/routes.ts` and `staff/routes.ts` |
 | `src/reduxSaga/` | The one store for every role, in feature folders |
 

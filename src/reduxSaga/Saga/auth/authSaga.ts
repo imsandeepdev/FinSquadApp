@@ -4,7 +4,7 @@ import { navigationRef } from '../../../appNavigator/navigationService';
 import { NAVIGATE_NAME } from '../../../common/utils/const';
 import { clearOpenedFiles } from '../../../common/utils/openFile';
 import { askToNotify, getPushToken, onPushToken } from '../../../common/utils/pushToken';
-import { loadAuthToken, saveAuthToken } from '../../Config';
+import { getAuthToken, loadAuthToken, saveAuthToken } from '../../Config';
 import { getDeviceFields, isLoginSuccess } from '../../Helper/auth/authHelper';
 import { authApi } from '../../Request/auth/authApi';
 import { authActions, authRequests, sessionCleared, sessionExpired } from '../../Slice/auth/authSlice';
@@ -112,6 +112,7 @@ function* sendPushToken(token: string) {
 
 /** After every login and every app start with a saved login: this session gets the phone's token. */
 function* startPush() {
+  if (!getAuthToken()) return;
   const token: string | null = yield call(getPushToken);
   if (token) yield* sendPushToken(token);
   yield call(askToNotify);
@@ -181,7 +182,9 @@ function* deviceChange(action: ApiRequestAction<string, { registerAgain: boolean
 }
 
 /** The doc: dropdown lookups (3) load once after login, for every form. */
+// Without a token no call goes out: a 401 would end the session.
 function* loadLookups() {
+  if (!getAuthToken()) return;
   yield put(masterRequests.fetchLookups());
 }
 

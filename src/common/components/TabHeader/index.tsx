@@ -1,5 +1,6 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import AppIcon, { IconName } from '../AppIcon';
 import AppText from '../AppText';
 import { useTheme } from '../../utils/provider/themeProvider';
@@ -19,9 +20,16 @@ interface Props {
 const TabHeader: React.FC<Props> = ({ eyebrow, title, icon, right }) => {
   const { theme: { themeColor: c } } = useTheme();
   const s = getStyles(c);
+  // The same screen is a tab for the agent and is opened over the others from the staff's menu: there it needs a way back.
+  const navigation = useNavigation();
+  const pushed = navigation.getState()?.type === 'stack' && navigation.canGoBack();
   return (
     <View style={s.row}>
-      {icon ? (
+      {pushed ? (
+        <Pressable style={s.tile} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()}>
+          <AppIcon name="chevLeft" size={20} color={c.appColor} strokeWidth={2} />
+        </Pressable>
+      ) : icon ? (
         <View style={s.tile}>
           <AppIcon name={icon} size={20} color={c.appColor} strokeWidth={2} />
         </View>

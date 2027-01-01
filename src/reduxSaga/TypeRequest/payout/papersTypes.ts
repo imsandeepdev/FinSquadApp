@@ -108,6 +108,8 @@ export interface PayoutPapers {
   ready: boolean;
   /** The money is on its way: nothing changes any more. */
   payoutStarted: boolean;
+  /** 30 Dec 2026. false: the customer is another agent's. The papers are shown; no button and no choice changes them. */
+  canEdit?: boolean;
   payout: { netAmount: number; loanAmount: number; fees: number; instalment: number; instalments: number; frequency: string };
   repaymentModes: { value: RepaymentModeCode; label: string }[];
   /** null: the officer chooses first (`repayment_mode` item). */

@@ -41,6 +41,8 @@ const CustomersScreen = () => {
     setCenterId(undefined);
   }, [params]);
   const list = useAppSelector(s => s.customers);
+  // The button is the server's (menu 94, `buttons`): the branch's staff see this list without it. A server without the menu: as before.
+  const canAdd = useAppSelector(st => !st.branch.menu || st.branch.menu.buttons.includes('newCustomer'));
   const first = callState(list.status, 'fetchCustomers');
   const more = callState(list.status, 'fetchMoreCustomers');
 
@@ -81,7 +83,7 @@ const CustomersScreen = () => {
           eyebrow="Microfinance (JLG)"
           title="Customers"
           icon="users"
-          right={<AppButton variant="primary" size="sm" icon="userPlus" title="New" onPress={() => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER)} />}
+          right={canAdd ? <AppButton variant="primary" size="sm" icon="userPlus" title="New" onPress={() => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER)} /> : undefined}
         />
       }
       banner={
@@ -128,7 +130,7 @@ const CustomersScreen = () => {
             icon="users"
             title={stage ? 'Nobody waits in this stage' : segment === 'applications' ? 'No applications here' : 'No customers yet'}
             description={segment === 'applications' ? 'Applications open after a customer passes the credit check.' : 'Add your first customer to start onboarding.'}
-            action={segment === 'onboarding' ? { label: 'New customer', icon: 'userPlus', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) } : undefined}
+            action={segment === 'onboarding' && canAdd ? { label: 'New customer', icon: 'userPlus', onPress: () => navigation.navigate(MFI_ROUTES.NEW_CUSTOMER) } : undefined}
           />
         )
       ) : (

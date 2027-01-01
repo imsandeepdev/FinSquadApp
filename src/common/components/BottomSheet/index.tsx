@@ -6,6 +6,8 @@ import { useTheme } from '../../utils/provider/themeProvider';
 import { FormFocusProvider } from '../../utils/provider/formFocusProvider';
 import { SCREEN, responsiveSize as rs } from '../../res';
 import { motionEnabled, spring, timing } from '../../utils/motion';
+import { Handoff } from '../Skeleton';
+import { setReceded } from '../../utils/motion/recede';
 import { getStyles } from './styles';
 
 interface Props {
@@ -53,6 +55,13 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, meta, footer, m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  // The screen behind steps back while the sheet is up, also when the sheet is taken away while open.
+  useEffect(() => {
+    if (!visible) return;
+    setReceded(true);
+    return () => setReceded(false);
+  }, [visible]);
+
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -91,7 +100,7 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, meta, footer, m
               ) : null}
             </View>
             <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false}>
-              <FormFocusProvider>{children}</FormFocusProvider>
+              <FormFocusProvider><Handoff style={s.handoff}>{children}</Handoff></FormFocusProvider>
             </ScrollView>
             {footer ? <View style={s.foot}>{footer}</View> : null}
           </Animated.View>

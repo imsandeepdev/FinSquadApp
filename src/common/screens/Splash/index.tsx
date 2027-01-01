@@ -10,6 +10,8 @@ import { useTheme } from '../../utils/provider/themeProvider';
 import { useRole } from '../../utils/provider/roleProvider';
 import { loadPending } from '../../../reduxSaga/Config';
 import { PHONE_KNOWN, markPhoneKnown, roleFromUser } from '../../../reduxSaga/Helper/auth/authHelper';
+import { branchRequests } from '../../../reduxSaga/Slice/branch/branchSlice';
+import { STAFF_APP } from '../../../staff/nav';
 import { authRequests } from '../../../reduxSaga/Slice/auth/authSlice';
 import { useAppDispatch } from '../../../reduxSaga/Store';
 import { AgentUser } from '../../../reduxSaga/TypeRequest/auth/authTypes';
@@ -41,9 +43,15 @@ const SplashScreen = () => {
   const tag = useRef(new Animated.Value(enterFrom(0))).current;
   const sweep = useRef(new Animated.Value(enterFrom(0))).current;
 
+  // Which Home a logged-in person has (menu, API 94): the field agent's `MainApp` or the branch's `StaffApp`. undefined = not known yet.
+  const [home, setHome] = useState<string | undefined>(undefined);
   useEffect(() => {
     dispatch(authRequests.restoreSession(undefined, {
-      onSuccess: res => setSession(res?.user ?? null),
+      onSuccess: res => {
+        setSession(res?.user ?? null);
+        // A server without the menu, or no answer and none kept on the phone: the agent's Home, as before.
+        if (res?.user) dispatch(branchRequests.fetchMenu(undefined, { onSuccess: menu => setHome(menu.home === 'BRANCH' ? STAFF_APP : 'MainApp'), onError: () => setHome('MainApp') }));
+      },
       onError: () => setSession(null), // offline / expired: sign in again
     }));
   }, [dispatch]);
@@ -55,16 +63,16 @@ const SplashScreen = () => {
 
   // Leave when the intro has played and both checks answered.
   useEffect(() => {
-    if (!introDone || session === undefined || known === undefined) return;
+    if (!introDone || session === undefined || known === undefined || (session && !home)) return;
     if (session) {
       // A phone that was logged in before this rule existed.
       markPhoneKnown();
       setRole(roleFromUser(session));
-      navigation.replace('MainApp');
+      navigation.replace(home!);
     } else {
       navigation.replace(known ? NAVIGATE_NAME.LOGIN : NAVIGATE_NAME.REGISTER);
     }
-  }, [introDone, session, known, navigation, setRole]);
+  }, [introDone, session, known, home, navigation, setRole]);
 
   useEffect(() => {
     if (!motionEnabled()) return;

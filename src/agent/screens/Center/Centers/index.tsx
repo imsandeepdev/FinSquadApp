@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import { AppButton, AppText, Callout, ChipGroup, EmptyState, Reveal, ScreenLayout, SearchBar, SkeletonList, TabHeader } from '../../../../common/components';
+import { AppButton, AppText, Callout, ChipGroup, EmptyState, Reveal, ScreenLayout, SearchBar, SkeletonList, Handoff, TabHeader } from '../../../../common/components';
 import { MFI_ROUTES } from '../../../../common/utils/const';
 import { useTheme } from '../../../../common/utils/provider/themeProvider';
 import { centerRequests } from '../../../../reduxSaga/Slice/center/centerSlice';
@@ -10,6 +10,8 @@ import { useCenterApi } from '../../useStageApi';
 import CenterCard from './CenterCard';
 import { CenterFilter, FILTERS } from './const';
 import { styles } from './styles';
+
+const FILL = { flex: 1 };
 
 /**
  * Centers (tab root, API 22): search, status chips with counts, one card per center. New center opens the form.
@@ -27,6 +29,8 @@ const CentersScreen = () => {
   const { theme: { themeColor } } = useTheme();
   const { dispatch, file, center, call } = useCenterApi();
   const branch = useAppSelector(s => s.auth.user?.branch);
+  // The button is the server's (menu 94, `buttons`): the branch's staff see this list without it. A server without the menu: as before.
+  const canAdd = useAppSelector(st => !st.branch.menu || st.branch.menu.buttons.includes('newCenter'));
   const list = call('fetchCenters');
   /** Pulled to refresh; ends with the call itself, not a callback (callbacks do not run once the agent has left this tab). */
   const [pulled, setPulled] = useState(false);
@@ -63,7 +67,7 @@ const CentersScreen = () => {
             eyebrow={branch ?? 'Centers'}
             title="Centers"
             icon="mapPin"
-            right={<AppButton variant="primary" size="sm" icon="plus" title="New center" onPress={() => navigation.navigate(MFI_ROUTES.CENTER_FORM)} />}
+            right={canAdd ? <AppButton variant="primary" size="sm" icon="plus" title="New center" onPress={() => navigation.navigate(MFI_ROUTES.CENTER_FORM)} /> : undefined}
           />
         )
       }>
@@ -86,6 +90,7 @@ const CentersScreen = () => {
           />
         ) : null}
       </View>
+      <Handoff style={FILL}>
       <FlatList
         data={firstLoad ? [] : visible}
         keyExtractor={c => String(c.id)}
@@ -108,6 +113,7 @@ const CentersScreen = () => {
           </Reveal>
         )}
       />
+      </Handoff>
     </ScreenLayout>
   );
 };

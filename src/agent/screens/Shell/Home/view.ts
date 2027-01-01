@@ -95,6 +95,8 @@ export const attentionItems = (d: HomeData | null): AttentionItem[] => {
   return [
     { icon: 'xCircle', tone: 'danger', title: refused ? `Deposit refused · ${formatMoney(refused.amount)}` : 'Deposit refused', sub: refused ? [refused.by, refused.note].filter(Boolean).join(': ') : '', count: refused ? 1 : 0, to: { route: MFI_ROUTES.CASH } },
     { icon: 'users', tone: 'info', title: 'GRT today', sub: d.grtToday.map(g => `${g.name} · ${g.center.name}`).slice(0, 2).join(' · '), count: d.grtToday.length, to: grtTarget(d) },
+    // 30 Dec 2026: one lead opens it (148), more open the list (146).
+    { icon: 'phone', tone: 'info', title: d.leadsToCall?.total === 1 ? 'New lead to call' : 'New leads to call', sub: (d.leadsToCall?.items ?? []).map(l => l.name).slice(0, 3).join(', '), count: d.leadsToCall?.total ?? 0, to: d.leadsToCall?.total === 1 && d.leadsToCall.items[0] ? { route: 'Staff:lead', params: { id: d.leadsToCall.items[0].id } } : { route: 'Staff:leadList' } },
     { icon: 'refresh', tone: 'warning', title: 'Sent back by credit', sub: sentBackSub, count: d.counts.sentBack, to: APPLICATIONS('sentBack') },
     // One: that customer's payout papers; more: the list (58). An older server sends no `payoutsToDo`: the count of 58.
     papers

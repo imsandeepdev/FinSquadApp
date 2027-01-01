@@ -8,6 +8,10 @@ import { useToast } from '../../../../common/utils/provider/toastProvider';
 import { collectRequests } from '../../../../reduxSaga/Slice/collect/collectSlice';
 import { useAppDispatch, useAppSelector } from '../../../../reduxSaga/Store';
 import { MFI_ROUTES } from '../../../../common/utils/const';
+import { ICONS } from '../../../../common/components/AppIcon/icons';
+import { menuItems } from '../../../../reduxSaga/Helper/branch/branchHelper';
+import { AGENT_SCREEN, staffRoute } from '../../../../staff/nav';
+import { STAFF_BY_KEY } from '../../../../staff/routes';
 import { TABS } from '../../const';
 import QuickActions from '../Home/QuickActions';
 import { MenuItem, ROLE_VIEWS, SHORTCUTS, Target, sections } from './const';
@@ -25,6 +29,20 @@ const MoreScreen = () => {
   const home = useAppSelector(st => st.home.data);
   const cash = useAppSelector(st => st.collect.cash);
   const [changing, setChanging] = useState(false);
+  // 30 Dec 2026: a right given on the panel brings its line here by itself (menu, API 94), as "Business leads" does.
+  // The lines that are the agent's own screens already stand below.
+  const menu = useAppSelector(st => st.branch.menu);
+  const branchLines = menuItems(menu).filter(i => !(i.key in AGENT_SCREEN)).map(i => {
+    const known = !!i.list || i.key in STAFF_BY_KEY;
+    return {
+      icon: (i.icon && i.icon in ICONS ? i.icon : 'folder') as IconName,
+      title: i.label,
+      subtitle: known ? i.about ?? undefined : 'Update the app to open this',
+      right: i.waiting ? <CountBadge value={i.waiting} /> : undefined,
+      chevron: known && !i.waiting,
+      onPress: () => (i.list ? navigation.navigate(staffRoute('list'), { key: i.key, label: i.label }) : known ? navigation.navigate(staffRoute(i.key)) : toast.show('Update the app to open this', { tone: 'info' })),
+    };
+  });
 
   // The cash card is the officer's own number: read it fresh each time the tab opens.
   useFocusEffect(useCallback(() => {
@@ -104,6 +122,13 @@ const MoreScreen = () => {
         </View>
       }>
       <QuickActions tinted items={SHORTCUTS.map(sc => ({ label: sc.label, icon: sc.icon, tone: sc.tone, onPress: () => open(sc.to) }))} />
+
+      {branchLines.length ? (
+        <View style={s.section}>
+          <Eyebrow>Branch work</Eyebrow>
+          <ListCard items={branchLines} />
+        </View>
+      ) : null}
 
       {sections(home).map(sec => (
         <View key={sec.title} style={s.section}>

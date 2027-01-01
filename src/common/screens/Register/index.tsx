@@ -11,15 +11,19 @@ import { useToast } from '../../utils/provider/toastProvider';
 import { keepPending } from '../../../reduxSaga/Config';
 import { fieldError } from '../../../reduxSaga/Helper/common/apiHelper';
 import {
-  MIN_PASSWORD, REGISTER_WAITING, markPhoneKnown, cleanStaffId, isOtpError, managerLine, passwordProblem, refusalOf, waitingFrom, dayAndTimeText,
+  MIN_PASSWORD, REGISTER_WAITING, markPhoneKnown, cleanStaffId, isLoginSuccess, isOtpError, rememberLogin, managerLine, passwordProblem, refusalOf, waitingFrom, dayAndTimeText,
 } from '../../../reduxSaga/Helper/auth/authHelper';
 import { callState } from '../../../reduxSaga/Slice/common/apiStatus';
 import { authRequests } from '../../../reduxSaga/Slice/auth/authSlice';
+import { branchRequests } from '../../../reduxSaga/Slice/branch/branchSlice';
+import { Menu } from '../../../reduxSaga/TypeRequest/branch';
+import { STAFF_APP } from '../../../staff/nav';
 import { useAppDispatch, useAppSelector } from '../../../reduxSaga/Store';
 import { ApiError } from '../../../reduxSaga/TypeRequest/common/apiTypes';
 import { RegisterStatus, RegisterWaiting, RegisteredStaff } from '../../../reduxSaga/TypeRequest/auth/authTypes';
 import CallButton from '../../../agent/screens/CallButton';
 import { useCountdown } from '../../../agent/screens/Onboarding/useCountdown';
+import PhoneFoot from '../Login/PhoneFoot';
 import { getStyles as getHeroStyles } from '../Login/styles';
 import { HEAD, POLL_MS, RegisterParams, STEPS, STEP_NAMES, STEP_TITLE, Step } from './const';
 import { getStyles } from './styles';
@@ -51,6 +55,8 @@ const Register = () => {
   const [sentTo, setSentTo] = useState('');
   const [registerToken, setRegisterToken] = useState('');
   const [staff, setStaff] = useState<RegisteredStaff | null>(null);
+  // The Branch Manager's own phone is approved at once: the button says so.
+  const [needsApproval, setNeedsApproval] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
   /** Why the agent is back at the first step: the request was rejected, or the 15 minutes ran out. */
   const [notice, setNotice] = useState(params.notice ?? '');
@@ -93,6 +99,21 @@ const Register = () => {
     setError(e);
   };
 
+  // 1, then 94: the session opens on this phone and the menu says which Home it is. Anything else: the Login screen.
+  const logInNow = () =>
+    dispatch(authRequests.login({ staffId, password }, {
+      onSuccess: res => {
+        if (!isLoginSuccess(res)) return toLogin();
+        markPhoneKnown();
+        rememberLogin(staffId, res.user);
+        const open = (menu?: Menu) => navigation.reset({ index: 0, routes: [{ name: menu?.home === 'BRANCH' ? STAFF_APP : 'MainApp' }] });
+        dispatch(branchRequests.fetchMenu(undefined, { onSuccess: open, onError: () => open() }));
+      },
+      onError: () => {
+        toast.show('This phone is approved. Log in now.');
+        toLogin();
+      },
+    }));
   const sendOtp = () =>
     dispatch(authRequests.registerOtp({ password, registerToken, forgot }, {
       onSuccess: res => {
@@ -113,6 +134,7 @@ const Register = () => {
         onSuccess: res => {
           setRegisterToken(res.registerToken);
           setStaff(res.staff);
+          setNeedsApproval(res.needsApproval !== false);
           setNotice('');
           setStep('password');
         },
@@ -126,6 +148,9 @@ const Register = () => {
           if (forgot) {
             toast.show('Password changed. Log in with the new password.');
             toLogin();
+          } else if (res.status === 'APPROVED') {
+            // The Branch Manager's own phone: nobody has to approve it, so the login follows at once.
+            logInNow();
           } else {
             startWaiting(waitingFrom(staffId, res));
           }
@@ -184,9 +209,10 @@ const Register = () => {
           { label: 'Check now', onPress: () => check(true), loading: checking },
         ]
       : [
-          { label: 'Already registered? Log in', onPress: toLogin },
+          // Small and outlined under the main button, as "Register this phone" is on Login.
+          { label: 'Already registered? Log in', icon: 'user', variant: 'secondary', small: true, onPress: toLogin },
           {
-            label: step === 'ids' ? 'Continue' : step === 'password' ? 'Send OTP' : forgot ? 'Save password' : 'Verify and send for approval',
+            label: step === 'ids' ? 'Continue' : step === 'password' ? 'Send OTP' : forgot ? 'Save password' : needsApproval ? 'Verify & send for approval' : 'Verify & log in',
             icon: step === 'ids' ? 'arrowRight' : undefined,
             onPress: next,
             disabled: !canNext,
@@ -265,7 +291,7 @@ const Register = () => {
       header={header}
       inkStatusBar
       contentStyle={styles.body}
-      footer={<ActionBar actions={actions} hint={step === 'password' && staff ? `The OTP goes to ${staff.mobile}, the mobile HR has.` : undefined} />}>
+      footer={<ActionBar actions={actions} hint={step === 'password' && staff ? `The OTP goes to ${staff.mobile}, the mobile HR has.` : undefined} below={step === 'waiting' ? undefined : <PhoneFoot />} />}>
       {notice && step === 'ids' ? <Callout tone="warning" icon="alert" title="Please start again" description={notice} onClose={() => setNotice('')} /> : null}
 
       {step === 'ids' ? (

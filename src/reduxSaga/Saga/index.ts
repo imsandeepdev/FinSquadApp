@@ -1,5 +1,6 @@
 import { all, fork } from 'redux-saga/effects';
 import authSaga from './auth/authSaga';
+import branchSaga from './branch';
 import centerSaga from './center/centerSaga';
 import collectSaga from './collect';
 import customersSaga from './customers/customersSaga';
@@ -12,6 +13,6 @@ import payoutSaga from './payout';
 
 export default function* rootSaga() {
   yield all(
-    [authSaga, masterSaga, onboardingSaga, customersSaga, loanSaga, centerSaga, groupSaga, payoutSaga, collectSaga, homeSaga].map(saga => fork(saga)),
+    [authSaga, masterSaga, onboardingSaga, customersSaga, loanSaga, centerSaga, groupSaga, payoutSaga, collectSaga, homeSaga, branchSaga].map(saga => fork(saga)),
   );
 }

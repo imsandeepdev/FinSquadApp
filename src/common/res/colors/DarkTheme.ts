@@ -72,6 +72,7 @@ export const DarkTheme = {
     brandText: "#FF7381",
     surface2: "#1A1D22",
     surface3: "#22262C",
+    skeleton: "#262B32",
     borderStrong: "#3B414A",
     borderSubtle: "#1F2228",
     borderInput: "#646B75",

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useAppSelector } from '../../../../reduxSaga/Store';
 import {
   ActionBar, AppButton, AppText, Callout, Card, EmptyState, ScreenLayout, SearchBar, SegmentedControl, SkeletonList, StatusChip,
 } from '../../../../common/components';
@@ -19,6 +20,7 @@ const SEARCH_DELAY_MS = 350;
 /** Payouts (58): every approved loan of the officer and where its money is. A row of the officer's opens the papers. */
 const PayoutsScreen = () => {
   const navigation = useNavigation<any>();
+  const branch = useAppSelector(st => st.branch.menu?.home === 'BRANCH');
   const { dispatch, payout, call } = usePayoutApi();
   const read = call('fetchPayouts');
   const [tab, setTab] = useState<PayoutTab>('pending');
@@ -55,7 +57,8 @@ const PayoutsScreen = () => {
   return (
     <ScreenLayout
       title="Disburse status"
-      footer={
+      // The branch reads the same list from its menu ("Disbursement status"): the agent's Home and Collect are not theirs, Back is.
+      footer={branch ? undefined :
         <ActionBar
           layout="row"
           actions={[
@@ -66,7 +69,7 @@ const PayoutsScreen = () => {
           ]}
         />
       }
-      subtitle={`Steps ${STEP.predisb}–${STEP.disburse} of ${TOTAL_STAGES} · Operations pays on the web panel`}
+      subtitle={`Steps ${STEP.predisb}–${STEP.disburse} of ${TOTAL_STAGES} · Operations pays the loan`}
       onRefresh={load}
       refreshing={read.loading && !!list}>
       <SegmentedControl

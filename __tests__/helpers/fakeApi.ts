@@ -339,6 +339,8 @@ interface State {
   fields: Record<string, 'required' | 'optional' | 'hidden'>;
   /** `schemes` of the lookups (3): not empty = the scheme is asked on the first step (28 Dec 2026). */
   lookupSchemes: { id: number; name: string; fields?: Record<string, string> }[];
+  /** 94. null: a server without the menu (404), so everybody gets the agent's Home as before. */
+  menu: { home: 'FIELD' | 'BRANCH'; tabs: string[]; groups: unknown[]; buttons: string[]; permissions: string[] } | null;
   extraDocs: ReturnType<typeof doc>[];
   schemes: any[];
   /** Pairs of customers who cannot be in one group (same household). */
@@ -352,7 +354,7 @@ export const reset = () => {
   state = {
     customers: new Map(), nextId: 1649, tokens: new Set(), changeTokens: new Set(), loginMisses: 0, phone: 'approved', registerTokens: new Set(), faceMismatchNext: false, newAadhaar: null, failNext: new Map(), loseNext: new Set(), saved: new Map(),
     centers: new Map(), groups: new Map(), nextCenterId: 1, nextGroupId: 1,
-    fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)), clashes: [], lookupSchemes: [],
+    fields: { ...FIELDS }, extraDocs: [], schemes: JSON.parse(JSON.stringify(SCHEMES)), clashes: [], lookupSchemes: [], menu: null,
   };
   calls.length = 0;
 };
@@ -840,6 +842,7 @@ const handle = (method: string, path: string, query: URLSearchParams, body: any,
   }
 
   // -------- master data (3, 4, 6) --------
+  if (route === 'GET /mobile/menu') return state.menu ? [200, state.menu] : err(404, 'NOT_FOUND', `No route ${route}`);
   if (route === 'GET /mobile/lookups') return [200, { ...LOOKUPS, fields: { ...state.fields }, schemes: state.lookupSchemes }];
   let m = /^GET \/mobile\/pincodes\/(\d+)$/.exec(route);
   if (m) {

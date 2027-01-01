@@ -45,7 +45,7 @@ const CustomerForm = () => {
   const pinCall = useAppSelector(s => s.master.status.checkPincode);
 
   const [name, setName] = useState(source?.name ?? '');
-  const [mobile, setMobile] = useState(source?.mobile ?? '');
+  const [mobile, setMobile] = useState<string>(source?.mobile ?? route.params?.mobile ?? '');
   const [gender, setGender] = useState(source?.gender ?? '');
   const [dob, setDob] = useState(source?.dob ?? '');
   const [pan, setPan] = useState(source?.pan ?? '');

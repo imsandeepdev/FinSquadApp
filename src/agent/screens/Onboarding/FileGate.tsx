@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { AppButton, Callout, EmptyState, ScreenLayout, SkeletonList } from '../../../common/components';
+import { AppButton, Callout, EmptyState, ScreenLayout, SkeletonDetail } from '../../../common/components';
 import { TABS, goToTab } from '../const';
 import { isNetworkError } from '../../../reduxSaga/Helper/common/apiHelper';
 import { ApiError } from '../../../reduxSaga/TypeRequest/common/apiTypes';
@@ -24,7 +24,7 @@ const FileGate: React.FC<Props> = ({ title, loading, error, onRetry, errorTitle 
   return (
     <ScreenLayout title={title}>
       {loading ? (
-        <SkeletonList count={4} />
+        <SkeletonDetail />
       ) : error ? (
         <Callout
           tone={isNetworkError(error) ? 'warning' : 'danger'}

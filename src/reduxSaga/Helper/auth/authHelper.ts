@@ -73,8 +73,8 @@ export const markPhoneKnown = () => keepPending(PHONE_KNOWN, true).catch(() => u
 
 /** The officer who logged in on this phone last: Login then shows their badge and asks only the password. "Not <name>?" removes it. */
 export const REMEMBERED_LOGIN = 'login.remembered';
-export const rememberLogin = (staffId: string, user: Pick<AgentUser, 'name' | 'branch'>) =>
-  keepPending(REMEMBERED_LOGIN, { staffId, name: user.name, branch: user.branch ?? null } satisfies RememberedLogin).catch(() => undefined);
+export const rememberLogin = (staffId: string, user: Pick<AgentUser, 'name' | 'branch' | 'role'>) =>
+  keepPending(REMEMBERED_LOGIN, { staffId, name: user.name, branch: user.branch ?? null, role: user.role ?? null } satisfies RememberedLogin).catch(() => undefined);
 export const forgetLogin = () => keepPending(REMEMBERED_LOGIN, null).catch(() => undefined);
 
 /** Key of the waiting registration kept on the phone (keepPending): the waiting screen opens again after a restart. */

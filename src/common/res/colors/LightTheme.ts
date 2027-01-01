@@ -82,6 +82,7 @@ secAppColor: "#751400",       // Your original Purple
     brandText: "#B00E29",
     surface2: "#F7F8FA",
     surface3: "#ECEEF1",
+    skeleton: "#E1E4E8", // loading bones: seen on a card and on the page
     borderStrong: "#C7CCD3",
     borderSubtle: "#EBEDF0",
     borderInput: "#878D96",

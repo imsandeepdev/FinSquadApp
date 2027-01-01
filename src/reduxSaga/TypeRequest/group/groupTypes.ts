@@ -123,12 +123,14 @@ export interface Group {
   grt: {
     attempt: number;
     status: 'Requested' | 'Scheduled' | 'Passed' | 'Failed';
-    proposedFor?: string;
-    scheduledFor?: string;
-    conductedBy?: string;
-    memberResults?: Record<string, unknown>[];
-    remarks?: string;
+    proposedFor?: string | null;
+    scheduledFor?: string | null;
+    conductedBy?: string | null;
+    memberResults?: Record<string, unknown>[] | null;
+    remarks?: string | null;
   } | null;
+  /** The questions of the GRT (109, 110), from the panel: never written in the app. */
+  grtChecklist?: { group: { key: string; label: string; required?: boolean }[]; member: { key: string; label: string }[] };
   /** What to do next; waitingOn "branch_manager" while the GRT is with the Branch Manager. */
   nextAction: { key: GroupNextKey; text: string; waitingOn?: string };
 }

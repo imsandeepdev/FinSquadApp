@@ -24,6 +24,9 @@ import { ToastProvider } from '../../src/common/utils/provider/toastProvider';
 import { DialogProvider } from '../../src/common/utils/provider/dialogProvider';
 import { KeyboardProvider } from '../../src/common/utils/provider/keyboardProvider';
 import { MFI_SCREENS } from '../../src/agent/routes';
+import { STAFF_SCREENS } from '../../src/staff/routes';
+import StaffTabs from '../../src/staff/StaffTabs';
+import { STAFF_APP } from '../../src/staff/nav';
 import BottomTabs from '../../src/agent/BottomTabs';
 import Splash from '../../src/common/screens/Splash';
 import Login from '../../src/common/screens/Login';
@@ -99,7 +102,6 @@ export interface App {
 async function prepare(initial: string, opts: LaunchOptions) {
   fake.reset();
   fake.install();
-  opts.setup?.();
   store.dispatch(sessionCleared());
   const session = opts.session ?? (!opts.savedToken && !['Splash', 'Login', 'Register'].includes(initial));
   // Most tests are on a phone that was used before; `firstOpen` is the very first opening of the app.
@@ -107,6 +109,8 @@ async function prepare(initial: string, opts: LaunchOptions) {
   // The phone remembers nobody unless the test says so: Login is the full form.
   await keepPending(REMEMBERED_LOGIN, opts.remembered ?? null);
   await saveAuthToken(session || opts.savedToken ? fake.issueToken() : null);
+  // After the clear and the token: a setup may put its own person or menu in the store.
+  opts.setup?.();
   if (!session) return;
   store.dispatch(authActions.loggedIn(fake.USER as any));
   store.dispatch(masterActions.lookupsLoaded(fake.LOOKUPS as any));
@@ -140,7 +144,8 @@ export async function launch(initial: string = 'MainApp', params?: object, opts:
                   <Stack.Screen name="Splash" component={Splash} />
                   <Stack.Screen name="Login" component={Login} />
                   <Stack.Screen name="Register" component={Register} initialParams={initial === 'Register' ? params : undefined} />
-                  {MFI_SCREENS.map(s => (
+                  <Stack.Screen name={STAFF_APP} component={StaffTabs} />
+                  {[...MFI_SCREENS, ...STAFF_SCREENS].map(s => (
                     <Stack.Screen key={s.name} name={s.name} component={s.component} initialParams={s.name === initial ? params : undefined} />
                   ))}
                 </Stack.Navigator>

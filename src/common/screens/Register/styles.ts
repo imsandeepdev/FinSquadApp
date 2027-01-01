@@ -9,7 +9,8 @@ export const getStyles = (c: ThemeColorType) =>
     back: { width: rs(44), height: rs(44), borderRadius: rs(22), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
     brand: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
     head: { gap: rs(4) },
-    steps: { flexDirection: 'row', alignItems: 'center', gap: rs(8) },
+    // The three steps on one glass strip.
+    steps: { flexDirection: 'row', alignItems: 'center', gap: rs(8), paddingHorizontal: rs(10), paddingVertical: rs(8), borderRadius: rs(16), backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
     step: { flexDirection: 'row', alignItems: 'center', gap: rs(7) },
     dot: { width: rs(24), height: rs(24), borderRadius: rs(12), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
     dotNow: { backgroundColor: c.appColor },

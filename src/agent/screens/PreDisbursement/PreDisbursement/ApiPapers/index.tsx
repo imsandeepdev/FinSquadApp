@@ -59,7 +59,8 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
   }
 
   const { payout, payoutStatus: status, bankAccount: bank, agreement, mandate } = papers;
-  const task = officerTask(papers, known);
+  // Another agent's customer (`canEdit` false): no paper of this file is this person's to finish.
+  const task = papers.canEdit === false ? null : officerTask(papers, known);
   const paid = status.state === 'PAID';
   const refreshing = call('refreshPapers').loading;
   const refresh = () => dispatch(payoutRequests.refreshPapers(undefined, { onError: onApiError }));
@@ -84,8 +85,10 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
     }
   };
 
+  // Nothing changes once the money is on its way, or when the customer is another agent's (`canEdit` false): only to look at.
+  const fixed = papers.payoutStarted || papers.canEdit === false;
   const rows: ChecklistItem[] = papers.items.map(i => {
-    const opens = !papers.payoutStarted && i.status !== 'done' && !!i.action && known(i.action);
+    const opens = !fixed && i.status !== 'done' && !!i.action && known(i.action);
     const sent = i.action === 'CONDITION' && !!i.evidence;
     return {
       key: i.key,
@@ -154,7 +157,7 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
 
       <View style={s.modeGroup}>
         <AppText variant="sm" bold tone="muted">Repayment mode</AppText>
-        {papers.payoutStarted ? (
+        {fixed ? (
           <AppText variant="sm" bold>{papers.repaymentModes.find(m => m.value === papers.repaymentMode)?.label ?? papers.repaymentMode ?? ''}</AppText>
         ) : (
           <SegmentedControl
@@ -164,7 +167,7 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
             onChange={v => v !== papers.repaymentMode && dispatch(payoutRequests.setRepaymentMode(v as RepaymentModeCode, { onError: onApiError }))}
           />
         )}
-        {papers.payoutStarted ? null : <AppText variant="xs" tone="muted">{papers.repaymentModes.find(m => m.value === papers.repaymentMode)?.label ?? 'Choose how the customer repays'}</AppText>}
+        {fixed ? null : <AppText variant="xs" tone="muted">{papers.repaymentModes.find(m => m.value === papers.repaymentMode)?.label ?? 'Choose how the customer repays'}</AppText>}
       </View>
 
       {bank ? (
@@ -177,7 +180,7 @@ const ApiPapers: React.FC<{ customerId: number }> = ({ customerId }) => {
             <StatusChip label="₹1 checked" tone="success" icon="check" size="sm" keepCase />
           </View>
           <AppText variant="xs" style={s.holder}>{`${bank.beneficiaryName ?? bank.holderNameEntered} · name match ${bank.nameMatchScore ?? '–'}%`}</AppText>
-          {papers.payoutStarted ? null : <AppButton size="sm" variant="tonal" title="Use another account" containerStyle={s.holder} onPress={() => setBankOpen(true)} />}
+          {fixed ? null : <AppButton size="sm" variant="tonal" title="Use another account" containerStyle={s.holder} onPress={() => setBankOpen(true)} />}
         </Card>
       ) : null}
 

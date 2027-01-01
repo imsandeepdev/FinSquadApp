@@ -23,11 +23,13 @@ import { ApiError } from '../../../reduxSaga/TypeRequest/common/apiTypes';
 import { LoginResponse, RegisterWaiting, RememberedLogin } from '../../../reduxSaga/TypeRequest/auth/authTypes';
 import { motionEnabled } from '../../utils/motion';
 import StaffBadge from './StaffBadge';
-import { TRUST_CHIPS, formatClock } from './const';
+import { branchRequests } from '../../../reduxSaga/Slice/branch/branchSlice';
+import { Menu } from '../../../reduxSaga/TypeRequest/branch';
+import { STAFF_APP } from '../../../staff/nav';
+import { DEFAULT_ROLE, TRUST_CHIPS, formatClock, roleFits } from './const';
+import PhoneFoot from './PhoneFoot';
+import RoleSheet, { RolePill } from './RoleSheet';
 import { getStyles } from './styles';
-
-// shortcut: dev-only test login from a git-ignored file (Metro gives an empty module without it); remove before release.
-const DEV_LOGIN: { staffId: string; password: string } | null | undefined = __DEV__ ? require('./devLogin.local').DEV_LOGIN : null;
 
 /**
  * Login (API 1): Staff ID + password, on a phone the Branch Manager approved. The role comes from the server's user.
@@ -53,6 +55,9 @@ const Login = () => {
   const mustChange = !!auth.changeToken;
 
   const [staffId, setStaffId] = useState('');
+  // Chosen on the full form; a remembered person logs in with the role this phone knows.
+  const [role, setLoginRole] = useState(DEFAULT_ROLE);
+  const [choosingRole, setChoosingRole] = useState(false);
   // The officer this phone remembers; null = the full form.
   const [remembered, setRemembered] = useState<RememberedLogin | null>(null);
   const [onDuty, setOnDuty] = useState(false);
@@ -115,6 +120,7 @@ const Login = () => {
   const notMe = () => {
     forgetLogin();
     setRemembered(null);
+    setLoginRole(DEFAULT_ROLE);
     setStaffId('');
     setPassword('');
     setError(null);
@@ -141,16 +147,29 @@ const Login = () => {
       setNewPassword('');
       return;
     }
+    // The role chosen on the form must be the one the server gave: if not, this session ends at once and nobody goes in.
+    if (!remembered && !roleFits(role, res.user.role)) {
+      const message = `${staffId} is not a ${role}${res.user.role ? `: this staff ID is a ${res.user.role}` : ''}. Choose the right role.`;
+      dispatch(authRequests.logout());
+      setPassword('');
+      setError({ status: 400, code: 'ROLE_MISMATCH', message, fields: { role: message } } as unknown as ApiError);
+      return;
+    }
     markPhoneKnown();
     rememberLogin(staffId, res.user);
     setRole(roleFromUser(res.user));
-    // Welcome back: the "On duty" stamp lands on the badge before Home opens.
-    if (remembered && motionEnabled()) {
-      setOnDuty(true);
-      setTimeout(() => navigation.replace('MainApp'), 750);
-    } else {
-      navigation.replace('MainApp');
-    }
+    // The menu (94) says which Home this person has: the field agent's, or the branch's. A server without it keeps the agent's.
+    const open = (menu?: Menu) => {
+      const home = menu?.home === 'BRANCH' ? STAFF_APP : 'MainApp';
+      // Welcome back: the "On duty" stamp lands on the badge before Home opens.
+      if (remembered && motionEnabled()) {
+        setOnDuty(true);
+        setTimeout(() => navigation.replace(home), 750);
+      } else {
+        navigation.replace(home);
+      }
+    };
+    dispatch(branchRequests.fetchMenu(undefined, { onSuccess: open, onError: () => open() }));
   };
   const onFailed = (e: ApiError) => {
     // The password was right and this phone's request is with the Branch Manager.
@@ -203,7 +222,7 @@ const Login = () => {
             <Wordmark size={19} inverse />
             <View style={styles.agentRow}>
               <View style={styles.dash} />
-              <AppText variant="caps" style={{ color: c.inkMuted }}>Agent app</AppText>
+              <AppText variant="caps" style={{ color: c.inkMuted }}>Branch app</AppText>
             </View>
           </View>
         </View>
@@ -216,7 +235,7 @@ const Login = () => {
               <AppText variant="sm" style={{ color: c.inkMuted }}>
                 {mustChange
                   ? auth.changeReason === 'expired' ? 'Your password is 90 days old: choose a new one.' : 'First login on LoanSetu: choose your own password.'
-                  : 'Sign in to your LoanSetu agent account.'}
+                  : 'Sign in to your LoanSetu account.'}
               </AppText>
             </View>
           </Reveal>
@@ -236,6 +255,7 @@ const Login = () => {
   );
 
   // Errors the server tied to a field go under it; the rest go in the callout.
+  const version = `v${device.appVersion} (${device.build}) · LoanSetu Finance Ltd · RBI-registered NBFC`;
   const staffFieldError = fieldError(error, 'staffId') || '';
   const passwordFieldError = fieldError(error, mustChange ? 'newPassword' : 'password') || '';
   const showCallout = !!error && !locked && !staffFieldError && !passwordFieldError;
@@ -249,12 +269,15 @@ const Login = () => {
       contentStyle={{ paddingTop: rs(12), gap: rs(10) }}
       footer={
         <ActionBar
-          hint={`v${device.appVersion} (${device.build}) · LoanSetu Finance Ltd · RBI-registered NBFC`}
+          // The role stands small over "Log in"; a tap opens the roles from the bottom. A remembered person has theirs on the badge.
+          hint={mustChange || welcomeBack ? version : <RolePill role={role} wrong={error?.code === ('ROLE_MISMATCH' as never)} onPress={() => { Keyboard.dismiss(); setChoosingRole(true); }} />}
           // "Register this phone" stays pinned at the bottom, under Log in (the last action is the primary one).
           actions={[
-            ...(mustChange || welcomeBack ? [] : [{ label: 'Register this phone', icon: 'smartphone' as const, variant: 'secondary' as const, onPress: () => register() }]),
+            ...(mustChange || welcomeBack ? [] : [{ label: 'Register this phone', icon: 'smartphone' as const, variant: 'secondary' as const, small: true, onPress: () => register() }]),
             { label: mustChange ? 'Save password' : welcomeBack ? 'Start duty' : 'Log in', onPress: submit, disabled: (!canSubmit && !loggingIn) || onDuty, loading: loggingIn },
           ]}
+          // Under "Register this phone": this phone's session, then the version.
+          below={welcomeBack ? undefined : <PhoneFoot version={!mustChange} />}
         />
       }>
       <Card padded={12} style={styles.formCard}>
@@ -339,42 +362,13 @@ const Login = () => {
           key="status"
           tone={error!.status === 0 ? 'warning' : 'danger'}
           icon={error!.status === 0 ? 'wifiOff' : 'xCircle'}
-          title={error!.status === 0 ? 'Could not reach LoanSetu' : 'Could not log in'}
+          title={error!.status === 0 ? 'Could not reach LoanSetu' : error!.code === ('ROLE_MISMATCH' as never) ? 'This is not your role' : 'Could not log in'}
           description={loginErrorText(error!)}
           action={canRegister ? { label: 'Register this phone', onPress: () => register() } : undefined}
         />
       ) : null}
 
-      {DEV_LOGIN?.staffId && DEV_LOGIN.password && !mustChange && !welcomeBack ? (
-        <AppButton
-          variant="ghost"
-          size="sm"
-          icon="key"
-          title="Fill test login (dev only)"
-          onPress={() => {
-            onStaffId(DEV_LOGIN.staffId);
-            onPassword(DEV_LOGIN.password);
-          }}
-        />
-      ) : null}
-
-
-      {welcomeBack ? null : (
-        <Card padded={10}>
-          <View style={styles.session}>
-            <View style={styles.sessionTile}>
-              <AppIcon name="smartphone" size={18} color={c.primaryLightText} />
-            </View>
-            <View style={styles.flex}>
-              <AppText variant="sm" bold numberOfLines={1}>This phone gets its own session</AppText>
-              <AppText variant="caption" tone="muted" numberOfLines={1}>
-                {`${device.name} · ${device.os} · App ${device.appVersion} · valid 30 days`}
-              </AppText>
-            </View>
-            <AppIcon name="shieldCheck" size={18} color={c.tone.success.solid} />
-          </View>
-        </Card>
-      )}
+      <RoleSheet visible={choosingRole} value={role} onSelect={v => { setLoginRole(v); setError(null); }} onClose={() => setChoosingRole(false)} />
     </ScreenLayout>
   );
 };

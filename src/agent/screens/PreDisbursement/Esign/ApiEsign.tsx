@@ -11,7 +11,7 @@ import { responsiveSize as rs } from '../../../../common/res';
 import { STEP, TOTAL_STAGES, stageProps } from '../../const';
 import FileGate from '../../Onboarding/FileGate';
 import { useApiError } from '../../Onboarding/useOnboarding';
-import { useOpenFile } from '../../useOpenFile';
+import { useOpenFile } from '../../../../common/utils/hooks/useOpenFile';
 import WebPageSheet from '../../WebPageSheet';
 import PapersNext from '../PapersNext';
 import { usePapers } from '../../useStageApi';

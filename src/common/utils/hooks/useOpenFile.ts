@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
-import { isSessionError, toApiError } from '../../reduxSaga/Helper/common/apiHelper';
-import { sessionExpired } from '../../reduxSaga/Slice/auth/authSlice';
-import { useAppDispatch } from '../../reduxSaga/Store';
-import { canSaveToDownloads, openFile } from '../../common/utils/openFile';
-import { useToast } from '../../common/utils/provider/toastProvider';
+import { isSessionError, toApiError } from '../../../reduxSaga/Helper/common/apiHelper';
+import { sessionExpired } from '../../../reduxSaga/Slice/auth/authSlice';
+import { useAppDispatch } from '../../../reduxSaga/Store';
+import { canSaveToDownloads, openFile } from '../openFile';
+import { useToast } from '../provider/toastProvider';
 
 /** View / Download of the API's files. `opening` is the path being fetched (for the button's spinner). */
 export const useOpenFile = () => {

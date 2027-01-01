@@ -17,6 +17,8 @@ export interface ActionBarAction {
   icon?: IconName;
   disabled?: boolean;
   loading?: boolean;
+  /** An outlined side action drawn small (Login: Register this phone). */
+  small?: boolean;
 }
 
 interface Props {
@@ -32,6 +34,8 @@ interface Props {
   hint?: React.ReactNode;
   /** 'row' = side action small, primary fills the rest, on one line. Default for exactly two actions; 'stack' otherwise. */
   layout?: 'stack' | 'row';
+  /** Small print under the buttons (Login: this phone's session, the version). */
+  below?: React.ReactNode;
 }
 
 /** Both labels of a one-line footer must fit a small phone: button text is one line and is cut, not shrunk. */
@@ -50,7 +54,7 @@ export const defaultLayout = (actions: ActionBarAction[]): 'stack' | 'row' =>
  *   [   Verify Aadhaar     ]       the primary action
  *     Review consent · Save draft   optional side actions
  */
-const ActionBar: React.FC<Props> = ({ actions, next, hint, layout: asked }) => {
+const ActionBar: React.FC<Props> = ({ actions, next, hint, layout: asked, below }) => {
   const layout = asked ?? defaultLayout(actions);
   const { theme: { themeColor: c } } = useTheme();
   const insets = useSafeAreaInsets();
@@ -109,7 +113,7 @@ const ActionBar: React.FC<Props> = ({ actions, next, hint, layout: asked }) => {
             variant={primary.variant ?? 'primary'}
           />
           {outlined.map(x => (
-            <AppButton key={x.label} title={x.label} icon={x.icon} variant="secondary" onPress={x.onPress} disabled={x.disabled} loading={x.loading} />
+            <AppButton key={x.label} title={x.label} icon={x.icon} variant="secondary" size={x.small ? 'sm' : undefined} onPress={x.onPress} disabled={x.disabled} loading={x.loading} />
           ))}
           {side.length ? (
             <View style={[s.links, pills && s.pills]}>
@@ -132,6 +136,7 @@ const ActionBar: React.FC<Props> = ({ actions, next, hint, layout: asked }) => {
           ) : null}
         </>
       )}
+      {below}
     </View>
   );
 };
